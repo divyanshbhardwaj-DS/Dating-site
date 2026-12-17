@@ -1,0 +1,1119 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  ArrowLeft,
+  Camera,
+  Coins,
+  Download,
+  FileText,
+  Gift as GiftIcon,
+  Image as ImageIcon,
+  MessageCircle,
+  Mic,
+  Paperclip,
+  Phone,
+  Search,
+  Send,
+  Sparkles,
+  Square,
+  Users,
+  Video,
+  X,
+} from 'lucide-react';
+import {
+  ApiClient,
+  resolveMediaUrl,
+  uploadFileDirect,
+  type ChatMessage,
+  type ConversationSummary,
+  type Gift,
+  type MediaCategory,
+  type PublicUser,
+} from '../api/client';
+import {
+  addRealtimeListener,
+  addRealtimeStatusListener,
+  sendRealtimeMessage,
+} from '../lib/realtime';
+import { useAuth } from '../auth/useAuth';
+import { useCall } from '../call/useCall';
+import { formatCoins, formatTime, genderLabel } from '../lib/format';
+import LoadingScreen from '../components/LoadingScreen';
+import CameraCapture from '../components/CameraCapture';
+
+const MEDIA_LIMITS = {
+  image: 10 * 1024 * 1024,
+  video: 50 * 1024 * 1024,
+  voice: 10 * 1024 * 1024,
+  document: 10 * 1024 * 1024,
+};
+const MAX_RECORDING_MS = 5 * 60 * 1000;
+
+const MIME_BY_EXTENSION: Record<string, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  mp4: 'video/mp4',
+  webm: 'video/webm',
+  mov: 'video/quicktime',
+  mp3: 'audio/mpeg',
+  m4a: 'audio/mp4',
+  wav: 'audio/wav',
+  pdf: 'application/pdf',
+  txt: 'text/plain',
+  csv: 'text/csv',
+  zip: 'application/zip',
+  json: 'application/json',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+};
+
+function mimeTypeForFile(file: File): string {
+  if (file.type) return file.type.split(';')[0].trim().toLowerCase();
+  const ext = file.name.split('.').pop()?.toLowerCase() || '';
+  return MIME_BY_EXTENSION[ext] || 'application/octet-stream';
+}
+
+function categoryForFile(file: File, kindLabel: string, durationMs?: number): MediaCategory {
+  if (kindLabel === 'voice message') return 'voice';
+  const mime = mimeTypeForFile(file);
+  if (mime.startsWith('image/')) return 'image';
+  if (mime.startsWith('video/')) return 'video';
+  if (mime.startsWith('audio/')) return durationMs && durationMs > 0 ? 'voice' : 'audio';
+  return 'document';
+}
+
+function formatDuration(ms: number): string {
+  const totalSeconds = Math.max(0, Math.round(ms / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${String(seconds).padStart(2, '0')}`;
+}
+
+function formatFileSize(bytes?: number | null): string {
+  if (!bytes || bytes <= 0) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(bytes < 10 * 1024 ? 1 : 0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function lastMessagePreview(last: ChatMessage | null, ownId?: string): string {
+  if (!last) return 'No messages yet';
+  const isOwn = last.sender_id === ownId;
+  if (last.type === 'gift') {
+    return `${isOwn ? 'You sent' : 'Received'} ${last.gift_name} ${last.gift_emoji}`;
+  }
+  const prefix = isOwn ? 'You: ' : '';
+  if (last.type === 'image') return `${prefix}📷 Photo`;
+  if (last.type === 'video') return `${prefix}🎥 Video`;
+  if (last.type === 'voice' || last.type === 'audio') return `${prefix}🎤 Voice message`;
+  if (last.type === 'file') return `${prefix}📎 ${last.file_name || 'File'}`;
+  return `${prefix}${last.content}`;
+}
+
+export default function Chat() {
+  const { conversationId } = useParams<{ conversationId?: string }>();
+  const navigate = useNavigate();
+  const { profile, wallet, setWalletBalance } = useAuth();
+  const { startCall } = useCall();
+
+  const [conversations, setConversations] = useState<ConversationSummary[]>([]);
+  const [users, setUsers] = useState<PublicUser[]>([]);
+  const [gifts, setGifts] = useState<Gift[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [loadingConversations, setLoadingConversations] = useState(true);
+  const [loadingMessages, setLoadingMessages] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
+  const [giftPickerOpen, setGiftPickerOpen] = useState(false);
+  const [sendingGiftId, setSendingGiftId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<'chats' | 'people'>('chats');
+  const [search, setSearch] = useState('');
+  const [connected, setConnected] = useState(false);
+  const [uploading, setUploading] = useState<string | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [recordingMs, setRecordingMs] = useState(0);
+
+  const activeConversationRef = useRef<string | undefined>(conversationId);
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const messageSeq = useRef(0);
+
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const videoInputRef = useRef<HTMLInputElement | null>(null);
+  const docInputRef = useRef<HTMLInputElement | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recordingStreamRef = useRef<MediaStream | null>(null);
+  const recordedChunksRef = useRef<Blob[]>([]);
+  const recordingStartedRef = useRef(0);
+  const recordingMimeRef = useRef('');
+  const recordingConversationRef = useRef<string | undefined>(undefined);
+  const discardRecordingRef = useRef(false);
+  const recordingTimerRef = useRef<number | null>(null);
+  const recordingTimeoutRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    activeConversationRef.current = conversationId;
+  }, [conversationId]);
+
+  const refreshConversations = useCallback(async () => {
+    try {
+      const res = await ApiClient.getConversations();
+      setConversations(res.conversations);
+    } catch (err: any) {
+      setError(err?.message || 'Could not load conversations.');
+    } finally {
+      setLoadingConversations(false);
+    }
+  }, []);
+
+  // Initial data load
+  useEffect(() => {
+    let active = true;
+    setLoadingConversations(true);
+    Promise.all([ApiClient.getConversations(), ApiClient.listUsers(), ApiClient.getGifts()])
+      .then(([convRes, userRes, giftRes]) => {
+        if (!active) return;
+        setConversations(convRes.conversations);
+        setUsers(userRes.users);
+        setGifts(giftRes.gifts);
+      })
+      .catch((err: any) => {
+        if (active) setError(err?.message || 'Could not load chat data.');
+      })
+      .finally(() => {
+        if (active) setLoadingConversations(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Load messages when the active conversation changes
+  useEffect(() => {
+    if (!conversationId) {
+      setMessages([]);
+      return;
+    }
+    const seq = ++messageSeq.current;
+    setLoadingMessages(true);
+    setError(null);
+    setGiftPickerOpen(false);
+    ApiClient.getMessages(conversationId)
+      .then((res) => {
+        if (seq !== messageSeq.current) return;
+        setMessages(res.messages);
+        sendRealtimeMessage({ type: 'message:read', chatId: conversationId });
+      })
+      .catch((err: any) => {
+        if (seq !== messageSeq.current) return;
+        setMessages([]);
+        setError(err?.message || 'Could not load messages.');
+      })
+      .finally(() => {
+        if (seq === messageSeq.current) setLoadingMessages(false);
+      });
+  }, [conversationId]);
+
+  const appendMessage = useCallback((message: ChatMessage) => {
+    setMessages((prev) => (prev.some((m) => m.id === message.id) ? prev : [...prev, message]));
+  }, []);
+
+  // Realtime updates
+  useEffect(() => {
+    const removeMessages = addRealtimeListener((event) => {
+      if (event.type !== 'message:new') return;
+      const payload = event.payload || {};
+      const convId: string | undefined = payload.conversationId;
+      const message: ChatMessage | undefined = payload.message;
+      if (!convId || !message) return;
+
+      if (convId === activeConversationRef.current) {
+        appendMessage(message);
+        sendRealtimeMessage({ type: 'message:read', chatId: convId });
+      }
+      void refreshConversations();
+    });
+    const removeStatus = addRealtimeStatusListener(setConnected);
+    return () => {
+      removeMessages();
+      removeStatus();
+    };
+  }, [appendMessage, refreshConversations]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages.length, conversationId]);
+
+  const activeConversation = useMemo(
+    () => conversations.find((c) => c.id === conversationId) || null,
+    [conversations, conversationId]
+  );
+
+  const filteredUsers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return users;
+    return users.filter((u) => u.display_name.toLowerCase().includes(q));
+  }, [users, search]);
+
+  const filteredConversations = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return conversations;
+    return conversations.filter((c) => c.other.display_name.toLowerCase().includes(q));
+  }, [conversations, search]);
+
+  async function handleStartConversation(user: PublicUser) {
+    setError(null);
+    try {
+      const res = await ApiClient.startConversation(user.id);
+      await refreshConversations();
+      setTab('chats');
+      navigate(`/chat/${res.conversation.id}`);
+    } catch (err: any) {
+      setError(err?.message || 'Could not start conversation.');
+    }
+  }
+
+  const uploadMediaFile = useCallback(
+    async (file: File, kindLabel: string, durationMs?: number, targetConversationId?: string) => {
+      const convId = targetConversationId || conversationId;
+      if (!convId) return;
+      setUploading(kindLabel);
+      setUploadProgress(0);
+      setError(null);
+      try {
+        const fileName = file.name || `upload-${Date.now()}`;
+        // Direct-to-Supabase signed upload, then attach the completed media to
+        // a chat message by mediaId. The file never passes through Express.
+        const uploaded = await uploadFileDirect(
+          {
+            scope: 'chat',
+            chatId: convId,
+            category: categoryForFile(file, kindLabel, durationMs),
+            fileName,
+            contentType: mimeTypeForFile(file),
+            size: file.size,
+          },
+          file,
+          durationMs,
+          (percent) => setUploadProgress(percent)
+        );
+        const res = await ApiClient.sendUploadedMedia(convId, uploaded.media.id);
+        if (convId === activeConversationRef.current) appendMessage(res.message);
+        void refreshConversations();
+      } catch (err: any) {
+        setError(err?.message || `Could not send ${kindLabel}.`);
+      } finally {
+        setUploading(null);
+        setUploadProgress(null);
+      }
+    },
+    [conversationId, appendMessage, refreshConversations]
+  );
+
+  function handleFilePicked(
+    e: React.ChangeEvent<HTMLInputElement>,
+    kind: 'image' | 'video' | 'document'
+  ) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !conversationId || uploading) return;
+
+    if (kind === 'image' && !file.type.startsWith('image/')) {
+      setError('Please choose an image file.');
+      return;
+    }
+    if (kind === 'video' && !file.type.startsWith('video/')) {
+      setError('Please choose a video file.');
+      return;
+    }
+    if (file.size > MEDIA_LIMITS[kind]) {
+      const limitMb = Math.round(MEDIA_LIMITS[kind] / (1024 * 1024));
+      const label = kind === 'image' ? 'Images' : kind === 'video' ? 'Videos' : 'Documents';
+      setError(`${label} must be ${limitMb} MB or smaller.`);
+      return;
+    }
+    void uploadMediaFile(file, kind === 'image' ? 'image' : kind === 'video' ? 'video' : 'file');
+  }
+
+  function clearRecordingTimers() {
+    if (recordingTimerRef.current !== null) {
+      window.clearInterval(recordingTimerRef.current);
+      recordingTimerRef.current = null;
+    }
+    if (recordingTimeoutRef.current !== null) {
+      window.clearTimeout(recordingTimeoutRef.current);
+      recordingTimeoutRef.current = null;
+    }
+  }
+
+  function cleanupRecordingStream() {
+    recordingStreamRef.current?.getTracks().forEach((track) => track.stop());
+    recordingStreamRef.current = null;
+  }
+
+  function finishRecording(discard: boolean) {
+    const recorder = mediaRecorderRef.current;
+    if (!recorder) return;
+    discardRecordingRef.current = discard;
+    if (recorder.state !== 'inactive') {
+      try {
+        recorder.stop();
+      } catch {
+        clearRecordingTimers();
+        cleanupRecordingStream();
+        mediaRecorderRef.current = null;
+        setRecording(false);
+        setRecordingMs(0);
+      }
+    }
+  }
+
+  async function startRecording() {
+    if (!conversationId || uploading || recording) return;
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === 'undefined'
+    ) {
+      setError('Voice recording is not supported in this browser.');
+      return;
+    }
+    setError(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const preferred = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];
+      const mimeType = preferred.find((m) => {
+        try {
+          return MediaRecorder.isTypeSupported(m);
+        } catch {
+          return false;
+        }
+      });
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+
+      recordingStreamRef.current = stream;
+      mediaRecorderRef.current = recorder;
+      recordedChunksRef.current = [];
+      recordingMimeRef.current = recorder.mimeType || mimeType || 'audio/webm';
+      recordingConversationRef.current = conversationId;
+      recordingStartedRef.current = Date.now();
+      discardRecordingRef.current = false;
+
+      recorder.ondataavailable = (event) => {
+        if (event.data && event.data.size > 0) recordedChunksRef.current.push(event.data);
+      };
+      recorder.onstop = () => {
+        const chunks = recordedChunksRef.current;
+        recordedChunksRef.current = [];
+        const mime = recordingMimeRef.current || 'audio/webm';
+        const duration = Date.now() - recordingStartedRef.current;
+        const targetConversation = recordingConversationRef.current;
+        const discard = discardRecordingRef.current;
+
+        clearRecordingTimers();
+        cleanupRecordingStream();
+        mediaRecorderRef.current = null;
+        setRecording(false);
+        setRecordingMs(0);
+
+        if (discard) return;
+        const blob = new Blob(chunks, { type: mime });
+        if (blob.size === 0) {
+          setError('Recording was too short. Please try again.');
+          return;
+        }
+        const ext = mime.includes('mp4') ? 'm4a' : mime.includes('ogg') ? 'ogg' : 'webm';
+        const file = new File([blob], `voice-${Date.now()}.${ext}`, {
+          type: mime.split(';')[0],
+        });
+        void uploadMediaFile(file, 'voice message', duration, targetConversation);
+      };
+
+      recorder.start();
+      setRecording(true);
+      setRecordingMs(0);
+      recordingTimerRef.current = window.setInterval(
+        () => setRecordingMs(Date.now() - recordingStartedRef.current),
+        200
+      );
+      recordingTimeoutRef.current = window.setTimeout(() => finishRecording(false), MAX_RECORDING_MS);
+    } catch (err: any) {
+      cleanupRecordingStream();
+      setError(
+        err?.name === 'NotAllowedError' || err?.name === 'SecurityError'
+          ? 'Microphone permission was denied. Allow microphone access to record voice messages.'
+          : 'Could not start recording.'
+      );
+    }
+  }
+
+  useEffect(() => {
+    return () => {
+      clearRecordingTimers();
+      const recorder = mediaRecorderRef.current;
+      if (recorder && recorder.state !== 'inactive') {
+        discardRecordingRef.current = true;
+        try {
+          recorder.stop();
+        } catch {
+          // ignore
+        }
+      }
+      recordingStreamRef.current?.getTracks().forEach((track) => track.stop());
+    };
+  }, []);
+
+  async function handleSendText(e: React.FormEvent) {
+    e.preventDefault();
+    if (!conversationId || sending) return;
+    const content = draft.trim();
+    if (!content) return;
+
+    setSending(true);
+    setError(null);
+    setDraft('');
+    try {
+      const res = await ApiClient.sendMessage(conversationId, content);
+      appendMessage(res.message);
+      void refreshConversations();
+    } catch (err: any) {
+      setDraft(content);
+      setError(err?.message || 'Message could not be sent.');
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function handleSendGift(gift: Gift) {
+    if (!conversationId || sendingGiftId) return;
+    setSendingGiftId(gift.id);
+    setError(null);
+    try {
+      const res = await ApiClient.sendGift(conversationId, gift.id);
+      appendMessage(res.message);
+      setWalletBalance(res.senderBalance);
+      setGiftPickerOpen(false);
+      void refreshConversations();
+    } catch (err: any) {
+      setError(err?.message || 'Gift could not be sent.');
+    } finally {
+      setSendingGiftId(null);
+    }
+  }
+
+  const balance = wallet?.balance ?? 0;
+  const recipientEarns = activeConversation?.other.gender === 'female';
+
+  return (
+    <div className="h-full w-full bg-bg-luxury text-white flex flex-col overflow-hidden">
+      <div className="flex-1 min-h-0 max-w-7xl w-full mx-auto md:p-4">
+        <div className="h-full glass-panel !rounded-none md:!rounded-3xl overflow-hidden flex">
+          {/* Sidebar */}
+          <aside
+            className={`w-full md:w-80 lg:w-96 shrink-0 border-r border-white/10 flex flex-col min-h-0 ${
+              conversationId ? 'hidden md:flex' : 'flex'
+            }`}
+          >
+            <div className="p-4 border-b border-white/10">
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="font-display text-lg font-bold flex items-center gap-2">
+                  <MessageCircle size={18} className="text-primary" />
+                  Chats
+                </h2>
+                <span
+                  className={`flex items-center gap-1.5 text-[11px] px-2 py-1 rounded-full border ${
+                    connected
+                      ? 'border-emerald-400/30 text-emerald-300 bg-emerald-400/10'
+                      : 'border-white/10 text-white/40 bg-white/5'
+                  }`}
+                  title={connected ? 'Realtime connected' : 'Reconnecting to realtime'}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      connected ? 'bg-emerald-400' : 'bg-white/30 animate-pulse'
+                    }`}
+                  />
+                  {connected ? 'Live' : 'Connecting'}
+                </span>
+              </div>
+
+              <div className="relative">
+                <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/35" />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder={tab === 'chats' ? 'Search chats' : 'Search people'}
+                  className="glass-input w-full !py-2 !rounded-xl pl-9 text-sm"
+                />
+              </div>
+
+              <div className="mt-3 grid grid-cols-2 gap-1 p-1 rounded-xl bg-white/5">
+                <button
+                  onClick={() => setTab('chats')}
+                  className={`py-1.5 rounded-lg text-xs font-medium transition ${
+                    tab === 'chats' ? 'bg-primary/25 text-white' : 'text-white/50 hover:text-white'
+                  }`}
+                >
+                  Chats
+                </button>
+                <button
+                  onClick={() => setTab('people')}
+                  className={`py-1.5 rounded-lg text-xs font-medium transition ${
+                    tab === 'people' ? 'bg-primary/25 text-white' : 'text-white/50 hover:text-white'
+                  }`}
+                >
+                  People ({users.length})
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto min-h-0">
+              {loadingConversations ? (
+                <div className="p-6 text-sm text-white/40">Loading...</div>
+              ) : tab === 'chats' ? (
+                filteredConversations.length === 0 ? (
+                  <div className="p-6 text-sm text-white/45">
+                    {conversations.length === 0
+                      ? 'No chats yet. Open the People tab to start a conversation.'
+                      : 'No chats match your search.'}
+                  </div>
+                ) : (
+                  <ul>
+                    {filteredConversations.map((conversation) => {
+                      const active = conversation.id === conversationId;
+                      const last = conversation.last_message;
+                      return (
+                        <li key={conversation.id}>
+                          <button
+                            onClick={() => navigate(`/chat/${conversation.id}`)}
+                            className={`w-full text-left px-4 py-3 flex items-center gap-3 border-b border-white/5 transition ${
+                              active ? 'bg-primary/15' : 'hover:bg-white/5'
+                            }`}
+                          >
+                            <Avatar user={conversation.other} />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-medium truncate">{conversation.other.display_name}</span>
+                                <span className="text-[10px] text-white/35 shrink-0">
+                                  {formatTime(conversation.last_message_at)}
+                                </span>
+                              </div>
+                              <p className="text-xs text-white/45 truncate mt-0.5">
+                                {lastMessagePreview(last, profile?.id)}
+                              </p>
+                            </div>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )
+              ) : filteredUsers.length === 0 ? (
+                <div className="p-6 text-sm text-white/45">
+                  No other users yet. Invite a friend to sign up!
+                </div>
+              ) : (
+                <ul>
+                  {filteredUsers.map((user) => (
+                    <li key={user.id}>
+                      <button
+                        onClick={() => void handleStartConversation(user)}
+                        className="w-full text-left px-4 py-3 flex items-center gap-3 border-b border-white/5 hover:bg-white/5 transition"
+                      >
+                        <Avatar user={user} />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium truncate">{user.display_name}</span>
+                            {user.gender === 'female' && (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-accent/20 text-accent border border-accent/30">
+                                earns coins
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-white/40">{genderLabel(user.gender)}</p>
+                        </div>
+                        <Users size={15} className="text-white/25" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </aside>
+
+          {/* Thread */}
+          <section
+            className={`flex-1 min-w-0 flex flex-col min-h-0 ${
+              conversationId ? 'flex' : 'hidden md:flex'
+            }`}
+          >
+            {!conversationId ? (
+              <div className="flex-1 flex flex-col items-center justify-center text-center p-8">
+                <div className="w-16 h-16 rounded-2xl bg-primary/15 border border-primary/25 flex items-center justify-center mb-4">
+                  <MessageCircle size={28} className="text-primary" />
+                </div>
+                <h2 className="font-display text-xl font-bold">Pick a conversation</h2>
+                <p className="mt-2 text-sm text-white/45 max-w-xs">
+                  Choose an existing chat or find someone new in the People tab to start talking.
+                </p>
+              </div>
+            ) : (
+              <>
+                {/* Thread header */}
+                <header className="px-4 py-3 border-b border-white/10 flex items-center gap-3 shrink-0">
+                  <button
+                    onClick={() => navigate('/chat')}
+                    className="md:hidden p-2 -ml-1 rounded-xl hover:bg-white/10"
+                    aria-label="Back to conversations"
+                  >
+                    <ArrowLeft size={18} />
+                  </button>
+                  {activeConversation ? (
+                    <>
+                      <Avatar user={activeConversation.other} />
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium truncate">{activeConversation.other.display_name}</p>
+                        <p className="text-xs text-white/40">
+                          {genderLabel(activeConversation.other.gender)}
+                          {recipientEarns ? ' · receives 100% of gift coins' : ''}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void startCall(
+                            {
+                              id: activeConversation.other.id,
+                              display_name: activeConversation.other.display_name,
+                            },
+                            activeConversation.id
+                          )
+                        }
+                        disabled={!connected}
+                        className="p-2.5 rounded-xl border border-emerald-400/25 bg-emerald-400/10 text-emerald-200 hover:border-emerald-400/60 hover:bg-emerald-400/15 transition disabled:opacity-40 shrink-0"
+                        title={connected ? 'Start video call' : 'Connecting to realtime...'}
+                        aria-label="Start video call"
+                      >
+                        <Phone size={17} />
+                      </button>
+                    </>
+                  ) : (
+                    <div className="h-8 w-40 rounded bg-white/5 animate-pulse" />
+                  )}
+                </header>
+
+                {/* Gift picker */}
+                {giftPickerOpen && (
+                  <div className="border-b border-white/10 bg-surface-dark/80 p-4 shrink-0">
+                    <div className="flex items-center justify-between mb-3">
+                      <div>
+                        <p className="text-sm font-semibold">Send an emoji gift</p>
+                        <p className="text-xs text-white/45">
+                          Sender pays the coin cost.{' '}
+                          {recipientEarns
+                            ? `${activeConversation?.other.display_name} receives the full amount instantly.`
+                            : 'This recipient is not female, so no coins are credited.'}
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => setGiftPickerOpen(false)}
+                        className="p-1.5 rounded-lg text-white/40 hover:text-white hover:bg-white/10"
+                        aria-label="Close gift picker"
+                      >
+                        <X size={16} />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                      {gifts.map((gift) => {
+                        const affordable = balance >= gift.coin_cost;
+                        const busy = sendingGiftId === gift.id;
+                        return (
+                          <button
+                            key={gift.id}
+                            disabled={!affordable || !!sendingGiftId}
+                            onClick={() => void handleSendGift(gift)}
+                            className={`p-3 rounded-2xl border text-center transition ${
+                              affordable
+                                ? 'border-white/10 bg-white/[0.04] hover:border-primary/50 hover:bg-primary/10'
+                                : 'border-white/5 bg-white/[0.02] opacity-45 cursor-not-allowed'
+                            }`}
+                            title={affordable ? `Send ${gift.name}` : 'Not enough coins'}
+                          >
+                            <div className="text-3xl leading-none">{gift.emoji}</div>
+                            <div className="mt-2 text-xs font-medium">{gift.name}</div>
+                            <div className="mt-1 text-[11px] text-amber-300 flex items-center justify-center gap-1">
+                              <Coins size={10} />
+                              {busy ? '...' : formatCoins(gift.coin_cost)}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {gifts.some((g) => balance < g.coin_cost) && (
+                      <p className="mt-3 text-xs text-white/45">
+                        Need more coins?{' '}
+                        <Link to="/wallet" className="text-primary hover:underline">
+                          Top up in your wallet
+                        </Link>
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {/* Messages */}
+                <div className="flex-1 overflow-y-auto p-4 space-y-3 min-h-0">
+                  {loadingMessages ? (
+                    <LoadingScreen message="Loading messages..." />
+                  ) : messages.length === 0 ? (
+                    <div className="h-full flex flex-col items-center justify-center text-center py-10">
+                      <Sparkles size={20} className="text-primary mb-2" />
+                      <p className="text-sm text-white/45">
+                        Say hello, or break the ice with an emoji gift.
+                      </p>
+                    </div>
+                  ) : (
+                    messages.map((message) => (
+                      <MessageBubble
+                        key={message.id}
+                        message={message}
+                        isOwn={message.sender_id === profile?.id}
+                        recipientIsFemale={activeConversation?.other.gender === 'female'}
+                        viewerIsFemale={profile?.gender === 'female'}
+                        recipientName={activeConversation?.other.display_name}
+                      />
+                    ))
+                  )}
+                  <div ref={messagesEndRef} />
+                </div>
+
+                {/* Error / upload status / composer */}
+                {error && (
+                  <div className="mx-4 mb-2 px-3 py-2 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-200 flex items-center justify-between gap-3">
+                    <span>{error}</span>
+                    {error.toLowerCase().includes('enough coins') && (
+                      <Link to="/wallet" className="underline shrink-0">
+                        Top up
+                      </Link>
+                    )}
+                  </div>
+                )}
+                {uploading && (
+                  <div className="mx-4 mb-2 px-3 py-2 rounded-xl bg-primary/10 border border-primary/25 text-xs text-white/75 flex items-center gap-2">
+                    <span className="w-3.5 h-3.5 rounded-full border-2 border-white/20 border-t-primary animate-spin shrink-0" />
+                    <span className="flex-1">
+                      Sending {uploading}
+                      {uploadProgress !== null ? ` · ${uploadProgress}%` : '...'}
+                    </span>
+                    {uploadProgress !== null && (
+                      <span className="w-20 h-1.5 rounded-full bg-white/10 overflow-hidden shrink-0">
+                        <span
+                          className="block h-full bg-gradient-to-r from-primary to-accent transition-all"
+                          style={{ width: `${uploadProgress}%` }}
+                        />
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                <input
+                  ref={imageInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => handleFilePicked(e, 'image')}
+                />
+                <input
+                  ref={videoInputRef}
+                  type="file"
+                  accept="video/*"
+                  className="hidden"
+                  onChange={(e) => handleFilePicked(e, 'video')}
+                />
+                <input
+                  ref={docInputRef}
+                  type="file"
+                  accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.json,application/pdf,text/plain,text/csv,application/zip,application/json"
+                  className="hidden"
+                  onChange={(e) => handleFilePicked(e, 'document')}
+                />
+
+                <form onSubmit={handleSendText} className="p-3 border-t border-white/10 flex items-center gap-2 shrink-0">
+                  {recording ? (
+                    <>
+                      <div className="flex-1 min-w-0 flex items-center gap-3 px-4 py-2.5 rounded-2xl border border-red-500/30 bg-red-500/10">
+                        <span className="w-2.5 h-2.5 rounded-full bg-red-400 animate-pulse shrink-0" />
+                        <span className="text-sm truncate tabular-nums">
+                          Recording {formatDuration(recordingMs)}
+                        </span>
+                        <span className="text-xs text-white/40 hidden sm:inline">
+                          {recordingMs >= MAX_RECORDING_MS - 1000 ? 'finishing...' : 'max 5:00'}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => finishRecording(false)}
+                        className="p-3 rounded-2xl bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 transition shrink-0"
+                        title="Stop and send voice message"
+                      >
+                        <Square size={16} fill="currentColor" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => finishRecording(true)}
+                        className="p-3 rounded-2xl border border-white/10 bg-white/[0.03] text-white/60 hover:text-white hover:border-white/25 transition shrink-0"
+                        title="Cancel recording"
+                      >
+                        <X size={18} />
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setGiftPickerOpen((v) => !v)}
+                        disabled={!activeConversation}
+                        className={`p-3 rounded-2xl border transition shrink-0 ${
+                          giftPickerOpen
+                            ? 'border-primary/60 bg-primary/20 text-primary'
+                            : 'border-white/10 bg-white/[0.03] text-white/60 hover:text-white hover:border-white/25'
+                        } disabled:opacity-40`}
+                        title="Send emoji gift"
+                      >
+                        <GiftIcon size={18} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCameraOpen(true)}
+                        disabled={!activeConversation || !!uploading}
+                        className="p-3 rounded-2xl border border-white/10 bg-white/[0.03] text-white/60 hover:text-white hover:border-white/25 transition shrink-0 disabled:opacity-40"
+                        title="Take photo or record video with camera"
+                        aria-label="Open camera"
+                      >
+                        <Camera size={18} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => imageInputRef.current?.click()}
+                        disabled={!activeConversation || !!uploading}
+                        className="p-3 rounded-2xl border border-white/10 bg-white/[0.03] text-white/60 hover:text-white hover:border-white/25 transition shrink-0 disabled:opacity-40"
+                        title="Send image (up to 10 MB)"
+                      >
+                        <ImageIcon size={18} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => videoInputRef.current?.click()}
+                        disabled={!activeConversation || !!uploading}
+                        className="p-3 rounded-2xl border border-white/10 bg-white/[0.03] text-white/60 hover:text-white hover:border-white/25 transition shrink-0 disabled:opacity-40"
+                        title="Send video (up to 50 MB)"
+                      >
+                        <Video size={18} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => docInputRef.current?.click()}
+                        disabled={!activeConversation || !!uploading}
+                        className="p-3 rounded-2xl border border-white/10 bg-white/[0.03] text-white/60 hover:text-white hover:border-white/25 transition shrink-0 disabled:opacity-40"
+                        title="Send document (up to 10 MB)"
+                        aria-label="Send document"
+                      >
+                        <Paperclip size={18} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void startRecording()}
+                        disabled={!activeConversation || !!uploading}
+                        className="p-3 rounded-2xl border border-white/10 bg-white/[0.03] text-white/60 hover:text-white hover:border-white/25 transition shrink-0 disabled:opacity-40"
+                        title="Record voice message"
+                      >
+                        <Mic size={18} />
+                      </button>
+                      <input
+                        value={draft}
+                        onChange={(e) => setDraft(e.target.value)}
+                        placeholder="Type a message..."
+                        maxLength={2000}
+                        className="glass-input flex-1 min-w-0 !rounded-2xl"
+                      />
+                      <button
+                        type="submit"
+                        disabled={!draft.trim() || sending || !activeConversation}
+                        className="p-3 rounded-2xl bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 disabled:opacity-40 transition shrink-0"
+                        title="Send message"
+                      >
+                        <Send size={18} />
+                      </button>
+                    </>
+                  )}
+                </form>
+
+                {cameraOpen && conversationId && (
+                  <CameraCapture
+                    onClose={() => setCameraOpen(false)}
+                    onSend={(file, durationMs) => {
+                      const isVideo = file.type.startsWith('video/');
+                      void uploadMediaFile(file, isVideo ? 'video' : 'image', durationMs, conversationId);
+                    }}
+                  />
+                )}
+              </>
+            )}
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Avatar({ user }: { user: PublicUser }) {
+  const initials = (user.display_name || '?')
+    .split(' ')
+    .map((part) => part[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+  if (user.avatar_url) {
+    return <img src={user.avatar_url} alt={user.display_name} className="w-10 h-10 rounded-full object-cover shrink-0" />;
+  }
+  return (
+    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary/40 to-accent/40 border border-white/10 flex items-center justify-center text-xs font-bold shrink-0">
+      {initials || '?'}
+    </div>
+  );
+}
+
+function MessageBubble({
+  message,
+  isOwn,
+  recipientIsFemale,
+  viewerIsFemale,
+  recipientName,
+}: {
+  message: ChatMessage;
+  isOwn: boolean;
+  recipientIsFemale: boolean;
+  viewerIsFemale: boolean;
+  recipientName?: string;
+}) {
+  const isGift = message.type === 'gift';
+  return (
+    <div className={`flex ${isOwn ? 'justify-end' : 'justify-start'}`}>
+      <div
+        className={`max-w-[82%] sm:max-w-[65%] rounded-2xl px-3.5 py-2.5 ${
+          isOwn
+            ? 'bg-gradient-to-br from-primary/45 to-accent/35 border border-primary/30 rounded-br-md'
+            : 'bg-white/[0.06] border border-white/10 rounded-bl-md'
+        }`}
+      >
+        {isGift ? (
+          <div className="flex items-center gap-3">
+            <span className="text-4xl leading-none">{message.gift_emoji || message.content}</span>
+            <div>
+              <p className="text-sm font-semibold">{message.gift_name}</p>
+              <p className="text-[11px] text-amber-200/90 flex items-center gap-1">
+                <Coins size={10} />
+                {formatCoins(message.coin_cost)} coins
+              </p>
+              <p className="text-[11px] text-white/55 mt-0.5">
+                {isOwn
+                  ? recipientIsFemale
+                    ? `${recipientName || 'Recipient'} received +${formatCoins(message.coin_cost)} coins`
+                    : 'Recipient did not receive coins'
+                  : viewerIsFemale
+                    ? `+${formatCoins(message.coin_cost)} coins added to your wallet`
+                    : 'No coins credited'}
+              </p>
+            </div>
+          </div>
+        ) : message.type === 'image' && message.media_url ? (
+          <a
+            href={resolveMediaUrl(message.media_url)}
+            target="_blank"
+            rel="noreferrer"
+            title="Open image"
+            className="block"
+          >
+            <img
+              src={resolveMediaUrl(message.media_url)}
+              alt={message.file_name || 'Shared image'}
+              loading="lazy"
+              className="rounded-xl max-h-72 max-w-full object-contain bg-black/20"
+            />
+          </a>
+        ) : message.type === 'video' && message.media_url ? (
+          <video
+            src={resolveMediaUrl(message.media_url)}
+            controls
+            playsInline
+            preload="metadata"
+            className="rounded-xl max-h-72 max-w-full bg-black"
+          />
+        ) : (message.type === 'voice' || message.type === 'audio') && message.media_url ? (
+          <div className="flex flex-col gap-1 min-w-[220px]">
+            <div className="flex items-center gap-2">
+              <Mic size={15} className="text-primary shrink-0" />
+              <audio
+                src={resolveMediaUrl(message.media_url)}
+                controls
+                preload="metadata"
+                className="h-9 w-full max-w-[240px]"
+              />
+            </div>
+            {message.duration_ms ? (
+              <span className="text-[10px] text-white/45 pl-6">
+                {message.type === 'voice' ? 'Voice message' : 'Audio'} ·{' '}
+                {formatDuration(message.duration_ms)}
+              </span>
+            ) : (
+              <span className="text-[10px] text-white/45 pl-6">
+                {message.type === 'voice' ? 'Voice message' : 'Audio'}
+              </span>
+            )}
+          </div>
+        ) : message.type === 'file' ? (
+          message.media_url ? (
+            <a
+              href={resolveMediaUrl(message.media_url)}
+              target="_blank"
+              rel="noreferrer"
+              download={message.file_name || undefined}
+              className="flex items-center gap-3 min-w-[200px] max-w-full rounded-xl border border-white/10 bg-black/20 px-3 py-2.5 hover:border-primary/40 hover:bg-black/30 transition"
+              title="Download file"
+            >
+              <FileText size={22} className="text-primary shrink-0" />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium truncate">{message.file_name || 'File'}</p>
+                <p className="text-[11px] text-white/45">
+                  {[formatFileSize(message.media_size), message.mime_type]
+                    .filter(Boolean)
+                    .join(' · ') || 'Attachment'}
+                </p>
+              </div>
+              <Download size={16} className="text-white/50 shrink-0" />
+            </a>
+          ) : (
+            <div className="flex items-center gap-2 text-xs text-white/50">
+              <FileText size={16} />
+              {message.file_name || 'File'} is no longer available.
+            </div>
+          )
+        ) : (
+          <p className="text-sm whitespace-pre-wrap break-words">{message.content}</p>
+        )}
+        <p className={`mt-1 text-[10px] ${isOwn ? 'text-white/55 text-right' : 'text-white/35'}`}>
+          {formatTime(message.created_at)}
+        </p>
+      </div>
+    </div>
+  );
+}

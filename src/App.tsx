@@ -1,0 +1,151 @@
+import React, { Suspense, lazy } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
+import { Coins, Gift, LogOut, MessageCircle, Sparkles, Wallet, X } from 'lucide-react';
+import { useAuth } from './auth/useAuth';
+import RequireAuth from './auth/RequireAuth';
+import GuestRoute from './auth/GuestRoute';
+import LoadingScreen from './components/LoadingScreen';
+import { formatCoins } from './lib/format';
+
+const Landing = lazy(() => import('./pages/Landing'));
+const Login = lazy(() => import('./pages/Login'));
+const Signup = lazy(() => import('./pages/Signup'));
+const Onboarding = lazy(() => import('./pages/Onboarding'));
+const Chat = lazy(() => import('./pages/Chat'));
+const WalletPage = lazy(() => import('./pages/Wallet'));
+
+function Page({ children }: { children: React.ReactNode }) {
+  return <Suspense fallback={<LoadingScreen />}>{children}</Suspense>;
+}
+
+function HomeRoute() {
+  const { status, loading } = useAuth();
+  if (loading || status === 'loading') return <LoadingScreen message="Checking session..." />;
+  if (status === 'authenticated') return <Navigate to="/chat" replace />;
+  if (status === 'needs-profile') return <Navigate to="/onboarding" replace />;
+  return <Page><Landing /></Page>;
+}
+
+function AppShell({ children }: { children: React.ReactNode }) {
+  const { profile, wallet, logout, notice, clearNotice } = useAuth();
+  const location = useLocation();
+  const onChat = location.pathname.startsWith('/chat');
+  const onWallet = location.pathname.startsWith('/wallet');
+
+  return (
+    <div className="h-[100dvh] w-full bg-bg-luxury text-white flex flex-col overflow-hidden font-sans">
+      <header className="shrink-0 border-b border-white/10 bg-surface-dark/70 backdrop-blur-xl">
+        <div className="max-w-7xl mx-auto px-4 py-2.5 flex items-center gap-3">
+          <Link to="/chat" className="flex items-center gap-2 shrink-0">
+            <Sparkles className="text-primary" size={18} />
+            <span className="font-display font-bold gradient-text hidden sm:inline">Aura Chat</span>
+          </Link>
+
+          <nav className="flex items-center gap-1 ml-1 sm:ml-4">
+            <Link
+              to="/chat"
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm transition ${
+                onChat ? 'bg-primary/20 text-white' : 'text-white/55 hover:text-white hover:bg-white/5'
+              }`}
+            >
+              <MessageCircle size={15} />
+              <span className="hidden sm:inline">Chat</span>
+            </Link>
+            <Link
+              to="/wallet"
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm transition ${
+                onWallet ? 'bg-primary/20 text-white' : 'text-white/55 hover:text-white hover:bg-white/5'
+              }`}
+            >
+              <Wallet size={15} />
+              <span className="hidden sm:inline">Wallet</span>
+            </Link>
+          </nav>
+
+          <div className="flex-1" />
+
+          <Link
+            to="/wallet"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-amber-400/25 bg-amber-400/10 text-amber-200 text-sm font-semibold hover:border-amber-400/50 transition"
+            title="Your coin balance"
+          >
+            <Coins size={15} />
+            {formatCoins(wallet?.balance ?? 0)}
+          </Link>
+
+          <div className="hidden md:flex items-center gap-2 text-sm text-white/70 pl-2 border-l border-white/10">
+            <Gift size={14} className="text-accent" />
+            <span className="max-w-[140px] truncate">{profile?.display_name || 'You'}</span>
+          </div>
+
+          <button
+            onClick={() => void logout()}
+            className="p-2 rounded-xl text-white/45 hover:text-white hover:bg-white/10 transition"
+            title="Sign out"
+            aria-label="Sign out"
+          >
+            <LogOut size={16} />
+          </button>
+        </div>
+      </header>
+
+      {notice && (
+        <div className="shrink-0 px-4 py-2 bg-gradient-to-r from-primary/20 to-accent/20 border-b border-primary/20 flex items-center justify-center gap-2 text-sm text-white/85">
+          <Gift size={15} className="text-accent" />
+          <span>{notice}</span>
+          <button onClick={clearNotice} className="ml-2 text-white/50 hover:text-white" aria-label="Dismiss">
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
+      <main className="flex-1 min-h-0 overflow-y-auto">{children}</main>
+    </div>
+  );
+}
+
+function ProtectedPage({ children }: { children: React.ReactNode }) {
+  return (
+    <RequireAuth>
+      <AppShell>{children}</AppShell>
+    </RequireAuth>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<HomeRoute />} />
+        <Route
+          path="/login"
+          element={
+            <GuestRoute>
+              <Page><Login /></Page>
+            </GuestRoute>
+          }
+        />
+        <Route
+          path="/signup"
+          element={
+            <GuestRoute>
+              <Page><Signup /></Page>
+            </GuestRoute>
+          }
+        />
+        <Route
+          path="/onboarding"
+          element={
+            <RequireAuth requireProfile={false}>
+              <Page><Onboarding /></Page>
+            </RequireAuth>
+          }
+        />
+        <Route path="/chat" element={<ProtectedPage><Page><Chat /></Page></ProtectedPage>} />
+        <Route path="/chat/:conversationId" element={<ProtectedPage><Page><Chat /></Page></ProtectedPage>} />
+        <Route path="/wallet" element={<ProtectedPage><Page><WalletPage /></Page></ProtectedPage>} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}

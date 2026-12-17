@@ -1,0 +1,119 @@
+import type { Request, Response } from 'express';
+import bcrypt from 'bcrypt';
+import { AppError } from '../errors.js';
+import { UserModel } from '../models/User.js';
+import { SIGNUP_BONUS_COINS } from '../config/limits.js';
+import { signAuthToken } from '../utils/jwt.js';
+import { getUserProfilePayload, serializeProfile } from '../services/profile.service.js';
+import {
+  creditWallet,
+  ensureWallet,
+  getWalletPayload,
+  recordTransaction,
+} from '../services/wallet.service.js';
+
+function bcryptRounds(): number {
+  const raw = Number.parseInt(process.env.BCRYPT_ROUNDS || '12', 10);
+  if (!Number.isFinite(raw)) return 12;
+  return Math.min(Math.max(raw, 4), 15);
+}
+
+export async function register(req: Request, res: Response): Promise<void> {
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const password = String(req.body.password || '');
+  const rawName = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+
+  if (Buffer.byteLength(password, 'utf8') > 72) {
+    throw new AppError(400, 'PASSWORD_TOO_LONG', 'Password must be 72 bytes or fewer.');
+  }
+
+  const existing = await UserModel.findOne({ email }).select('_id').lean();
+  if (existing) {
+    throw new AppError(409, 'EMAIL_IN_USE', 'An account with this email already exists.');
+  }
+
+  const fallbackName = email.split('@')[0]?.slice(0, 60) || 'User';
+  const passwordHash = await bcrypt.hash(password, bcryptRounds());
+
+  let user;
+  try {
+    user = await UserModel.create({
+      name: rawName || fallbackName,
+      email,
+      passwordHash,
+      onboarded: false,
+    });
+  } catch (err: any) {
+    if (err?.code === 11000) {
+      throw new AppError(409, 'EMAIL_IN_USE', 'An account with this email already exists.');
+    }
+    throw err;
+  }
+
+  await ensureWallet(String(user._id));
+  const bonus = Math.max(0, SIGNUP_BONUS_COINS);
+  if (bonus > 0) {
+    await creditWallet(String(user._id), bonus);
+    await recordTransaction({
+      userId: String(user._id),
+      amount: bonus,
+      kind: 'signup_bonus',
+      description: 'Welcome bonus',
+    });
+  }
+
+  const token = signAuthToken({ id: String(user._id), email: user.email });
+  const { wallet, subscription } = await getWalletPayload(String(user._id));
+  const profile = serializeProfile(user.toObject(), null);
+
+  res.status(201).json({
+    token,
+    user: profile,
+    profile,
+    wallet,
+    subscription,
+    isNewUser: true,
+    bonusAwarded: bonus > 0,
+    signupBonusCoins: bonus,
+  });
+}
+
+export async function login(req: Request, res: Response): Promise<void> {
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const password = String(req.body.password || '');
+
+  const user = await UserModel.findOne({ email }).select('+passwordHash');
+  const hash = user?.passwordHash || '';
+  const valid = hash ? await bcrypt.compare(password, hash) : false;
+  if (!user || !valid) {
+    throw new AppError(401, 'INVALID_CREDENTIALS', 'Invalid email or password.');
+  }
+
+  user.lastLoginAt = new Date();
+  await user.save();
+
+  const token = signAuthToken({ id: String(user._id), email: user.email });
+  const { profile, wallet, subscription } = await getUserProfilePayload(String(user._id));
+
+  res.json({
+    token,
+    user: profile,
+    profile,
+    wallet,
+    subscription,
+    isNewUser: false,
+    bonusAwarded: false,
+    signupBonusCoins: 0,
+  });
+}
+
+export async function me(req: Request, res: Response): Promise<void> {
+  const userId = req.user!.id;
+  const { profile, wallet, subscription } = await getUserProfilePayload(userId);
+  res.json({
+    user: profile,
+    profile,
+    wallet,
+    subscription,
+  });
+}

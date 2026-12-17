@@ -1,0 +1,442 @@
+export interface UserProfile {
+  id: string;
+  firebase_uid: string;
+  email: string | null;
+  display_name: string;
+  gender: 'male' | 'female' | 'other' | null;
+  avatar_url: string | null;
+  onboarded: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WalletInfo {
+  user_id: string;
+  balance: number;
+  updated_at: string;
+}
+
+export interface Gift {
+  id: string;
+  name: string;
+  emoji: string;
+  coin_cost: number;
+  sort_order: number;
+}
+
+export interface Plan {
+  id: string;
+  name: string;
+  description: string | null;
+  coins: number;
+  bonus_coins: number;
+  price_cents: number;
+  currency: string;
+  interval: 'one_time' | 'weekly' | 'monthly';
+  sort_order: number;
+}
+
+export interface WalletTransaction {
+  id: string;
+  user_id: string;
+  amount: number;
+  kind: string;
+  reference_id: string | null;
+  description: string | null;
+  created_at: string;
+}
+
+export interface ActiveSubscription {
+  id: string;
+  user_id: string;
+  plan_id: string;
+  status: 'active' | 'cancelled' | 'expired';
+  started_at: string;
+  current_period_end: string;
+  created_at: string;
+  plan_name?: string;
+  plan_interval?: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  conversation_id: string;
+  sender_id: string;
+  recipient_id: string;
+  type: 'text' | 'gift' | 'image' | 'video' | 'voice' | 'audio' | 'file';
+  content: string;
+  gift_id: string | null;
+  gift_name: string | null;
+  gift_emoji: string | null;
+  coin_cost: number;
+  media_url: string | null;
+  file_name: string | null;
+  mime_type: string | null;
+  duration_ms: number | null;
+  media_id?: string | null;
+  media_size?: number | null;
+  created_at: string;
+}
+
+export type MediaScope = 'profile' | 'gallery' | 'chat';
+export type MediaCategory = 'image' | 'video' | 'audio' | 'voice' | 'document';
+
+export interface MediaInfo {
+  id: string;
+  scope: MediaScope;
+  chatId: string | null;
+  category: MediaCategory;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  durationMs: number | null;
+  status: 'pending' | 'ready' | 'deleted';
+  createdAt: string;
+  completedAt: string | null;
+}
+
+export interface PresignUploadInput {
+  scope: MediaScope;
+  chatId?: string;
+  category: MediaCategory;
+  fileName: string;
+  contentType: string;
+  size: number;
+}
+
+export interface UploadTicket {
+  media: MediaInfo;
+  uploadUrl: string;
+  method: 'PUT';
+  headers: Record<string, string>;
+  expiresIn: number;
+}
+
+export interface MediaUrlResponse {
+  media: MediaInfo;
+  url: string;
+  expiresIn: number | null;
+}
+
+export interface PublicUser {
+  id: string;
+  display_name: string;
+  gender: 'male' | 'female' | 'other' | null;
+  avatar_url: string | null;
+  onboarded?: boolean;
+}
+
+export interface ConversationSummary {
+  id: string;
+  other: PublicUser;
+  last_message: ChatMessage | null;
+  last_message_at: string;
+  created_at: string;
+}
+
+export class ApiError extends Error {
+  status: number;
+  code: string;
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export function getApiBaseUrl(): string {
+  let url = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL;
+  if (!url) {
+    if (
+      typeof window !== 'undefined' &&
+      window.location.hostname !== 'localhost' &&
+      window.location.hostname !== '127.0.0.1'
+    ) {
+      url = 'https://dating-f5pp.onrender.com/api';
+    } else {
+      url = 'http://localhost:5000/api';
+    }
+  }
+  url = url.trim().replace(/\/+$/, '');
+  if (!url.endsWith('/api')) {
+    url = `${url}/api`;
+  }
+  return url;
+}
+
+/**
+ * Socket.IO base URL. Defaults to the API host (without the `/api` suffix),
+ * because Socket.IO is served from the same Express HTTP server.
+ */
+export function getSocketBaseUrl(): string {
+  const explicit = (import.meta.env.VITE_SOCKET_URL || '').trim();
+  if (explicit) return explicit.replace(/\/+$/, '');
+  return getApiBaseUrl().replace(/\/api$/, '');
+}
+
+/** Resolve a relative upload path like `/uploads/abc.png` to a full URL. */
+export function resolveMediaUrl(url?: string | null): string {
+  if (!url) return '';
+  if (/^https?:\/\//i.test(url) || url.startsWith('blob:')) return url;
+  const apiRoot = getApiBaseUrl().replace(/\/api$/, '');
+  return `${apiRoot}${url.startsWith('/') ? '' : '/'}${url}`;
+}
+
+export function getStoredToken(): string {
+  return localStorage.getItem('aura_jwt_token') || '';
+}
+
+export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const token = getStoredToken();
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
+  const headers: Record<string, string> = {
+    ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
+    ...(options.headers as Record<string, string> | undefined),
+  };
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  let res: Response;
+  try {
+    res = await fetch(`${getApiBaseUrl()}${path}`, { ...options, headers });
+  } catch {
+    throw new ApiError(0, 'NETWORK_ERROR', 'Could not reach the server. Check your connection.');
+  }
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new ApiError(
+      res.status,
+      data.error || 'REQUEST_FAILED',
+      data.message || data.error || `Request failed (${res.status})`
+    );
+  }
+  return data as T;
+}
+
+export interface AuthSession {
+  token: string;
+  user?: UserProfile;
+  profile: UserProfile;
+  wallet: WalletInfo;
+  subscription: ActiveSubscription | null;
+  isNewUser?: boolean;
+  bonusAwarded?: boolean;
+  signupBonusCoins?: number;
+}
+
+export const ApiClient = {
+  register(email: string, password: string, name?: string) {
+    return request<AuthSession>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ email, password, ...(name ? { name } : {}) }),
+    });
+  },
+
+  login(email: string, password: string) {
+    return request<AuthSession>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    });
+  },
+
+  getMe() {
+    return request<{ profile: UserProfile; wallet: WalletInfo; subscription: ActiveSubscription | null }>(
+      '/auth/me'
+    );
+  },
+
+  updateMe(patch: {
+    display_name?: string;
+    gender?: 'male' | 'female' | 'other';
+    avatar_url?: string | null;
+    avatarMediaId?: string | null;
+  }) {
+    return request<{ profile: UserProfile; wallet: WalletInfo; subscription: ActiveSubscription | null }>(
+      '/profiles/me',
+      { method: 'PUT', body: JSON.stringify(patch) }
+    );
+  },
+
+  listUsers() {
+    return request<{ users: PublicUser[] }>('/profiles/users');
+  },
+
+  getConversations() {
+    return request<{ conversations: ConversationSummary[] }>('/chats/conversations');
+  },
+
+  startConversation(userId: string) {
+    return request<{ conversation: { id: string }; other: PublicUser }>('/chats/conversations', {
+      method: 'POST',
+      body: JSON.stringify({ userId }),
+    });
+  },
+
+  getMessages(conversationId: string) {
+    return request<{ messages: ChatMessage[] }>(`/chats/conversations/${conversationId}/messages`);
+  },
+
+  sendMessage(conversationId: string, content: string) {
+    return request<{ message: ChatMessage }>(`/chats/conversations/${conversationId}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ content }),
+    });
+  },
+
+  sendMedia(conversationId: string, file: Blob, fileName: string, durationMs?: number) {
+    const form = new FormData();
+    form.append('file', file, fileName);
+    if (durationMs && durationMs > 0) {
+      form.append('durationMs', String(Math.round(durationMs)));
+    }
+    return request<{ message: ChatMessage; conversation: unknown }>(
+      `/chats/conversations/${conversationId}/media`,
+      { method: 'POST', body: form }
+    );
+  },
+
+  /** Send a chat message referencing media already uploaded+completed in Supabase Storage. */
+  sendUploadedMedia(conversationId: string, mediaId: string) {
+    return request<{ message: ChatMessage; conversation: unknown }>(
+      `/chats/conversations/${conversationId}/messages`,
+      { method: 'POST', body: JSON.stringify({ mediaId }) }
+    );
+  },
+
+  sendGift(conversationId: string, giftId: string) {
+    return request<{
+      message: ChatMessage;
+      senderBalance: number;
+      recipientBalance: number;
+      recipientCredited: boolean;
+    }>(`/chats/conversations/${conversationId}/gifts`, {
+      method: 'POST',
+      body: JSON.stringify({ giftId }),
+    });
+  },
+
+  getWallet() {
+    return request<{
+      wallet: WalletInfo;
+      subscription: ActiveSubscription | null;
+      transactions: WalletTransaction[];
+    }>('/wallet');
+  },
+
+  getGifts() {
+    return request<{ gifts: Gift[] }>('/wallet/gifts');
+  },
+
+  getPlans() {
+    return request<{ plans: Plan[] }>('/wallet/plans');
+  },
+
+  purchasePlan(planId: string) {
+    return request<{
+      wallet: WalletInfo;
+      subscription: ActiveSubscription | null;
+      plan: Plan;
+      purchase: { id: string; coins: number; amount_cents: number };
+    }>('/wallet/purchase', {
+      method: 'POST',
+      body: JSON.stringify({ planId }),
+    });
+  },
+
+  cancelSubscription(subscriptionId: string) {
+    return request<{ subscription: ActiveSubscription; activeSubscription: ActiveSubscription | null }>(
+      `/wallet/subscriptions/${subscriptionId}/cancel`,
+      { method: 'POST' }
+    );
+  },
+
+  // --- Supabase Storage media helpers (signed direct upload/download) ---
+
+  presignUpload(input: PresignUploadInput) {
+    return request<UploadTicket>('/upload/presign', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  completeUpload(mediaId: string, durationMs?: number) {
+    return request<MediaUrlResponse>('/upload/complete', {
+      method: 'POST',
+      body: JSON.stringify({
+        mediaId,
+        ...(durationMs && durationMs > 0 ? { durationMs: Math.round(durationMs) } : {}),
+      }),
+    });
+  },
+
+  getMediaMetadata(mediaId: string) {
+    return request<{ media: MediaInfo }>(`/media/${mediaId}`);
+  },
+
+  getMediaUrl(mediaId: string) {
+    return request<MediaUrlResponse>(`/media/${mediaId}/url`);
+  },
+
+  deleteMedia(mediaId: string) {
+    return request<{ success: boolean; mediaId: string; status: 'deleted' }>(`/media/${mediaId}`, {
+      method: 'DELETE',
+    });
+  },
+};
+
+/**
+ * Direct-to-Supabase Storage upload helper: asks the backend for a short-lived
+ * signed PUT URL, uploads the file straight to the private bucket, then asks
+ * the backend to verify the object metadata and mark the media record ready.
+ * No Supabase secret key ever reaches the browser.
+ */
+export async function uploadFileDirect(
+  input: PresignUploadInput,
+  file: Blob,
+  durationMs?: number,
+  onProgress?: (percent: number) => void
+): Promise<MediaUrlResponse> {
+  const ticket = await ApiClient.presignUpload(input);
+
+  await new Promise<void>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(ticket.method, ticket.uploadUrl, true);
+    xhr.timeout = 120000;
+    for (const [key, value] of Object.entries(ticket.headers || {})) {
+      try {
+        xhr.setRequestHeader(key, value);
+      } catch {
+        // Some headers may be restricted by the browser; the signed URL still works.
+      }
+    }
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && onProgress) {
+        onProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+      }
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress?.(100);
+        resolve();
+        return;
+      }
+      const message =
+        xhr.responseText?.slice(0, 200) || `Upload failed (${xhr.status || 'network error'}).`;
+      reject(new ApiError(xhr.status || 500, 'UPLOAD_FAILED', message));
+    };
+    xhr.onerror = () =>
+      reject(
+        new ApiError(
+          0,
+          'UPLOAD_NETWORK_ERROR',
+          'Could not reach Supabase Storage to upload the file. Check your connection and bucket CORS settings.'
+        )
+      );
+    xhr.ontimeout = () =>
+      reject(new ApiError(0, 'UPLOAD_TIMEOUT', 'The upload timed out. Please try again.'));
+    xhr.send(file);
+  });
+
+  return ApiClient.completeUpload(ticket.media.id, durationMs);
+}

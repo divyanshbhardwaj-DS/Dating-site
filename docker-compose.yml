@@ -1,0 +1,37 @@
+version: '3.8'
+
+services:
+  api:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    ports:
+      - "5000:5000"
+    environment:
+      - PORT=5000
+      - DATABASE_PATH=/data/app.db
+      - UPLOAD_DIR=/data/uploads
+      - SIGNUP_BONUS_COINS=${SIGNUP_BONUS_COINS:-100}
+      - CLIENT_URL=${CLIENT_URL:-http://localhost:5173}
+      - JWT_SECRET=${JWT_SECRET}
+      - FIREBASE_PROJECT_ID=${FIREBASE_PROJECT_ID}
+      - FIREBASE_SERVICE_ACCOUNT_KEY=${FIREBASE_SERVICE_ACCOUNT_KEY}
+      - R2_ACCOUNT_ID=${R2_ACCOUNT_ID}
+      - R2_ACCESS_KEY_ID=${R2_ACCESS_KEY_ID}
+      - R2_SECRET_ACCESS_KEY=${R2_SECRET_ACCESS_KEY}
+      - R2_BUCKET_NAME=${R2_BUCKET_NAME}
+      - R2_ENDPOINT=${R2_ENDPOINT}
+      - R2_PUBLIC_URL=${R2_PUBLIC_URL}
+      - R2_UPLOAD_URL_EXPIRES_SECONDS=${R2_UPLOAD_URL_EXPIRES_SECONDS:-600}
+      - R2_DOWNLOAD_URL_EXPIRES_SECONDS=${R2_DOWNLOAD_URL_EXPIRES_SECONDS:-3600}
+    volumes:
+      - chat-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:5000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: always
+
+volumes:
+  chat-data:
