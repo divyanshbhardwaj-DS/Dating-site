@@ -93,6 +93,19 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+button, input, textarea, select {
+  font: inherit;
+}
+
+button, a, [role="button"] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.emoji, [class*="emoji"] {
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  line-height: 1;
+}
+
 /* Typography Hierarchy */
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-display);

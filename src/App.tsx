@@ -35,13 +35,13 @@ function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="h-[100dvh] w-full bg-bg-luxury text-white flex flex-col overflow-hidden font-sans">
       <header className="shrink-0 border-b border-white/10 bg-surface-dark/70 backdrop-blur-xl">
-        <div className="max-w-7xl mx-auto px-4 py-2.5 flex items-center gap-3">
+        <div className="max-w-7xl mx-auto px-2.5 sm:px-4 py-2.5 flex items-center gap-1.5 sm:gap-3">
           <Link to="/chat" className="flex items-center gap-2 shrink-0">
             <Sparkles className="text-primary" size={18} />
             <span className="font-display font-bold gradient-text hidden sm:inline">Aura Chat</span>
           </Link>
 
-          <nav className="flex items-center gap-1 ml-1 sm:ml-4">
+          <nav className="flex items-center gap-0.5 sm:gap-1 ml-0.5 sm:ml-4">
             <Link
               to="/chat"
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm transition ${

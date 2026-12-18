@@ -846,7 +846,7 @@ export default function Chat() {
                   onChange={(e) => handleFilePicked(e, 'document')}
                 />
 
-                <form onSubmit={handleSendText} className="p-3 border-t border-white/10 flex items-center gap-2 shrink-0">
+                <form onSubmit={handleSendText} className="p-2.5 sm:p-3 border-t border-white/10 flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2 shrink-0">
                   {recording ? (
                     <>
                       <div className="flex-1 min-w-0 flex items-center gap-3 px-4 py-2.5 rounded-2xl border border-red-500/30 bg-red-500/10">
@@ -881,7 +881,7 @@ export default function Chat() {
                         type="button"
                         onClick={() => setGiftPickerOpen((v) => !v)}
                         disabled={!activeConversation}
-                        className={`p-3 rounded-2xl border transition shrink-0 ${
+                        className={`p-2.5 sm:p-3 rounded-2xl border transition shrink-0 ${
                           giftPickerOpen
                             ? 'border-primary/60 bg-primary/20 text-primary'
                             : 'border-white/10 bg-white/[0.03] text-white/60 hover:text-white hover:border-white/25'
@@ -894,7 +894,7 @@ export default function Chat() {
                         type="button"
                         onClick={() => setCameraOpen(true)}
                         disabled={!activeConversation || !!uploading}
-                        className="p-3 rounded-2xl border border-white/10 bg-white/[0.03] text-white/60 hover:text-white hover:border-white/25 transition shrink-0 disabled:opacity-40"
+                        className="p-2.5 sm:p-3 rounded-2xl border border-white/10 bg-white/[0.03] text-white/60 hover:text-white hover:border-white/25 transition shrink-0 disabled:opacity-40"
                         title="Take photo or record video with camera"
                         aria-label="Open camera"
                       >
@@ -904,7 +904,7 @@ export default function Chat() {
                         type="button"
                         onClick={() => imageInputRef.current?.click()}
                         disabled={!activeConversation || !!uploading}
-                        className="p-3 rounded-2xl border border-white/10 bg-white/[0.03] text-white/60 hover:text-white hover:border-white/25 transition shrink-0 disabled:opacity-40"
+                        className="p-2.5 sm:p-3 rounded-2xl border border-white/10 bg-white/[0.03] text-white/60 hover:text-white hover:border-white/25 transition shrink-0 disabled:opacity-40"
                         title="Send image (up to 10 MB)"
                       >
                         <ImageIcon size={18} />
@@ -913,7 +913,7 @@ export default function Chat() {
                         type="button"
                         onClick={() => videoInputRef.current?.click()}
                         disabled={!activeConversation || !!uploading}
-                        className="p-3 rounded-2xl border border-white/10 bg-white/[0.03] text-white/60 hover:text-white hover:border-white/25 transition shrink-0 disabled:opacity-40"
+                        className="p-2.5 sm:p-3 rounded-2xl border border-white/10 bg-white/[0.03] text-white/60 hover:text-white hover:border-white/25 transition shrink-0 disabled:opacity-40"
                         title="Send video (up to 50 MB)"
                       >
                         <Video size={18} />
@@ -922,7 +922,7 @@ export default function Chat() {
                         type="button"
                         onClick={() => docInputRef.current?.click()}
                         disabled={!activeConversation || !!uploading}
-                        className="p-3 rounded-2xl border border-white/10 bg-white/[0.03] text-white/60 hover:text-white hover:border-white/25 transition shrink-0 disabled:opacity-40"
+                        className="p-2.5 sm:p-3 rounded-2xl border border-white/10 bg-white/[0.03] text-white/60 hover:text-white hover:border-white/25 transition shrink-0 disabled:opacity-40"
                         title="Send document (up to 10 MB)"
                         aria-label="Send document"
                       >
@@ -932,7 +932,7 @@ export default function Chat() {
                         type="button"
                         onClick={() => void startRecording()}
                         disabled={!activeConversation || !!uploading}
-                        className="p-3 rounded-2xl border border-white/10 bg-white/[0.03] text-white/60 hover:text-white hover:border-white/25 transition shrink-0 disabled:opacity-40"
+                        className="p-2.5 sm:p-3 rounded-2xl border border-white/10 bg-white/[0.03] text-white/60 hover:text-white hover:border-white/25 transition shrink-0 disabled:opacity-40"
                         title="Record voice message"
                       >
                         <Mic size={18} />
@@ -942,12 +942,12 @@ export default function Chat() {
                         onChange={(e) => setDraft(e.target.value)}
                         placeholder="Type a message..."
                         maxLength={2000}
-                        className="glass-input flex-1 min-w-0 !rounded-2xl"
+                        className="glass-input order-2 sm:order-none basis-full sm:basis-auto flex-1 min-w-0 !rounded-2xl"
                       />
                       <button
                         type="submit"
                         disabled={!draft.trim() || sending || !activeConversation}
-                        className="p-3 rounded-2xl bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 disabled:opacity-40 transition shrink-0"
+                        className="p-3 order-3 sm:order-none rounded-2xl bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 disabled:opacity-40 transition shrink-0"
                         title="Send message"
                       >
                         <Send size={18} />

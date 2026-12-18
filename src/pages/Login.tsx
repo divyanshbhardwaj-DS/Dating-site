@@ -46,7 +46,7 @@ export default function Login() {
       <div className="pointer-events-none absolute -top-32 -left-24 w-[420px] h-[420px] rounded-full bg-primary/20 blur-[120px]" />
       <div className="pointer-events-none absolute -bottom-32 -right-24 w-[420px] h-[420px] rounded-full bg-accent/20 blur-[120px]" />
 
-      <div className="relative z-10 w-full max-w-md glass-panel p-8">
+      <div className="relative z-10 w-full max-w-md glass-panel p-5 sm:p-8 my-4">
         <Link to="/" className="inline-flex items-center gap-2 mb-8">
           <Sparkles className="text-primary" size={20} />
           <span className="font-display font-bold gradient-text">Aura Chat</span>

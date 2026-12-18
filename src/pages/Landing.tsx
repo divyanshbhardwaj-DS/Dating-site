@@ -30,52 +30,55 @@ export default function Landing() {
       <div className="pointer-events-none absolute -top-40 -left-32 w-[520px] h-[520px] rounded-full bg-primary/25 blur-[140px]" />
       <div className="pointer-events-none absolute top-1/3 -right-40 w-[520px] h-[520px] rounded-full bg-accent/20 blur-[140px]" />
 
-      <header className="relative z-10 max-w-6xl mx-auto px-6 py-6 flex items-center justify-between">
+      <header className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 py-4 sm:py-6 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Sparkles className="text-primary" size={22} />
           <span className="font-display text-xl font-bold gradient-text">Aura Chat</span>
         </div>
-        <nav className="flex items-center gap-3">
+        <nav className="flex items-center gap-2 sm:gap-3">
           <Link
             to="/login"
-            className="px-4 py-2 rounded-full text-sm text-white/80 hover:text-white border border-white/10 hover:border-white/25 transition"
+            className="hidden sm:inline-flex px-3 sm:px-4 py-2 rounded-full text-xs sm:text-sm text-white/80 hover:text-white border border-white/10 hover:border-white/25 transition"
           >
             Sign in
           </Link>
           <Link
             to="/signup"
-            className="px-5 py-2 rounded-full text-sm font-semibold bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 hover:opacity-95 transition"
+            className="px-3.5 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-semibold bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 hover:opacity-95 transition"
           >
             Create account
           </Link>
         </nav>
       </header>
 
-      <main className="relative z-10 max-w-6xl mx-auto px-6 pt-16 pb-24">
+      <main className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 pt-10 sm:pt-16 pb-16 sm:pb-24">
         <div className="max-w-3xl">
           <p className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-primary/90 mb-5">
             <span className="w-1.5 h-1.5 rounded-full bg-primary animate-glow-pulse" />
             Live chat · Emoji gifts · Coins
           </p>
-          <h1 className="font-display text-5xl md:text-6xl font-extrabold leading-[1.05]">
+          <h1 className="font-display text-[2.35rem] sm:text-5xl md:text-6xl font-extrabold leading-[1.06] break-words">
             Chat in real time.
             <br />
-            <span className="gradient-text">Send gifts. Earn coins.</span>
+            <span className="gradient-text block sm:inline">
+              <span className="block sm:inline">Send gifts.</span>{' '}
+              <span className="block sm:inline">Earn coins.</span>
+            </span>
           </h1>
           <p className="mt-6 text-lg text-white/60 max-w-xl">
             Sign in with email and get free coins to start. Send emoji gifts in any chat — female
             recipients see their wallet balance grow the moment a gift arrives.
           </p>
-          <div className="mt-9 flex flex-wrap gap-4">
+          <div className="mt-8 sm:mt-9 flex flex-col sm:flex-row flex-wrap gap-3 sm:gap-4">
             <Link
               to="/signup"
-              className="px-7 py-3.5 rounded-full font-semibold bg-gradient-to-r from-primary to-accent shadow-xl shadow-primary/25 hover:-translate-y-0.5 transition"
+              className="px-7 py-3.5 rounded-full font-semibold text-center bg-gradient-to-r from-primary to-accent shadow-xl shadow-primary/25 hover:-translate-y-0.5 transition"
             >
               Get started free
             </Link>
             <Link
               to="/login"
-              className="px-7 py-3.5 rounded-full font-semibold border border-white/15 hover:border-primary/50 hover:bg-white/5 transition"
+              className="px-7 py-3.5 rounded-full font-semibold text-center border border-white/15 hover:border-primary/50 hover:bg-white/5 transition"
             >
               I already have an account
             </Link>
