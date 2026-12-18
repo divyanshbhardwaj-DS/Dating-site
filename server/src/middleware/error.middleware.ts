@@ -38,6 +38,13 @@ export function errorHandler(
     });
     return;
   }
+  if (err?.type === 'entity.too.large') {
+    res.status(413).json({
+      error: 'REQUEST_TOO_LARGE',
+      message: 'Request body is too large.',
+    });
+    return;
+  }
   if (err?.name === 'MulterError') {
     res.status(400).json({ error: 'UPLOAD_FAILED', message: err.message || 'File upload failed.' });
     return;
@@ -63,6 +70,19 @@ export function errorHandler(
 
   if (err?.code === 11000) {
     res.status(409).json({ error: 'CONFLICT', message: 'That resource already exists.' });
+    return;
+  }
+
+  if (
+    err?.name === 'MongooseServerSelectionError' ||
+    err?.name === 'MongoNetworkError' ||
+    err?.name === 'MongoTimeoutError'
+  ) {
+    console.error('[DB] Request failed because MongoDB is unavailable:', err?.message || err);
+    res.status(503).json({
+      error: 'DATABASE_UNAVAILABLE',
+      message: 'The database is temporarily unavailable. Please try again shortly.',
+    });
     return;
   }
 

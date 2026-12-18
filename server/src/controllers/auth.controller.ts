@@ -12,6 +12,10 @@ import {
   recordTransaction,
 } from '../services/wallet.service.js';
 
+/** Valid bcrypt hash used only to equalize timing when an email is unknown. */
+const DUMMY_PASSWORD_HASH =
+  '$2b$12$YBSftRqpxd2p26grVdU8meDQdRNzhkXP.6F1v91H8b8QUD0IaCN5i';
+
 function bcryptRounds(): number {
   const raw = Number.parseInt(process.env.BCRYPT_ROUNDS || '12', 10);
   if (!Number.isFinite(raw)) return 12;
@@ -83,8 +87,8 @@ export async function login(req: Request, res: Response): Promise<void> {
   const password = String(req.body.password || '');
 
   const user = await UserModel.findOne({ email }).select('+passwordHash');
-  const hash = user?.passwordHash || '';
-  const valid = hash ? await bcrypt.compare(password, hash) : false;
+  const hash = user?.passwordHash || DUMMY_PASSWORD_HASH;
+  const valid = await bcrypt.compare(password, hash);
   if (!user || !valid) {
     throw new AppError(401, 'INVALID_CREDENTIALS', 'Invalid email or password.');
   }

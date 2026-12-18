@@ -18,7 +18,7 @@ interface CameraCaptureProps {
 
 const MAX_VIDEO_MS = 60 * 1000;
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
-const MAX_VIDEO_BYTES = 30 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 
 function describeCameraError(err: any): string {
   switch (err?.name) {
@@ -289,7 +289,7 @@ export default function CameraCapture({ onClose, onSend }: CameraCaptureProps) {
         return;
       }
       if (blob.size > MAX_VIDEO_BYTES) {
-        setError('That clip is larger than 30 MB. Try recording a shorter video.');
+        setError('That clip is larger than 50 MB. Try recording a shorter video.');
         return;
       }
       const duration = Date.now() - startedRef.current;

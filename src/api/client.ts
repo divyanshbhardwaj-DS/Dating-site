@@ -145,21 +145,26 @@ export class ApiError extends Error {
   }
 }
 
+const DEV_API_FALLBACK = 'http://localhost:5000/api';
+
+/**
+ * API base URL. Configure VITE_API_URL for every deployed build (for example
+ * https://your-api.onrender.com/api). In development it falls back to the local
+ * Express server; in production an unset value uses the same origin, which
+ * only works if the static host proxies /api to the backend.
+ */
 export function getApiBaseUrl(): string {
-  let url = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL;
+  let url = String(import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '').trim();
   if (!url) {
-    if (
-      typeof window !== 'undefined' &&
-      window.location.hostname !== 'localhost' &&
-      window.location.hostname !== '127.0.0.1'
-    ) {
-      url = 'https://dating-f5pp.onrender.com/api';
-    } else {
-      url = 'http://localhost:5000/api';
+    url = import.meta.env.DEV ? DEV_API_FALLBACK : '/api';
+    if (!import.meta.env.DEV && typeof console !== 'undefined') {
+      console.warn(
+        '[API] VITE_API_URL is not set. Falling back to same-origin /api; set VITE_API_URL to your Render backend URL before building.'
+      );
     }
   }
-  url = url.trim().replace(/\/+$/, '');
-  if (!url.endsWith('/api')) {
+  url = url.replace(/\/+$/, '');
+  if (!/\/api$/i.test(url)) {
     url = `${url}/api`;
   }
   return url;
@@ -205,6 +210,12 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    if (res.status === 401 && token && typeof window !== 'undefined') {
+      // The stored JWT is no longer valid (expired user, rotated secret, etc.).
+      // Clear it and let AuthProvider reset the UI session.
+      localStorage.removeItem('aura_jwt_token');
+      window.dispatchEvent(new Event('aura:auth-expired'));
+    }
     throw new ApiError(
       res.status,
       data.error || 'REQUEST_FAILED',
@@ -282,18 +293,6 @@ export const ApiClient = {
       method: 'POST',
       body: JSON.stringify({ content }),
     });
-  },
-
-  sendMedia(conversationId: string, file: Blob, fileName: string, durationMs?: number) {
-    const form = new FormData();
-    form.append('file', file, fileName);
-    if (durationMs && durationMs > 0) {
-      form.append('durationMs', String(Math.round(durationMs)));
-    }
-    return request<{ message: ChatMessage; conversation: unknown }>(
-      `/chats/conversations/${conversationId}/media`,
-      { method: 'POST', body: form }
-    );
   },
 
   /** Send a chat message referencing media already uploaded+completed in Supabase Storage. */

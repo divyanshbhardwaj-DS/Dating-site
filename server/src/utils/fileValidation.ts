@@ -202,23 +202,6 @@ export function validateMediaUpload(input: {
   };
 }
 
-/** Classify a multipart upload's MIME type for the legacy chat upload endpoint. */
-export function classifyUploadMime(
-  contentType: string,
-  durationMs?: number | null
-): MediaCategory | null {
-  const mime = normalizeMimeType(contentType);
-  if (!MIME_EXTENSIONS[mime]) return null;
-  if (mime.startsWith('image/')) return 'image';
-  if (mime.startsWith('video/')) return 'video';
-  if (mime.startsWith('audio/')) {
-    return typeof durationMs === 'number' && Number.isFinite(durationMs) && durationMs > 0
-      ? 'voice'
-      : 'audio';
-  }
-  return 'document';
-}
-
 export function describeSizeLimits(): string {
   return `Profile pictures up to ${maxFileSizeLabel(PROFILE_IMAGE_MAX_BYTES)}, gallery images up to ${maxFileSizeLabel(
     GALLERY_IMAGE_MAX_BYTES

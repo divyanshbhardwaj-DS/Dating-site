@@ -236,13 +236,16 @@ async function expireOrRenewDueSubscriptions(userId: string): Promise<void> {
   for (const subscription of due) {
     const plan = await PlanModel.findById(subscription.planId).lean();
     if (!plan || !plan.active || plan.interval === 'one_time') {
-      subscription.status = 'expired';
-      await subscription.save();
+      await SubscriptionModel.updateOne(
+        { _id: subscription._id, status: 'active', currentPeriodEnd: subscription.currentPeriodEnd },
+        { $set: { status: 'expired' } }
+      );
       continue;
     }
 
     // Renew the subscription, credit the next period's coins, and advance
-    // the period end until it is in the future.
+    // the period end until it is in the future. The conditional update claims
+    // this renewal atomically so concurrent requests cannot double-credit.
     const periodMs = plan.interval === 'weekly' ? 7 * 86400000 : 30 * 86400000;
     const coins = Number(plan.coins) + Number(plan.bonusCoins ?? 0);
     let nextEnd = new Date(subscription.currentPeriodEnd.getTime() + periodMs);
@@ -251,8 +254,16 @@ async function expireOrRenewDueSubscriptions(userId: string): Promise<void> {
       nextEnd = new Date(nextEnd.getTime() + periodMs);
       cycles += 1;
     }
-    subscription.currentPeriodEnd = nextEnd;
-    await subscription.save();
+    const claimed = await SubscriptionModel.findOneAndUpdate(
+      {
+        _id: subscription._id,
+        status: 'active',
+        currentPeriodEnd: subscription.currentPeriodEnd,
+      },
+      { $set: { currentPeriodEnd: nextEnd } },
+      { new: true }
+    );
+    if (!claimed) continue;
 
     const totalCoins = coins * cycles;
     const wallet = await creditWallet(userId, totalCoins);

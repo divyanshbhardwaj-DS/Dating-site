@@ -26,12 +26,14 @@ export function signAuthToken(user: { id: string; email: string }): string {
   return jwt.sign(
     { id: user.id, email: user.email },
     getJwtSecret(),
-    { subject: user.id, expiresIn }
+    { subject: user.id, expiresIn, algorithm: 'HS256' }
   );
 }
 
 export function verifyAuthToken(token: string): AuthTokenPayload {
-  const decoded = jwt.verify(token, getJwtSecret()) as jwt.JwtPayload & {
+  const decoded = jwt.verify(token, getJwtSecret(), {
+    algorithms: ['HS256'],
+  }) as jwt.JwtPayload & {
     id?: string;
     email?: string;
   };

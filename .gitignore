@@ -23,12 +23,16 @@ dist-ssr
 *.sln
 *.sw?
 
-# Environment files
+# Environment files (never commit real credentials; keep examples only)
 .env
-.env.*.local
+.env.*
+!.env.example
+!**/.env.example
 
-# Local SQLite database
+# Local runtime data / build caches
 data/
 *.db
 *.db-shm
 *.db-wal
+*.tsbuildinfo
+coverage/

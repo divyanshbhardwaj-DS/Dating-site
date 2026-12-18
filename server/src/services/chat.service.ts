@@ -439,6 +439,20 @@ export async function userIsChatParticipant(chatId: string, userId: string): Pro
   return Boolean(exists);
 }
 
+/**
+ * True when both users are participants of at least one shared chat. Used to
+ * keep WebRTC call signaling scoped to people who have actually connected in
+ * the app instead of allowing arbitrary user IDs to be dialed.
+ */
+export async function usersShareChat(userId: string, otherUserId: string): Promise<boolean> {
+  if (!isObjectIdString(userId) || !isObjectIdString(otherUserId)) return false;
+  if (userId === otherUserId) return false;
+  const exists = await ChatModel.exists({
+    participants: { $all: [userId, otherUserId] },
+  });
+  return Boolean(exists);
+}
+
 export async function getUserChatIds(userId: string): Promise<string[]> {
   if (!isObjectIdString(userId)) return [];
   const chats = await ChatModel.find({ participants: userId }).select('_id').lean();

@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ApiClient,
   ApiError,
-  type ActiveSubscription,
   type AuthSession,
   type UserProfile,
   type WalletInfo,
@@ -65,10 +64,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .catch((err: any) => {
         if (!active || seq !== sessionSeq.current) return;
         console.warn('[AUTH] Session restore failed:', err?.message || err);
-        clearSessionState();
-        setStatus('unauthenticated');
-        if (!(err instanceof ApiError && err.status === 401)) {
-          setError('Could not restore your session. Please sign in again.');
+        const authFailure = err instanceof ApiError && (err.status === 401 || err.status === 403);
+        if (authFailure) {
+          clearSessionState();
+          setStatus('unauthenticated');
+        } else {
+          // Keep the token so a transient network/database outage does not sign
+          // the user out permanently; a reload will retry the session restore.
+          setJwt(null);
+          setProfile(null);
+          setWallet(null);
+          setStatus('unauthenticated');
+          setError('Could not reach the server to restore your session. Please try signing in again.');
         }
       })
       .finally(() => {
@@ -91,6 +98,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     return () => remove();
   }, [jwt]);
+
+  // Any API request that receives a 401 clears the token and dispatches this
+  // event, so the whole app drops back to the unauthenticated state.
+  useEffect(() => {
+    const onExpired = () => {
+      sessionSeq.current += 1;
+      clearSessionState();
+      setStatus('unauthenticated');
+      setError('Your session expired. Please sign in again.');
+    };
+    window.addEventListener('aura:auth-expired', onExpired);
+    return () => window.removeEventListener('aura:auth-expired', onExpired);
+  }, [clearSessionState]);
 
   const loginWithEmail = useCallback(async (email: string, password: string) => {
     setError(null);

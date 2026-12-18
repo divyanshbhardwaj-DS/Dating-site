@@ -8,6 +8,7 @@ import {
   getUserChatIds,
   markMessagesRead,
   userIsChatParticipant,
+  usersShareChat,
 } from '../services/chat.service.js';
 import { verifyAuthToken } from '../utils/jwt.js';
 import { isObjectIdString } from '../utils/ids.js';
@@ -199,6 +200,11 @@ export function initChatSocket(httpServer: HttpServer): SocketIOServer {
         try {
           const targetExists = await UserModel.exists({ _id: to });
           if (!targetExists) {
+            emitToUser(userId, 'call:unavailable', { to });
+            return;
+          }
+          // Calls are only allowed between users who already share a chat.
+          if (!(await usersShareChat(userId, to))) {
             emitToUser(userId, 'call:unavailable', { to });
             return;
           }

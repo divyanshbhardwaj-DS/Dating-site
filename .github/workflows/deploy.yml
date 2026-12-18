@@ -1,49 +1,38 @@
-name: AuraAI Production CI/CD Pipeline
+name: CI Build
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [main, master]
   pull_request:
-    branches: [ main, master ]
+    branches: [main, master]
 
 jobs:
-  build-and-test:
+  build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout Code
+      - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: 20
-          cache: 'npm'
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
 
-      - name: Install Frontend Dependencies
+      - name: Install frontend dependencies
         run: npm ci
 
-      - name: Lint Frontend
+      - name: Lint frontend
         run: npm run lint
 
-      - name: Build Frontend
+      - name: Build frontend
         run: npm run build
 
-      - name: Install Backend Dependencies
+      - name: Install backend dependencies
         run: npm --prefix server ci
 
-      - name: Build Backend
+      - name: Build backend
         run: npm --prefix server run build
-
-  deploy-frontend:
-    needs: build-and-test
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Vercel Action Deployment
-        uses: amondnet/vercel-action@v25
-        with:
-          vercel-token: ${{ secrets.VERCEL_TOKEN }}
-          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
-          vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
-          vercel-args: '--prod'

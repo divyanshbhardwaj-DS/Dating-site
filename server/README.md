@@ -1,372 +1,179 @@
-# Chat + Coins API Server
+# Aura Chat API Server
 
-Express + TypeScript backend for the chat/dating app, with:
+Express + TypeScript backend for the Aura Chat dating/chat app.
 
-- Firebase email sign-in → backend JWT sessions
-- SQLite (`node:sqlite`, Node 22.5+) for profiles, wallets, chats, gifts, subscriptions, and media metadata
-- `ws` realtime messaging and WebRTC call signaling
-- **Cloudflare R2** (S3-compatible API) as primary storage for all uploaded files:
-  profile pictures, gallery media, chat images, videos, audio/voice messages, and documents
-- Private bucket + short-lived presigned upload/download URLs; R2 credentials never reach the browser
-
-The database stores only **metadata** (R2 object key, file name, MIME type, size, owner, timestamps) — never media binaries.
+- **Auth:** email/password accounts with bcrypt hashes and HS256 JWTs (`jsonwebtoken`). No Firebase dependency.
+- **Database:** MongoDB via Mongoose (MongoDB Atlas in production). Stores profiles, chats, messages, gifts, wallets, transactions, plans, purchases, subscriptions, and media metadata. Binaries are never stored in MongoDB.
+- **Realtime:** Socket.IO served on the same HTTP server, authenticated with the same JWT. Chat messages, gifts, read receipts, wallet updates, notifications, and WebRTC call signaling.
+- **Storage:** Supabase Storage private bucket. The browser uploads directly to Supabase using short-lived signed upload URLs; the server verifies object metadata on completion, issues signed download URLs, and deletes objects on request.
+- **Security:** CORS allowlist, Helmet, per-route rate limiting, Zod request validation, MIME/size validation, quota enforcement, owner/participant authorization.
 
 ## Requirements
 
-- Node.js **22.5 or newer** (built-in `node:sqlite`)
-- A Cloudflare account with R2 enabled (for production/R2-backed media)
-- A Firebase project with Email/Password auth (for sign-in)
-- npm
+- Node.js **22 or newer**
+- MongoDB 7+ (local) or a MongoDB Atlas cluster
+- A Supabase project with a **private** Storage bucket (required in production; media routes return `503` if unconfigured in development)
 
 ## Install
 
 From the repository root:
 
 ```bash
-npm install
 npm --prefix server install
 ```
 
-The R2 integration uses:
+## Environment
 
-- `@aws-sdk/client-s3`
-- `@aws-sdk/s3-request-presigner`
+The server loads the repository-root `.env` first, then `server/.env` (if present) with override. In production (Render), set variables directly in the service's Environment tab.
 
-## Environment setup
+### Required
 
-Copy the template and fill in values:
-
-```bash
-cp server/.env.example server/.env
-```
-
-The server loads the repo-root `.env` first, then `server/.env` (which overrides root values). You can therefore keep everything in the root `.env`, or put server-only settings in `server/.env`.
-
-### Required variables
-
-| Variable | Description |
+| Variable | Notes |
 | --- | --- |
-| `PORT` | API + WebSocket port (default `5000`) |
-| `NODE_ENV` | `development` or `production` |
-| `DATABASE_PATH` | SQLite file path, default `./data/app.db` |
-| `JWT_SECRET` | Long random secret; required in production |
-| `CLIENT_URL` | Frontend origin (e.g. `http://localhost:5173`); used for CORS and links |
-| `FIREBASE_PROJECT_ID` | Firebase project ID used to verify ID tokens |
-| `R2_ACCOUNT_ID` | Cloudflare Account ID |
-| `R2_ACCESS_KEY_ID` | R2 API token Access Key ID |
-| `R2_SECRET_ACCESS_KEY` | R2 API token Secret Access Key |
-| `R2_BUCKET_NAME` | Private R2 bucket name |
-| `R2_ENDPOINT` | Optional; defaults to `https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com` |
-| `R2_PUBLIC_URL` | Optional public custom domain; leave blank for a private bucket |
+| `MONGODB_URI` | MongoDB connection string, e.g. `mongodb+srv://user:pass@cluster.mongodb.net/dating_app?retryWrites=true&w=majority` |
+| `JWT_SECRET` | Random secret; must be at least 32 characters when `NODE_ENV=production` |
+| `CLIENT_URL` | Allowed frontend origin(s), comma-separated. Required in production |
+| `SUPABASE_URL` | Supabase project URL, e.g. `https://<ref>.supabase.co`. Required in production |
+| `SUPABASE_SECRET_KEY` | Supabase **secret** API key (server-only). Required in production |
+| `SUPABASE_BUCKET_NAME` | Private bucket name, e.g. `dating-media`. Required in production |
 
-This project uses SQLite, **not MongoDB**, so `MONGODB_URI` is intentionally omitted.
+### Optional
 
-### Optional variables
-
-| Variable | Default | Description |
+| Variable | Default | Notes |
 | --- | --- | --- |
-| `CORS_ORIGIN` | — | Extra comma-separated allowed origins |
+| `PORT` | `5000` | Render sets this automatically |
+| `HOST` | `0.0.0.0` | Bind host; keep default for Render/containers |
+| `NODE_ENV` | `development` | Use `production` on Render |
+| `TRUST_PROXY` | `1` | Number of reverse-proxy hops; `1` is correct for Render. Set `false` to disable |
+| `CORS_ORIGIN` | — | Extra allowed origins (comma-separated), merged with `CLIENT_URL` |
+| `JWT_EXPIRES_IN` | `7d` | Token lifetime |
+| `BCRYPT_ROUNDS` | `12` | bcrypt cost (4–15) |
+| `SUPABASE_PUBLISHABLE_KEY` | — | Optional publishable/anon key (not needed for server operations; never use the secret key in the browser) |
+| `SUPABASE_SIGNED_UPLOAD_EXPIRES_SECONDS` | `600` | Clamped 60–3600 |
+| `SUPABASE_SIGNED_DOWNLOAD_EXPIRES_SECONDS` | `3600` | Clamped 60–604800 |
+| `SUPABASE_FREE_TIER_LIMIT_BYTES` | `1073741824` (1 GB) | Total bucket quota enforced by the app |
+| `USER_STORAGE_LIMIT_BYTES` | `536870912` (512 MB) | Per-user quota |
+| `MAX_PROFILE_IMAGE_MB` | `5` | Profile image max |
+| `MAX_GALLERY_IMAGE_MB` | `10` | Gallery image max |
+| `MAX_IMAGE_MB` | `10` | Chat image max |
+| `MAX_VIDEO_MB` | `50` | Video max (matches Supabase free-tier per-file limit) |
+| `MAX_AUDIO_MB` | `10` | Audio max |
+| `MAX_VOICE_MB` | `10` | Voice note max |
+| `MAX_DOCUMENT_MB` | `10` | Document max |
 | `SIGNUP_BONUS_COINS` | `100` | One-time welcome coins |
-| `UPLOAD_DIR` | `./data/uploads` | Local-disk fallback directory, used only if R2 is not configured |
-| `R2_UPLOAD_URL_EXPIRES_SECONDS` | `600` | Presigned PUT lifetime (max 3600) |
-| `R2_DOWNLOAD_URL_EXPIRES_SECONDS` | `3600` | Presigned GET lifetime (max 7 days) |
-| `R2_USE_PUBLIC_URL` | `false` | Set `true` only if you intentionally expose the bucket via `R2_PUBLIC_URL` |
-| `FIREBASE_SERVICE_ACCOUNT_KEY` | — | Optional Firebase Admin service account JSON |
-| `FIREBASE_CLIENT_EMAIL` / `FIREBASE_PRIVATE_KEY` | — | Alternative split Firebase Admin credentials |
 
-Frontend variables (`VITE_*`) live in the repo-root `.env`; see the root `.env.example` and `README.md`.
-
-## Cloudflare R2 setup
-
-1. **Create the bucket**
-   - Cloudflare Dashboard → **R2 Object Storage** → **Create bucket**.
-   - Choose a name (e.g. `dating-media`) and a location hint.
-   - Keep the bucket **private**. Do not enable public `r2.dev` access or a public custom domain unless you explicitly want public objects.
-2. **Copy your Account ID**
-   - R2 Overview page → **Account ID**. This goes in `R2_ACCOUNT_ID`.
-3. **Create an API token (S3 credentials)**
-   - R2 → **Manage R2 API Tokens** → **Create API token**.
-   - Permissions: **Object Read & Write**.
-   - Scope: **Apply to specific buckets only** → select your bucket.
-   - Create the token and copy the **Access Key ID** (`R2_ACCESS_KEY_ID`) and **Secret Access Key** (`R2_SECRET_ACCESS_KEY`). The secret is shown only once.
-4. **Configure CORS on the bucket** (required for browser direct uploads/downloads from your frontend origin)
-   - Bucket → **Settings** → **CORS Policy** → add:
-
-   ```json
-   [
-     {
-       "AllowedOrigins": [
-         "http://localhost:5173",
-         "https://your-production-frontend.example.com"
-       ],
-       "AllowedMethods": ["GET", "HEAD", "PUT"],
-       "AllowedHeaders": ["Content-Type"],
-       "ExposeHeaders": ["ETag", "Content-Length", "Content-Type"],
-       "MaxAgeSeconds": 3600
-     }
-   ]
-   ```
-
-   Replace/add every frontend origin you serve from. `GET`/`HEAD` allow browser media elements to load presigned URLs; `PUT` allows direct presigned uploads. Media response headers (`Content-Disposition`, `Content-Type`) are signed into presigned GET URLs by the backend.
-5. **Set endpoint/public URL**
-   - `R2_ENDPOINT` can stay blank; the server derives `https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com`.
-   - Leave `R2_PUBLIC_URL` blank for a private bucket. Downloads use short-lived presigned URLs by default.
-6. **Verify**
-   - Start the server and open `GET /api/health`; it should report `storage.configured: true` and the bucket name.
-
-> Never put R2 credentials in frontend code or `VITE_*` variables. Only the backend signs URLs.
+Startup fails fast with a clear message if `MONGODB_URI` or `JWT_SECRET` is missing, or if production-required variables are absent. See [`.env.example`](.env.example).
 
 ## Running
 
-From the repository root:
-
 ```bash
-npm run server:dev     # tsx watch, API on http://localhost:5000
-npm run dev            # Vite frontend on http://localhost:5173
+# From repo root
+npm run server:dev     # tsx watch src/server.ts
+npm run server:build   # tsc -> server/dist
+npm run server:start   # node dist/server.js
 ```
 
-Or start/restart both together:
+The server binds `HOST` (default `0.0.0.0`) on `PORT` (default `5000`) and serves both REST (`/api/*`) and Socket.IO on the same port. It logs the health URL and storage status at startup, and handles `SIGINT`/`SIGTERM` gracefully.
 
-```bash
-npm run restart        # stops stale dev processes on 5000/5173, then starts API + web
-npm run dev:all        # starts API + web without killing existing processes
-```
+## Supabase Storage Setup
 
-Production build/run:
+1. Create a Supabase project, then go to **Storage** and create a bucket named `dating-media` (or your chosen `SUPABASE_BUCKET_NAME`).
+2. Leave the bucket **private** (Public bucket disabled). Keep default RLS: the browser never accesses the bucket directly with these credentials; direct uploads use short-lived signed URLs and downloads use short-lived signed URLs. All SDK calls from the server use the secret key.
+3. Go to **Project Settings → API** and copy:
+   - Project URL → `SUPABASE_URL`
+   - `service_role` secret (or `sb_secret_...`) → `SUPABASE_SECRET_KEY`
+   - publishable/anon key → optionally `SUPABASE_PUBLISHABLE_KEY` (not required)
+4. Never put the secret key in any `VITE_*` variable or commit it.
+5. Confirm the browser can `PUT` to the signed upload URL. Hosted Supabase Storage allows the required `Content-Type` and `x-upsert` headers from browsers; if you front Storage with a custom domain/proxy, allow those headers and your frontend origin.
 
-```bash
-npm --prefix server run build
-npm --prefix server run start
-```
+The app enforces a default 1 GB total quota and 512 MB per-user quota (both configurable) and periodically removes abandoned `pending` uploads so they don't count against the free tier.
 
-Type-check/build only:
+## Media Flow
 
-```bash
-npm --prefix server run build
-```
+1. `POST /api/upload/presign` with `{ scope, chatId?, category, fileName, contentType, size }`. The server validates the MIME allowlist and size limit for the category/scope, checks chat membership (for chat uploads) and quotas, creates a `pending` media record, and returns a short-lived signed Supabase `PUT` URL plus headers.
+2. The browser `PUT`s the file directly to Supabase (never through Express).
+3. `POST /api/upload/complete` with `{ mediaId, durationMs? }`. The server checks object metadata from Supabase (existence, size, content type), re-checks quotas, marks the media `ready`, and returns a signed download URL.
+4. To send it as a chat message, `POST /api/chats/conversations/:conversationId/messages` with `{ mediaId }`. Ownership, chat scope, chat membership, and readiness are verified.
 
-On startup the server creates/migrates the SQLite schema automatically. Older `messages` tables are rebuilt once to allow `image`, `video`, `voice`, `audio`, and `file` message types plus `media_id`; existing rows are preserved.
-
-## Storage behavior
-
-- **Primary path (R2 configured):** uploads are stored in R2 under collision-resistant UUID keys:
-
-  | Scope | Object key layout |
-  | --- | --- |
-  | Profile picture | `users/{userId}/profile/{uuid}.{ext}` |
-  | Gallery media | `users/{userId}/gallery/{uuid}.{ext}` |
-  | Chat image | `chats/{chatId}/images/{uuid}.{ext}` |
-  | Chat video | `chats/{chatId}/videos/{uuid}.{ext}` |
-  | Chat audio / voice | `chats/{chatId}/audio/{uuid}.{ext}` |
-  | Chat document | `chats/{chatId}/documents/{uuid}.{ext}` |
-
-- **Two upload paths:**
-  1. **Direct-to-R2 presigned upload** — browser asks the API for a presigned `PUT`, uploads directly to R2, then calls `/api/upload/complete`. The backend checks the object with `HeadObject` (size, declared content type) before marking it ready.
-  2. **Compatible multipart endpoint** — `POST /api/chats/conversations/:id/media` accepts `multipart/form-data`, buffers the file in memory, validates it, uploads to R2 from the server, and creates the message. The current frontend uses the direct path when available and falls back to this endpoint on `R2_NOT_CONFIGURED`.
-- **Local development fallback:** if R2 env vars are missing, the multipart endpoint stores files in `UPLOAD_DIR` and serves them from `/uploads/:filename`. R2-only endpoints return `503 R2_NOT_CONFIGURED`. The UI still works in this mode.
-- **Validation:**
-  - Allowed MIME types are an allowlist: JPEG/PNG/GIF/WebP/HEIC/HEIF/AVIF images; MP4/WebM/MOV/OGG/MKV videos; WebM/OGG/M4A/MP3/WAV/AAC audio; PDF, Office documents, TXT, CSV, ZIP, JSON. SVG/HTML/executables are rejected.
-  - Size limits: images `10 MB`, videos `30 MB`, audio `15 MB`, voice `10 MB`, documents `25 MB`.
-  - Scope rules: `profile` accepts images only; `gallery` accepts images/videos; `chat` accepts all categories.
-  - Chat uploads require the caller to be a participant in `chatId`.
-- **Access control:**
-  - `GET /api/media/:mediaId/url` and `GET /api/media/:mediaId` require a valid JWT.
-  - Chat media is accessible only to the owner and the other participant of that conversation.
-  - Profile/gallery media is readable by any authenticated user.
-  - `DELETE /api/media/:mediaId` is owner-only; it deletes the R2 object and marks the record `deleted`.
-- **URLs:** presigned GET URLs are generated on demand with short lifetimes (default 1 hour). Message and profile responses embed fresh presigned URLs. Old locally-stored `/uploads/...` messages continue to render from local disk if the files still exist.
+Allowed categories: `image`, `video`, `audio`, `voice`, `document`. Executables, HTML, SVG, and unknown types are rejected. Chat `document` messages are serialized to the client as type `file`.
 
 ## API
 
-All `/api/upload` and `/api/media` routes require `Authorization: Bearer <jwt>`.
+Base path: `/api`. All endpoints except `/api/health`, `/api/auth/register`, and `/api/auth/login` require `Authorization: Bearer <jwt>`.
 
-### Core routes
+### Health
 
-| Method | Path | Description |
+- `GET /api/health` → `{ status, environment, uptimeSeconds, time, database: { connected, state }, storage: {...}, realtime: { provider, connected } }`
+
+### Auth
+
+- `POST /api/auth/register` — `{ email, password, name? }` → `201 { token, user, profile, wallet, subscription, isNewUser, bonusAwarded, signupBonusCoins }`
+- `POST /api/auth/login` — `{ email, password }` → `{ token, user, profile, wallet, subscription, ... }`
+- `GET /api/auth/me` → `{ user, profile, wallet, subscription }`
+
+### Profiles
+
+- `GET /api/profiles/me` → same profile payload
+- `PUT /api/profiles/me` — `{ display_name?, gender?, avatar_url?, avatarMediaId? }`
+- `GET /api/profiles/users` → `{ users: PublicUser[] }` (other onboarded users)
+
+### Chats
+
+Canonical routes and frontend-compatible aliases:
+
+| Method | Route | Notes |
 | --- | --- | --- |
-| `GET` | `/api/health` | Health + Firebase + R2 storage status |
-| `POST` | `/api/auth/session` | Exchange Firebase ID token for JWT session |
-| `GET` | `/api/profiles/me` | Own profile, wallet, active subscription |
-| `PUT` | `/api/profiles/me` | Update display name / gender / avatar (`avatarMediaId`) |
-| `GET` | `/api/profiles/users` | List onboarded users |
-| `GET` | `/api/chats/conversations` | List conversations |
-| `POST` | `/api/chats/conversations` | Start/get conversation `{ userId }` |
-| `GET` | `/api/chats/conversations/:id/messages` | Message history with fresh media URLs |
-| `POST` | `/api/chats/conversations/:id/messages` | Send text `{ content }` or media `{ mediaId }` |
-| `POST` | `/api/chats/conversations/:id/media` | Multipart upload (`file`, optional `durationMs`) |
-| `POST` | `/api/chats/conversations/:id/gifts` | Send emoji gift `{ giftId }` |
-| `GET` | `/api/wallet` | Wallet balance, subscription, transactions |
-| `GET` | `/api/wallet/gifts` | Gift catalog |
-| `GET` | `/api/wallet/plans` | Coin plans |
-| `POST` | `/api/wallet/purchase` | Purchase/renew plan `{ planId }` |
-| `POST` | `/api/wallet/subscriptions/:id/cancel` | Cancel active subscription |
-| `GET` | `/uploads/:filename` | Local dev fallback media only |
+| `GET` | `/api/chats` or `/api/chats/conversations` | `{ conversations }` / `{ chats }` |
+| `POST` | `/api/chats` or `/api/chats/conversations` | `{ userId }` (alias `participantId`) → chat + other user |
+| `GET` | `/api/chats/:chatId/messages` or `/api/chats/conversations/:conversationId/messages` | `{ messages, chat }` |
+| `POST` | `/api/chats/:chatId/messages` or `/api/chats/conversations/:conversationId/messages` | `{ content }` or `{ mediaId }` |
+| `POST` | `/api/chats/conversations/:conversationId/gifts` | `{ giftId }` |
 
-### R2 media routes
+Multipart uploads are intentionally not accepted by the API; use the signed direct-upload flow above.
 
-#### `POST /api/upload/presign`
+### Media
 
-Request a short-lived presigned `PUT` URL and create a `pending` media record.
+- `GET /api/media/:mediaId` → `{ media }`
+- `GET /api/media/:mediaId/url` → `{ media, url, expiresIn }`
+- `DELETE /api/media/:mediaId` → owner-only delete from Supabase and mark record deleted
 
-```json
-{
-  "scope": "chat",
-  "chatId": "conversation-uuid",
-  "category": "image",
-  "fileName": "photo.jpg",
-  "contentType": "image/jpeg",
-  "size": 245760
-}
-```
+Access rules: the owner can always access/delete their media; profile and gallery media are readable by any authenticated user; chat media is readable only by chat participants.
 
-- `scope`: `profile` | `gallery` | `chat`
-- `category`: `image` | `video` | `audio` | `voice` | `document`
-- `chatId`: required when `scope` is `chat`
-- `size`: exact byte count, must be a positive integer within the category limit
+### Wallet
 
-Response `201`:
+- `GET /api/wallet` → `{ wallet, subscription, transactions }`
+- `GET /api/wallet/gifts` → `{ gifts }`
+- `GET /api/wallet/plans` → `{ plans }`
+- `POST /api/wallet/purchase` — `{ planId }` (simulated checkout; credits coins immediately and creates/replaces a subscription for recurring plans)
+- `POST /api/wallet/subscriptions/:subscriptionId/cancel` → cancels the active subscription
 
-```json
-{
-  "media": {
-    "id": "media-uuid",
-    "scope": "chat",
-    "chatId": "conversation-uuid",
-    "category": "image",
-    "fileName": "photo.jpg",
-    "mimeType": "image/jpeg",
-    "sizeBytes": 245760,
-    "durationMs": null,
-    "status": "pending",
-    "createdAt": "2026-01-01T00:00:00.000Z",
-    "completedAt": null
-  },
-  "uploadUrl": "https://<account>.r2.cloudflarestorage.com/<bucket>/chats/.../images/<uuid>.jpg?X-Amz-...",
-  "method": "PUT",
-  "headers": { "Content-Type": "image/jpeg" },
-  "expiresIn": 600
-}
-```
+## Realtime (Socket.IO)
 
-Upload the file bytes directly to `uploadUrl` with the returned method and headers:
+Connect with `io('https://api.example.com', { auth: { token: jwt } })`. Invalid/missing tokens are rejected with `UNAUTHORIZED`. On connect, sockets join a personal room and all chat rooms they participate in.
 
-```bash
-curl -X PUT "<uploadUrl>" -H "Content-Type: image/jpeg" --data-binary @photo.jpg
-```
+Server → client events:
 
-#### `POST /api/upload/complete`
+- `connected` — `{ userId, time }`
+- `message:new` — `{ conversationId, message }`
+- `message:read` — `{ chatId, conversationId, userId, messageId, readAt, count }`
+- `notification:new` — `{ conversationId, message }` (sent to the other participant)
+- `wallet:updated` — `{ balance, reason }`
+- `subscription:updated` — `{ subscription }`
+- `call:signal` — `{ from, kind, data }`
+- `call:unavailable` — `{ to }`
+- `pong` — `{ time }`
 
-Verify that the object exists in R2 (checks content type, non-empty, and category size limit) and mark the media `ready`.
+Client → server:
 
-```json
-{ "mediaId": "media-uuid", "durationMs": 4200 }
-```
+- `message:send` — `{ chatId | conversationId, text }` (or `{ to, text }`) with optional ack
+- `chat:join` / `chat:leave` — `{ chatId }`
+- `message:read` — `{ chatId, messageId? }`
+- `realtime:message` — legacy envelope `{ type, ... }` supporting `ping`, `message:read`, and WebRTC call signaling (`call:invite`, `call:accept`, `call:reject`, `call:offer`, `call:answer`, `call:ice`, `call:end` with `to` and `data`). The server stamps the sender ID and only relays calls between users who share a chat.
 
-`durationMs` is optional and only stored for `audio`/`voice`.
+## Error Format
 
-Response `200`:
+Errors are JSON with `{ error: CODE, message: '...' }` and appropriate HTTP status (400 validation, 401 auth, 402 insufficient coins, 403 forbidden, 404 not found, 409 conflict, 413 too large, 429 rate limited, 503 unavailable / storage not configured, 507 quota exceeded). Stack traces are never returned in production.
 
-```json
-{
-  "media": { "id": "media-uuid", "status": "ready", "...": "..." },
-  "url": "https://<account>.r2.cloudflarestorage.com/...presigned GET...",
-  "expiresIn": 3600
-}
-```
+## Deployment
 
-#### `GET /api/media/:mediaId`
-
-Returns metadata for a ready media record the caller can access.
-
-#### `GET /api/media/:mediaId/url`
-
-Returns a fresh short-lived download URL (and metadata):
-
-```json
-{
-  "media": { "id": "media-uuid", "...": "..." },
-  "url": "https://...presigned GET...",
-  "expiresIn": 3600
-}
-```
-
-Documents are signed with `Content-Disposition: attachment`; images/video/audio are `inline`.
-
-#### `DELETE /api/media/:mediaId`
-
-Owner-only. Deletes the object from R2 and marks the metadata record `deleted`.
-
-```json
-{ "success": true, "mediaId": "media-uuid", "status": "deleted" }
-```
-
-### Example flows
-
-**Send a chat image (direct upload):**
-
-1. `POST /api/upload/presign` with `scope: "chat"`, `chatId`, `category: "image"`, `fileName`, `contentType`, `size`.
-2. `PUT` the file bytes to `uploadUrl` with the returned headers.
-3. `POST /api/upload/complete` with `{ mediaId }`.
-4. `POST /api/chats/conversations/:id/messages` with `{ mediaId }` → message is created and broadcast over WebSocket.
-
-**Set a profile picture:**
-
-1. `POST /api/upload/presign` with `scope: "profile"`, `category: "image"`, file info.
-2. `PUT` the file to `uploadUrl`.
-3. `POST /api/upload/complete` with `{ mediaId }`.
-4. `PUT /api/profiles/me` with `{ "avatarMediaId": "<mediaId>" }`.
-
-**Gallery:**
-
-Use `scope: "gallery"` with `category: "image"` or `"video"`. The media record is stored with owner + R2 key; fetch URLs with `GET /api/media/:mediaId/url`.
-
-**Health check response** includes:
-
-```json
-{
-  "status": "ok",
-  "service": "chat-coins-api",
-  "storage": {
-    "provider": "cloudflare-r2",
-    "configured": true,
-    "bucket": "dating-media",
-    "endpointHost": "<account>.r2.cloudflarestorage.com",
-    "publicUrl": false
-  }
-}
-```
-
-## Frontend integration
-
-The browser API client lives in `src/api/client.ts`:
-
-- `ApiClient.presignUpload(input)`
-- `uploadFileDirect(input, file, durationMs)` — presign → `PUT` to R2 → complete
-- `ApiClient.sendUploadedMedia(conversationId, mediaId)`
-- `ApiClient.getMediaMetadata(mediaId)`
-- `ApiClient.getMediaUrl(mediaId)`
-- `ApiClient.deleteMedia(mediaId)`
-- `ApiClient.updateMe({ avatarMediaId })`
-- `ApiClient.sendMedia(...)` — legacy/compatible multipart upload used as fallback when R2 is not configured
-
-`src/pages/Chat.tsx` uploads images, videos, camera captures, voice notes, and documents directly to R2 through `uploadFileDirect`, then sends `{ mediaId }` to create the chat message. If the backend reports `R2_NOT_CONFIGURED`, it automatically falls back to multipart upload so local development without R2 still works. Message media URLs are refreshed by the backend on history/conversation fetches and in realtime `message:new` payloads.
-
-No R2 credentials or bucket secrets are exposed to the frontend. Frontend env only needs `VITE_API_URL` (optional `VITE_WS_URL`) and the existing `VITE_FIREBASE_*` config.
-
-## Local development notes
-
-- Without R2 env vars, `/api/upload/presign` and `/api/upload/complete` return `503 R2_NOT_CONFIGURED`; multipart chat media falls back to `UPLOAD_DIR` and is served at `/uploads/...`.
-- To test R2 locally, create a development bucket and token, add the vars to `server/.env` (or root `.env`), and make sure `http://localhost:5173` is in the bucket's CORS `AllowedOrigins`.
-- `data/` is git-ignored. SQLite stores metadata; do not commit `.env` or credentials.
-- Voice notes are recorded with `MediaRecorder` (prefers `audio/mp4`, then WebM/Ogg). For consistent cross-browser playback, consider transcoding audio with ffmpeg before/after upload.
-- Pending media records (presigned but never completed) are not yet cleaned up automatically; add a scheduled cleanup job if needed.
-
-## Deployment notes
-
-- Build the server with `npm --prefix server run build` and run `node dist/index.js` (or `npm --prefix server start`) behind HTTPS.
-- Set `NODE_ENV=production`, a strong `JWT_SECRET`, `CLIENT_URL` matching your deployed frontend origin, Firebase Admin credentials, and all `R2_*` variables in the host's environment/secret manager.
-- Add the production frontend origin to the R2 bucket CORS policy.
-- Keep R2 credentials server-only. Keep the bucket private; use presigned URLs.
-- SQLite lives on disk (`DATABASE_PATH`), so mount a persistent volume for `/data` in container deployments. Media files live in R2 when configured, so they do not need a persistent local volume.
-- The frontend is a static Vite build (`npm run build` → `dist/`); serve it from any static host/CDN and point `VITE_API_URL` at the deployed API.
-- Local `/uploads` fallback is intended for development only; configure R2 in production.
+See the repository root [`DEPLOYMENT.md`](../DEPLOYMENT.md) for Render configuration, MongoDB Atlas setup, Supabase setup, and environment variables.

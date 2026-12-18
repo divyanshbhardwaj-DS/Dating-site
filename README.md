@@ -1,34 +1,44 @@
 # Aura Chat
 
-A focused real-time chat app with a coin economy: email sign-in, live 1:1 messaging, paid emoji gifts, a coin wallet, and weekly/monthly/top-up coin plans.
+A focused real-time chat app with a coin economy: email/password sign-in, live 1:1 messaging, emoji gifts, a coin wallet, weekly/monthly/top-up coin plans, media messages, and WebRTC video calls.
+
+- **Frontend:** React 19, TypeScript, Vite, React Router, Tailwind CSS v4, Lucide icons, Socket.IO client
+- **Backend:** Node.js 22+, Express, TypeScript, Socket.IO, JWT (`jsonwebtoken`) + `bcrypt`, Zod validation
+- **Database:** MongoDB (MongoDB Atlas in production) via Mongoose — profiles, chats, messages, gifts, wallets, plans, subscriptions, and media metadata
+- **Media storage:** Supabase Storage — private bucket, short-lived signed direct uploads/downloads. Only metadata lives in MongoDB; binaries never touch the app server or database.
+- **Deployment:** Render (Web Service + Static Site), MongoDB Atlas M0, Supabase Storage. Step-by-step instructions are in [`DEPLOYMENT.md`](DEPLOYMENT.md).
 
 ## Features
 
-- **Email authentication** via Firebase Auth (email/password + password reset), exchanged for a backend JWT session.
-- **Free welcome coins** granted once on a user's first sign-in (default `100`, configurable with `SIGNUP_BONUS_COINS`).
-- **Real-time 1:1 chat** over WebSockets. Messages, media, gifts and wallet updates arrive instantly for both participants.
-- **Media messages**: send images (up to 10 MB), videos (up to 30 MB), documents (up to 25 MB), and voice messages recorded in the browser (up to 5 minutes / 10 MB). Media is stored in **Cloudflare R2** (private bucket, short-lived presigned URLs, direct-to-R2 uploads) with metadata in SQLite. If R2 is not configured, local disk under `UPLOAD_DIR` is used as a development fallback.
-- **Camera capture**: open the camera from the chat composer to take a photo or record a video (up to 1 minute) with live preview, front/back camera switch, and a Retake / Send step before uploading.
-- **Real-time 1:1 video calls**: WebRTC calls with an incoming-call overlay, ring timeout, offline/busy detection, mute and camera toggles. Signaling (invite, accept, reject, SDP offer/answer, ICE candidates, end) is relayed over the existing authenticated WebSocket; audio/video flows peer-to-peer.
-- **Paid emoji gifts** in chat: sending a gift debits the sender's coin balance.
-- **Female-only wallet credit**: when the recipient's gender is `female`, the full gift value is credited to her wallet in real time and recorded in her coin history. Any sender can gift; other genders receive the gift message without coins.
-- **Coin wallet** with live balance and full transaction history.
-- **Top-up plans**: one-time packs, weekly subscription, monthly subscription (auto-renews and credits coins while active; cancellable).
-- **Simulated checkout**: purchases credit coins immediately and record a purchase row — no external payment provider or keys required. Swap `purchasePlan` in `server/src/services/store.ts` for Stripe later.
+- **Email authentication** backed by the Express API: `POST /api/auth/register` and `POST /api/auth/login` issue a signed JWT stored in `localStorage` and sent as `Authorization: Bearer <token>`. Passwords are hashed with bcrypt. No Firebase project is required.
+- **Free welcome coins** granted once at registration (default `100`, configurable with `SIGNUP_BONUS_COINS`).
+- **Real-time 1:1 chat** over Socket.IO, authenticated with the same JWT. Messages, gifts, read receipts, wallet updates, and call signaling are pushed live.
+- **Media messages:** images up to 10 MB, videos up to 50 MB, audio/voice up to 10 MB, documents up to 10 MB. The browser uploads directly to Supabase with a signed URL and reports progress; the backend verifies the object metadata before the message is accepted.
+- **Camera capture:** take a photo or record a video (up to 1 minute, 50 MB) from the chat composer with live preview and Retake/Send.
+- **Paid emoji gifts:** sending a gift atomically debits the sender's coins. If the recipient's gender is `female`, the full gift value is credited to her wallet in real time; other genders receive the gift message without coins.
+- **Coin wallet** with live balance and transaction history.
+- **Top-up plans:** one-time packs plus weekly and monthly subscriptions (auto-renew when the wallet/session is loaded; cancellable). Checkout is simulated in-app — no payment provider is connected.
+- **Real-time video calls:** WebRTC peer-to-peer audio/video, with signaling relayed over authenticated Socket.IO. Calls are only allowed between users who share a chat.
 
-## Tech Stack
+## Project Structure
 
-- **Frontend**: React 19, TypeScript, Vite, React Router, Tailwind CSS v4, Lucide icons, Firebase Web SDK.
-- **Backend**: Node.js 22+, Express, TypeScript, `ws` (WebSocket server), Firebase Admin SDK, JWT.
-- **Storage**: Cloudflare R2 via the S3-compatible API (`@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner`). Profile pictures, gallery media, chat images, videos, audio/voice, and documents are stored in R2; SQLite stores object keys and metadata only.
-- **Database**: SQLite (`node:sqlite`, built into Node 22.5+) stored at `data/app.db` (or `DATABASE_PATH`). Schema and seed data are created automatically on startup.
+```text
+.
+├── src/                  # React frontend
+├── server/               # Express + Socket.IO backend (own package.json)
+├── DEPLOYMENT.md         # Render + MongoDB Atlas + Supabase deployment guide
+├── .env.example          # Environment template (copy to .env for local dev)
+├── docker-compose.yml    # Optional self-hosted API + MongoDB stack
+└── vercel.json           # Optional static deployment config for Vercel
+```
 
-## Getting Started
+## Local Development
 
 ### Prerequisites
 
-- Node.js **22.5 or newer** (required for the built-in `node:sqlite` module)
-- A Firebase project with Email/Password sign-in enabled
+- Node.js **22 or newer** (required by the backend and `engines` field)
+- MongoDB 7+ running locally (or a MongoDB Atlas connection string)
+- A Supabase project with a private bucket (only needed for uploads/media; the API still starts without it in development, and media routes return `503`)
 
 ### 1. Install
 
@@ -39,110 +49,99 @@ npm --prefix server install
 
 ### 2. Configure environment
 
-Copy `.env.example` to `.env` and fill in:
+Copy the template and fill in your values:
 
-- `VITE_FIREBASE_*` — Firebase web app config (client SDK).
-- `FIREBASE_PROJECT_ID` — same project ID (ID token verification works from public certs). Optionally set `FIREBASE_SERVICE_ACCOUNT_KEY` for privileged Admin SDK operations.
-- `JWT_SECRET` — long random string (required in production).
-- `DATABASE_PATH` — optional, defaults to `./data/app.db`.
-- `CLIENT_URL` — frontend origin allowed by CORS, e.g. `http://localhost:5173`.
-- `UPLOAD_DIR` — optional dev fallback, defaults to `./data/uploads` (used only when R2 is unconfigured).
-- `SIGNUP_BONUS_COINS` — optional, defaults to `100`.
-- `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` — Cloudflare R2 bucket + API token credentials (keep the bucket private).
-- `R2_ENDPOINT` — optional; defaults to `https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com`.
-- `R2_PUBLIC_URL` — optional public custom domain; leave blank for a private bucket (presigned URLs are used).
-- `VITE_API_URL` — defaults to `http://localhost:5000/api`; realtime uses `<api host>/ws` (override with `VITE_WS_URL`).
+```bash
+cp .env.example .env
+# optional: copy server/.env.example server/.env (overrides the root .env)
+```
 
-See [`server/README.md`](server/README.md) for full Cloudflare R2 bucket/token/CORS setup, media API examples, and deployment notes. Server-only values can also go in `server/.env` (copy `server/.env.example`).
+Root `.env` is loaded by both Vite (`VITE_*` variables) and the backend (server variables). Key variables:
+
+| Variable | Purpose |
+| --- | --- |
+| `MONGODB_URI` | MongoDB / Atlas connection string (required) |
+| `JWT_SECRET` | JWT signing secret (required; 32+ chars in production) |
+| `CLIENT_URL` | Frontend origin(s) allowed by CORS/Socket.IO, comma-separated |
+| `SUPABASE_URL` | Supabase project URL |
+| `SUPABASE_SECRET_KEY` | Supabase server-only secret key (never expose to the browser) |
+| `SUPABASE_BUCKET_NAME` | Private bucket name (default `dating-media`) |
+| `VITE_API_URL` | Frontend API base, e.g. `https://your-api.onrender.com/api` |
+| `VITE_SOCKET_URL` | Optional; defaults to the API host without `/api` |
+
+See [`.env.example`](.env.example) and [`server/.env.example`](server/.env.example) for the full list with defaults and comments. Real `.env` files are git-ignored — never commit secrets.
 
 ### 3. Run
 
-Start (or refresh) the whole project with one command from the repo root:
-
 ```bash
-npm run restart
-```
-
-`restart` stops anything already listening on ports `5000` (API/WebSocket) and `5173` (web app), then starts both together with colored logs (`api` / `web`). Press `Ctrl+C` to stop. Editing frontend or backend files hot-reloads automatically while it runs.
-
-You can also run just one process at a time:
-
-```bash
-npm run server:dev   # API + WebSocket on http://localhost:5000
-npm run dev          # Frontend on http://localhost:5173
-```
-
-Or run both in one terminal without killing existing processes first:
-
-```bash
+# Frontend (http://localhost:5173) + backend (http://localhost:5000) together
 npm run dev:all
+
+# Or individually
+npm run server:dev
+npm run dev
 ```
 
-Production builds:
+Other scripts:
 
 ```bash
-npm run build
-npm run server:build
-npm run server:start
+npm run build            # type-check + build frontend into dist/
+npm run server:build     # compile backend TypeScript into server/dist/
+npm run server:start     # run compiled backend (node dist/server.js)
+npm run lint             # oxlint
+npm run restart          # Windows helper that frees ports 5000/5173 and restarts both
 ```
-
-## How It Works
-
-0. Existing databases are migrated automatically on startup: the `media` table and `profiles.avatar_media_id` are added, and the `messages` table is rebuilt once to allow `image`, `video`, `voice`, `audio`, and `file` types plus `media_id`.
-1. User signs up / signs in with email through Firebase Auth.
-2. The client posts the Firebase ID token to `POST /api/auth/session`.
-3. The backend verifies it, creates the profile on first sign-in, creates a wallet, and grants the welcome bonus exactly once (enforced by a unique DB index).
-4. Protected REST calls use the issued JWT. A WebSocket connection (`/ws?token=<jwt>`) pushes realtime events.
-5. Sending an emoji gift runs in one SQLite transaction: check sender balance, debit sender + ledger entry, credit female recipient + ledger entry (if applicable), insert gift message, update conversation. Then `message:new` and `wallet:updated` events are pushed to both users.
-6. Buying a plan credits coins immediately. Weekly/monthly plans record a subscription; when the period elapses, due renewals are processed automatically the next time the wallet/session is loaded and push a `wallet:updated` event.
-7. Video calls: the caller sends `call:invite`; the callee's client shows an incoming-call overlay and answers `call:accept` (or `call:reject`). The caller then creates an `RTCPeerConnection`, sends an SDP `call:offer`, the callee replies with `call:answer`, and both exchange `call:ice` candidates. The server only relays these signaling frames between authenticated users (as `call:signal`) and replies `call:unavailable` if the callee has no open WebSocket.
 
 ## API Overview
 
+All endpoints are prefixed with `/api`. Everything except `/api/health`, `/api/auth/register`, and `/api/auth/login` requires `Authorization: Bearer <jwt>`.
+
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/api/health` | Service health |
-| `POST` | `/api/auth/session` | Exchange Firebase ID token for JWT + session data |
-| `GET` | `/api/profiles/me` | Own profile, wallet, active subscription |
-| `PUT` | `/api/profiles/me` | Update display name / gender |
-| `GET` | `/api/profiles/users` | List onboarded users |
-| `GET` | `/api/chats/conversations` | List conversations |
-| `POST` | `/api/chats/conversations` | Start/get a conversation `{ userId }` |
+| `GET` | `/api/health` | Health check (database, storage, realtime status) |
+| `POST` | `/api/auth/register` | Create account `{ email, password, name? }` → JWT + profile + wallet |
+| `POST` | `/api/auth/login` | Sign in `{ email, password }` → JWT + profile + wallet |
+| `GET` | `/api/auth/me` | Current profile, wallet, active subscription |
+| `GET` | `/api/profiles/me` | Same as `/api/auth/me` |
+| `PUT` | `/api/profiles/me` | Update `display_name`, `gender`, `avatar_url`, `avatarMediaId` |
+| `GET` | `/api/profiles/users` | List other onboarded users |
+| `POST` | `/api/upload/presign` | Create pending media record + signed Supabase upload URL |
+| `POST` | `/api/upload/complete` | Verify uploaded object metadata and mark media `ready` |
+| `GET` | `/api/media/:mediaId` | Media metadata (owner, or participant for chat media) |
+| `GET` | `/api/media/:mediaId/url` | Fresh signed download URL |
+| `DELETE` | `/api/media/:mediaId` | Owner-only delete from Supabase + mark deleted |
+| `GET` | `/api/chats/conversations` | List own conversations (alias: `GET /api/chats`) |
+| `POST` | `/api/chats/conversations` | Start/get direct chat `{ userId }` |
 | `GET` | `/api/chats/conversations/:id/messages` | Message history |
-| `POST` | `/api/chats/conversations/:id/messages` | Send text `{ content }` or R2 media message `{ mediaId }` |
-| `POST` | `/api/chats/conversations/:id/media` | Multipart upload (`file`, optional `durationMs`); uploads to R2, local fallback when unconfigured |
-| `POST` | `/api/upload/presign` | Get short-lived presigned R2 `PUT` URL + create pending media record |
-| `POST` | `/api/upload/complete` | Verify R2 object and mark media ready `{ mediaId, durationMs? }` |
-| `GET` | `/api/media/:mediaId` | Media metadata (authenticated, ownership/participant aware) |
-| `GET` | `/api/media/:mediaId/url` | Fresh short-lived presigned download URL |
-| `DELETE` | `/api/media/:mediaId` | Owner-only delete from R2 + mark deleted |
-| `GET` | `/uploads/:filename` | Local dev fallback media only |
-| `GET` | `/api/wallet` | Wallet balance, active subscription, transactions |
+| `POST` | `/api/chats/conversations/:id/messages` | Send text `{ content }` or media message `{ mediaId }` |
+| `POST` | `/api/chats/conversations/:id/gifts` | Send gift `{ giftId }` |
+| `GET` | `/api/wallet` | Wallet balance, active subscription, transaction history |
 | `GET` | `/api/wallet/gifts` | Gift catalog |
 | `GET` | `/api/wallet/plans` | Coin plans |
-| `POST` | `/api/wallet/purchase` | Purchase/renew a plan `{ planId }` |
+| `POST` | `/api/wallet/purchase` | Purchase/renew plan `{ planId }` (simulated checkout) |
 | `POST` | `/api/wallet/subscriptions/:id/cancel` | Cancel active subscription |
 
-### Realtime WebSocket events
+### Realtime (Socket.IO)
 
-Connect to `ws://<host>/ws?token=<jwt>`. Server → client messages are JSON `{ type, payload }`:
+Connect with `io(socketBaseUrl, { auth: { token: jwt } })`. Unauthenticated sockets are rejected with `UNAUTHORIZED`.
 
-- `message:new` — a new text, media or gift message (both participants).
-- `wallet:updated` — balance changed (`{ balance, reason, ... }`).
-- `subscription:updated` — subscription changed.
-- `call:signal` — relayed WebRTC signaling (`{ from, kind, data }`).
-- `call:unavailable` — the invited user is offline.
-- `connected` / `pong` — connection acknowledgements.
+- **Server → client events:** `connected`, `message:new` (`{ conversationId, message }`), `message:read`, `notification:new`, `wallet:updated`, `subscription:updated`, `call:signal`, `call:unavailable`, `pong`.
+- **Client → server:** `message:send`, `chat:join`, `chat:leave`, `message:read`, and `realtime:message` envelopes (`ping`, `message:read`, call signaling `call:invite | call:accept | call:reject | call:offer | call:answer | call:ice | call:end`).
+- Call signaling is only relayed between users who share a chat, and the server stamps the sender ID.
 
-Client → server call signaling frames: `{ type, to, data }` where `type` is one of `call:invite`, `call:accept`, `call:reject`, `call:offer`, `call:answer`, `call:ice`, `call:end`. The server stamps the sender ID (clients cannot spoof `from`) and ignores self-targeted frames.
+## Security Notes
 
-## Notes
+- CORS and Socket.IO origins come from `CLIENT_URL` / `CORS_ORIGIN` (comma-separated allowlist); production refuses to start without `CLIENT_URL`, `JWT_SECRET` (32+ chars), and Supabase settings.
+- Helmet security headers, `x-powered-by` disabled, JSON body limit `1mb`, rate limiting on all API routes plus stricter limits on auth endpoints, and `trust proxy` set for a single Render proxy hop.
+- Passwords are bcrypt-hashed (cost 12 by default); login uses a constant-time dummy hash check for unknown emails.
+- Uploads use a MIME/extension allowlist and per-category size limits; object metadata is verified against the declared type/size on completion. No local disk or server-memory upload buffering is used.
+- Storage quotas are enforced before upload and on completion: default 1 GB total bucket quota and 512 MB per user, with stale pending uploads cleaned up periodically.
+- Supabase secret key and JWT secret are server-only; no server secret is ever exposed as a `VITE_*` variable.
 
-- The browser never talks to the database directly; all access is through the Express API using the service role on the local SQLite file.
-- `data/` is git-ignored. For production container deployments, mount a persistent volume at `/data` (see `docker-compose.yml`).
-- Uploaded media is stored in Cloudflare R2 with UUID object keys (`users/{userId}/profile|gallery/...`, `chats/{chatId}/images|videos|audio|documents/...`). The bucket stays private and clients receive short-lived presigned URLs; the backend never exposes R2 credentials. If R2 is unconfigured, local disk fallback under `UPLOAD_DIR` is used for development only. See [`server/README.md`](server/README.md).
-- Voice notes are recorded with the browser's `MediaRecorder` (prefers `audio/mp4`, falls back to WebM/Ogg). For guaranteed cross-browser playback of all recordings, transcode uploads with ffmpeg when deploying.
-- Real payments are not wired up: checkout is simulated. Replace the purchase route/store function with your payment provider's webhook flow when ready.
-- Camera, microphone and video calls require a secure context: `http://localhost` works for local development; deployed sites must use HTTPS.
-- Video calls use public Google STUN servers (`ICE_SERVERS` in `src/call/CallProvider.tsx`). For users behind restrictive NATs, add a TURN server there.
-- Video calls are peer-to-peer and not recorded; missed calls appear only as transient overlays, not chat messages.
+## Notes and Limitations
+
+- Checkout is simulated; wire a real payment provider webhook before charging money.
+- Password reset isn't wired to an email provider; users see an explanatory message.
+- Video calls use public STUN servers and peer-to-peer media; add a TURN server for restrictive NATs. Camera/microphone require HTTPS (or localhost).
+- Single-instance realtime: if you scale the backend beyond one instance, add a Socket.IO adapter (e.g. Redis) and sticky sessions, and move rate-limit/signed-URL caches to shared storage.
+- See [`DEPLOYMENT.md`](DEPLOYMENT.md) for production setup, and [`server/README.md`](server/README.md) for backend details.

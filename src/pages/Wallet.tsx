@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+﻿import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -210,7 +210,6 @@ export default function Wallet() {
           subtitle="One-time coin packs, credited instantly."
           icon={<Coins size={15} className="text-amber-300" />}
           plans={grouped.one_time}
-          balance={wallet?.balance ?? 0}
           purchasingId={purchasingId}
           onBuy={handlePurchase}
           activePlanId={null}
@@ -222,7 +221,6 @@ export default function Wallet() {
             subtitle="Recurring coins every 7 days."
             icon={<CalendarClock size={15} className="text-primary" />}
             plans={grouped.weekly}
-            balance={wallet?.balance ?? 0}
             purchasingId={purchasingId}
             onBuy={handlePurchase}
             activePlanId={subscription?.plan_id || null}
@@ -232,7 +230,6 @@ export default function Wallet() {
             subtitle="Best value, recurring coins every 30 days."
             icon={<Sparkles size={15} className="text-accent" />}
             plans={grouped.monthly}
-            balance={wallet?.balance ?? 0}
             purchasingId={purchasingId}
             onBuy={handlePurchase}
             activePlanId={subscription?.plan_id || null}
@@ -298,7 +295,6 @@ function PlanGroup({
   subtitle,
   icon,
   plans,
-  balance,
   purchasingId,
   onBuy,
   activePlanId,
@@ -307,7 +303,6 @@ function PlanGroup({
   subtitle: string;
   icon: ReactNode;
   plans: Plan[];
-  balance: number;
   purchasingId: string | null;
   onBuy: (plan: Plan) => void | Promise<void>;
   activePlanId: string | null;

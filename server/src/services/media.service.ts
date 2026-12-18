@@ -11,7 +11,6 @@ import {
 import {
   isSupabaseConfigured,
   signedUploadExpiresSeconds,
-  supabaseConfig,
 } from '../config/supabase.js';
 import {
   clearSignedUrlCache,
@@ -19,7 +18,6 @@ import {
   createSignedUploadUrl,
   deleteObjectFromStorage,
   getObjectMetadata,
-  uploadBufferToStorage,
 } from './storage.service.js';
 import {
   maxBytesForUpload,
@@ -408,77 +406,6 @@ export async function completeUpload(input: {
   await media.save();
 
   return getMediaUrlPayload(media);
-}
-
-/** Server-side upload path used by the multipart chat compatibility endpoint. */
-export async function storeBufferUpload(input: {
-  ownerId: string;
-  chatId: string;
-  category: MediaCategory;
-  buffer: Buffer;
-  fileName: string;
-  contentType: string;
-  durationMs?: unknown;
-}): Promise<any> {
-  assertStorageConfigured();
-  await assertChatParticipant(input.chatId, input.ownerId);
-
-  const validated = validateMediaUpload({
-    scope: 'chat',
-    category: input.category,
-    fileName: input.fileName,
-    contentType: input.contentType,
-    size: input.buffer.length,
-  });
-
-  await assertStorageQuota(input.ownerId, input.buffer.length);
-
-  const objectKey = buildObjectKey({
-    scope: 'chat',
-    ownerId: input.ownerId,
-    chatId: input.chatId,
-    category: validated.category,
-    extension: validated.extension,
-  });
-
-  await uploadBufferToStorage(objectKey, input.buffer, validated.mimeType);
-
-  try {
-    const metadata = await getObjectMetadata(objectKey);
-    if (!metadata) {
-      throw new AppError(502, 'STORAGE_ERROR', 'Uploaded object could not be verified.');
-    }
-    const actualMime = normalizeMimeType(metadata.contentType);
-    if (actualMime && actualMime !== 'application/octet-stream' && actualMime !== validated.mimeType) {
-      throw new AppError(400, 'MIME_MISMATCH', 'The uploaded file content type does not match its category.');
-    }
-    const size = metadata.size > 0 ? metadata.size : input.buffer.length;
-    if (size > validated.maxBytes) {
-      throw new AppError(
-        413,
-        'FILE_TOO_LARGE',
-        `${validated.category} uploads must be ${maxFileSizeLabel(validated.maxBytes)} or smaller.`
-      );
-    }
-
-    return await MediaModel.create({
-      ownerId: input.ownerId,
-      chatId: input.chatId,
-      bucket: supabaseConfig.bucket,
-      objectKey,
-      originalFileName: validated.fileName,
-      mimeType: validated.mimeType,
-      fileSize: size,
-      mediaType: validated.category,
-      scope: 'chat',
-      durationMs: normalizeDurationMs(validated.category, input.durationMs),
-      status: 'ready',
-      completedAt: new Date(),
-    });
-  } catch (err) {
-    await deleteObjectFromStorage(objectKey).catch(() => {});
-    throw err;
-  }
 }
 
 /** Owner check helper used for delete. */

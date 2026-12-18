@@ -43,6 +43,23 @@ export function serializeProfile(user: any, avatarUrl: string | null) {
   };
 }
 
+/** Only allow absolute http(s) avatar URLs; never persist script/data URLs. */
+function normalizeAvatarUrl(value: string | null | undefined): string | null {
+  if (value === undefined) return null;
+  if (value === null || value === '') return null;
+  const trimmed = String(value).trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw new Error('unsupported protocol');
+    }
+    return parsed.toString();
+  } catch {
+    throw new AppError(400, 'INVALID_AVATAR_URL', 'avatar_url must be an http(s) URL or null.');
+  }
+}
+
 export function serializePublicUser(user: any, avatarUrl: string | null) {
   return {
     id: String(user._id),
@@ -92,7 +109,7 @@ export async function updateUserProfile(
     user.gender = patch.gender;
   }
   if (patch.avatar_url !== undefined) {
-    user.avatarUrl = patch.avatar_url;
+    user.avatarUrl = normalizeAvatarUrl(patch.avatar_url);
   }
   if (patch.avatarMediaId !== undefined) {
     if (patch.avatarMediaId === null || patch.avatarMediaId === '') {

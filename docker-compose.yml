@@ -1,6 +1,14 @@
-version: '3.8'
-
+# Local/self-hosted stack. Production uses Render + MongoDB Atlas +
+# Supabase Storage; set the same variables in the Render dashboard.
 services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+
   api:
     build:
       context: ./server
@@ -8,30 +16,26 @@ services:
     ports:
       - "5000:5000"
     environment:
-      - PORT=5000
-      - DATABASE_PATH=/data/app.db
-      - UPLOAD_DIR=/data/uploads
-      - SIGNUP_BONUS_COINS=${SIGNUP_BONUS_COINS:-100}
-      - CLIENT_URL=${CLIENT_URL:-http://localhost:5173}
-      - JWT_SECRET=${JWT_SECRET}
-      - FIREBASE_PROJECT_ID=${FIREBASE_PROJECT_ID}
-      - FIREBASE_SERVICE_ACCOUNT_KEY=${FIREBASE_SERVICE_ACCOUNT_KEY}
-      - R2_ACCOUNT_ID=${R2_ACCOUNT_ID}
-      - R2_ACCESS_KEY_ID=${R2_ACCESS_KEY_ID}
-      - R2_SECRET_ACCESS_KEY=${R2_SECRET_ACCESS_KEY}
-      - R2_BUCKET_NAME=${R2_BUCKET_NAME}
-      - R2_ENDPOINT=${R2_ENDPOINT}
-      - R2_PUBLIC_URL=${R2_PUBLIC_URL}
-      - R2_UPLOAD_URL_EXPIRES_SECONDS=${R2_UPLOAD_URL_EXPIRES_SECONDS:-600}
-      - R2_DOWNLOAD_URL_EXPIRES_SECONDS=${R2_DOWNLOAD_URL_EXPIRES_SECONDS:-3600}
-    volumes:
-      - chat-data:/data
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: 5000
+      HOST: 0.0.0.0
+      MONGODB_URI: ${MONGODB_URI:-mongodb://mongo:27017/dating_app}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      CLIENT_URL: ${CLIENT_URL:-http://localhost:5173}
+      CORS_ORIGIN: ${CORS_ORIGIN:-}
+      SUPABASE_URL: ${SUPABASE_URL:?SUPABASE_URL is required}
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:-}
+      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:?SUPABASE_SECRET_KEY is required}
+      SUPABASE_BUCKET_NAME: ${SUPABASE_BUCKET_NAME:-dating-media}
+      SIGNUP_BONUS_COINS: ${SIGNUP_BONUS_COINS:-100}
+    depends_on:
+      - mongo
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:5000/api/health"]
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:5000/api/health"]
       interval: 30s
       timeout: 5s
       retries: 3
-    restart: always
+    restart: unless-stopped
 
 volumes:
-  chat-data:
+  mongo-data:

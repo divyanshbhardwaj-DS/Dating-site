@@ -67,23 +67,6 @@ export async function createSignedUploadUrl(
   };
 }
 
-/** Server-side upload used by the multipart compatibility endpoint. */
-export async function uploadBufferToStorage(
-  objectKey: string,
-  buffer: Buffer,
-  contentType: string
-): Promise<void> {
-  const client = requireSupabase();
-  const { error } = await client.storage.from(supabaseConfig.bucket).upload(objectKey, buffer, {
-    contentType,
-    upsert: false,
-    cacheControl: '3600',
-  });
-  if (error) {
-    throw toStorageError('upload', error);
-  }
-}
-
 /** Read actual object metadata from Supabase to verify a completed upload. */
 export async function getObjectMetadata(objectKey: string): Promise<ObjectMetadata | null> {
   const client = requireSupabase();
@@ -160,6 +143,16 @@ export async function createSignedDownloadUrl(
     url: data.signedUrl,
     expiresAt: Date.now() + expiresIn * 1000,
   });
+
+  // Keep the in-memory cache bounded on long-running instances.
+  if (signedUrlCache.size > 1000) {
+    const cutoff = Date.now() + 30_000;
+    for (const [key, value] of signedUrlCache) {
+      if (value.expiresAt <= cutoff) signedUrlCache.delete(key);
+    }
+    if (signedUrlCache.size > 2000) signedUrlCache.clear();
+  }
+
   return { url: data.signedUrl, expiresIn };
 }
 

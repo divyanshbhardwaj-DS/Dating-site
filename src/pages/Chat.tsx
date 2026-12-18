@@ -44,6 +44,7 @@ import CameraCapture from '../components/CameraCapture';
 const MEDIA_LIMITS = {
   image: 10 * 1024 * 1024,
   video: 50 * 1024 * 1024,
+  audio: 10 * 1024 * 1024,
   voice: 10 * 1024 * 1024,
   document: 10 * 1024 * 1024,
 };
@@ -55,12 +56,19 @@ const MIME_BY_EXTENSION: Record<string, string> = {
   png: 'image/png',
   gif: 'image/gif',
   webp: 'image/webp',
+  heic: 'image/heic',
+  heif: 'image/heif',
+  avif: 'image/avif',
   mp4: 'video/mp4',
   webm: 'video/webm',
   mov: 'video/quicktime',
+  ogv: 'video/ogg',
+  mkv: 'video/x-matroska',
   mp3: 'audio/mpeg',
   m4a: 'audio/mp4',
   wav: 'audio/wav',
+  ogg: 'audio/ogg',
+  aac: 'audio/aac',
   pdf: 'application/pdf',
   txt: 'text/plain',
   csv: 'text/csv',
@@ -286,9 +294,21 @@ export default function Chat() {
     async (file: File, kindLabel: string, durationMs?: number, targetConversationId?: string) => {
       const convId = targetConversationId || conversationId;
       if (!convId) return;
+      const category = categoryForFile(file, kindLabel, durationMs);
+      const limit = MEDIA_LIMITS[category];
+      if (file.size > limit) {
+        setError(
+          `${kindLabel === 'voice message' ? 'Voice messages' : category === 'image' ? 'Images' : category === 'video' ? 'Videos' : 'Files'} must be ${
+            Math.round(limit / (1024 * 1024))
+          } MB or smaller.`
+        );
+        return;
+      }
+
       setUploading(kindLabel);
       setUploadProgress(0);
       setError(null);
+      let uploadedMediaId: string | null = null;
       try {
         const fileName = file.name || `upload-${Date.now()}`;
         // Direct-to-Supabase signed upload, then attach the completed media to
@@ -297,7 +317,7 @@ export default function Chat() {
           {
             scope: 'chat',
             chatId: convId,
-            category: categoryForFile(file, kindLabel, durationMs),
+            category,
             fileName,
             contentType: mimeTypeForFile(file),
             size: file.size,
@@ -306,10 +326,17 @@ export default function Chat() {
           durationMs,
           (percent) => setUploadProgress(percent)
         );
+        uploadedMediaId = uploaded.media.id;
         const res = await ApiClient.sendUploadedMedia(convId, uploaded.media.id);
+        uploadedMediaId = null;
         if (convId === activeConversationRef.current) appendMessage(res.message);
         void refreshConversations();
       } catch (err: any) {
+        // If the object uploaded successfully but the message could not be
+        // created, remove the orphaned media record/object.
+        if (uploadedMediaId) {
+          void ApiClient.deleteMedia(uploadedMediaId).catch(() => {});
+        }
         setError(err?.message || `Could not send ${kindLabel}.`);
       } finally {
         setUploading(null);

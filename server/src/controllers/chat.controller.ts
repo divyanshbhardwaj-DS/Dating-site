@@ -1,5 +1,4 @@
 import type { Request, Response } from 'express';
-import { AppError } from '../errors.js';
 import {
   createChatMessage,
   createOrGetChat,
@@ -7,9 +6,7 @@ import {
   listConversationsForUser,
   sendGiftMessage,
 } from '../services/chat.service.js';
-import { storeBufferUpload } from '../services/media.service.js';
 import { resolveAvatarUrl, serializePublicUser } from '../services/profile.service.js';
-import { classifyUploadMime } from '../utils/fileValidation.js';
 
 function userId(req: Request): string {
   return req.user!.id;
@@ -80,32 +77,5 @@ export async function sendGift(req: Request, res: Response): Promise<void> {
   res.status(201).json(result);
 }
 
-export async function uploadChatMedia(req: Request, res: Response): Promise<void> {
-  const chatId = String(req.params.conversationId || req.params.chatId || '');
-  if (!req.file) {
-    throw new AppError(400, 'FILE_REQUIRED', 'A file is required.');
-  }
-  const durationRaw = req.body?.durationMs;
-  const durationMs = durationRaw !== undefined && durationRaw !== '' ? Number(durationRaw) : null;
-  const category = classifyUploadMime(req.file.mimetype, durationMs);
-  if (!category) {
-    throw new AppError(400, 'UNSUPPORTED_MEDIA_TYPE', 'Unsupported file type.');
-  }
-
-  const media = await storeBufferUpload({
-    ownerId: userId(req),
-    chatId,
-    category,
-    buffer: req.file.buffer,
-    fileName: req.file.originalname || 'file',
-    contentType: req.file.mimetype,
-    durationMs,
-  });
-
-  const message = await createChatMessage({
-    chatId,
-    senderId: userId(req),
-    mediaId: String(media._id),
-  });
-  res.status(201).json({ message });
-}
+/** Media messages are created after a direct Supabase upload via /upload/complete:
+ *  POST /chats/conversations/:conversationId/messages with { mediaId }. */

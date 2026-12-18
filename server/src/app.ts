@@ -17,6 +17,13 @@ import walletRoutes from './routes/wallet.routes.js';
 export function createApp() {
   const app = express();
 
+  // Render (and most managed hosts) terminate TLS at a single reverse proxy.
+  // Trusting exactly one hop makes rate limiting use the real client IP and
+  // keeps req.secure / protocol handling correct without trusting spoofable
+  // multi-hop X-Forwarded-For chains.
+  const trustProxy = process.env.TRUST_PROXY;
+  app.set('trust proxy', trustProxy === 'false' ? false : Number(trustProxy || 1));
+
   app.disable('x-powered-by');
   app.use(
     helmet({
