@@ -33,7 +33,7 @@ export default function Landing() {
       <header className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 py-4 sm:py-6 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Sparkles className="text-primary" size={22} />
-          <span className="font-display text-xl font-bold gradient-text">Aura Chat</span>
+          <span className="font-display text-xl font-bold gradient-text">Mingloo</span>
         </div>
         <nav className="flex items-center gap-2 sm:gap-3">
           <Link

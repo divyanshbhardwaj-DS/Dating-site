@@ -9,7 +9,7 @@ router.get('/health', (_req, res) => {
   const database = getDatabaseStatus();
   res.json({
     status: database.connected ? 'ok' : 'degraded',
-    service: 'aura-chat-api',
+    service: 'mingloo-api',
     environment: process.env.NODE_ENV || 'development',
     uptimeSeconds: Math.round(process.uptime()),
     time: new Date().toISOString(),

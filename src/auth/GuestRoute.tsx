@@ -18,7 +18,7 @@ export default function GuestRoute({ children }: { children: React.ReactNode }) 
     const destination =
       targetPath && targetPath !== '/login' && targetPath !== '/signup' && targetPath !== '/onboarding'
         ? `${targetPath}${targetSearch}`
-        : '/chat';
+        : '/home';
     return <Navigate to={destination} replace />;
   }
 

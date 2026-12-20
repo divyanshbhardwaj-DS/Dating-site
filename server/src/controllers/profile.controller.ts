@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import {
+  getPublicUser,
   getPublicUsers,
   getUserProfilePayload,
   updateUserProfile,
@@ -23,4 +24,11 @@ export async function updateMe(req: Request, res: Response): Promise<void> {
 export async function listUsers(req: Request, res: Response): Promise<void> {
   const users = await getPublicUsers(req.user!.id);
   res.json({ users });
+}
+
+export async function getUser(req: Request, res: Response): Promise<void> {
+  const raw = req.params.userId;
+  const userId = Array.isArray(raw) ? raw[0] : raw;
+  const user = await getPublicUser(String(userId || ''), req.user!.id);
+  res.json({ user });
 }

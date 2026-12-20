@@ -12,8 +12,9 @@ import {
   addRealtimeListener,
 } from '../lib/realtime';
 import { AuthContext, type AuthStatus } from './AuthContext';
+import { AUTH_EXPIRED_EVENT, AUTH_TOKEN_KEY } from '../lib/auth-storage';
 
-const TOKEN_KEY = 'aura_jwt_token';
+const TOKEN_KEY = AUTH_TOKEN_KEY;
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -108,8 +109,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setStatus('unauthenticated');
       setError('Your session expired. Please sign in again.');
     };
-    window.addEventListener('aura:auth-expired', onExpired);
-    return () => window.removeEventListener('aura:auth-expired', onExpired);
+    window.addEventListener(AUTH_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired);
   }, [clearSessionState]);
 
   const loginWithEmail = useCallback(async (email: string, password: string) => {

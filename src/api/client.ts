@@ -124,6 +124,7 @@ export interface PublicUser {
   gender: 'male' | 'female' | 'other' | null;
   avatar_url: string | null;
   onboarded?: boolean;
+  created_at?: string;
 }
 
 export interface ConversationSummary {
@@ -188,8 +189,10 @@ export function resolveMediaUrl(url?: string | null): string {
   return `${apiRoot}${url.startsWith('/') ? '' : '/'}${url}`;
 }
 
+import { AUTH_EXPIRED_EVENT, AUTH_TOKEN_KEY } from '../lib/auth-storage';
+
 export function getStoredToken(): string {
-  return localStorage.getItem('aura_jwt_token') || '';
+  return localStorage.getItem(AUTH_TOKEN_KEY) || '';
 }
 
 export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -213,8 +216,8 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
     if (res.status === 401 && token && typeof window !== 'undefined') {
       // The stored JWT is no longer valid (expired user, rotated secret, etc.).
       // Clear it and let AuthProvider reset the UI session.
-      localStorage.removeItem('aura_jwt_token');
-      window.dispatchEvent(new Event('aura:auth-expired'));
+      localStorage.removeItem(AUTH_TOKEN_KEY);
+      window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
     }
     throw new ApiError(
       res.status,
@@ -271,6 +274,10 @@ export const ApiClient = {
 
   listUsers() {
     return request<{ users: PublicUser[] }>('/profiles/users');
+  },
+
+  getUser(userId: string) {
+    return request<{ user: PublicUser }>(`/profiles/users/${encodeURIComponent(userId)}`);
   },
 
   getConversations() {

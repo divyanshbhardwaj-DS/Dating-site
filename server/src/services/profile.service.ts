@@ -67,6 +67,7 @@ export function serializePublicUser(user: any, avatarUrl: string | null) {
     gender: user.gender ?? null,
     avatar_url: avatarUrl,
     onboarded: Boolean(user.onboarded),
+    created_at: toIso(user.createdAt),
   };
 }
 
@@ -76,6 +77,22 @@ export async function getPublicUsers(excludeUserId?: string) {
   const users = await UserModel.find(filter).sort({ createdAt: -1 }).limit(200).lean();
   const avatarUrls = await Promise.all(users.map((user) => resolveAvatarUrl(user)));
   return users.map((user, index) => serializePublicUser(user, avatarUrls[index]));
+}
+
+/**
+ * Public-safe profile for a single member. Only onboarded users are exposed so
+ * the directory never reveals half-finished accounts.
+ */
+export async function getPublicUser(userId: string, viewerId?: string) {
+  if (viewerId && viewerId === userId) {
+    const self = await UserModel.findById(userId).lean();
+    if (!self) throw new AppError(404, 'USER_NOT_FOUND', 'User not found.');
+    return serializePublicUser(self, await resolveAvatarUrl(self));
+  }
+
+  const user = await UserModel.findOne({ _id: userId, onboarded: true }).lean();
+  if (!user) throw new AppError(404, 'USER_NOT_FOUND', 'User not found.');
+  return serializePublicUser(user, await resolveAvatarUrl(user));
 }
 
 export async function getUserProfilePayload(userId: string) {

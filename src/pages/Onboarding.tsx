@@ -30,7 +30,7 @@ export default function Onboarding() {
         display_name: displayName,
         gender: gender as 'male' | 'female' | 'other',
       });
-      navigate('/chat', { replace: true });
+      navigate('/home', { replace: true });
     } catch (err: any) {
       setError(err?.message || 'Could not save your profile.');
     } finally {
@@ -46,12 +46,14 @@ export default function Onboarding() {
       <div className="relative z-10 w-full max-w-lg glass-panel p-5 sm:p-8 my-4">
         <div className="flex items-center gap-2 mb-8">
           <Sparkles className="text-primary" size={20} />
-          <span className="font-display font-bold gradient-text">Aura Chat</span>
+          <span className="font-display font-bold gradient-text">Mingloo</span>
         </div>
 
-        <h1 className="font-display text-3xl font-bold">Set up your profile</h1>
+        <h1 className="font-display text-3xl font-bold">
+          {profile?.onboarded ? 'Edit your profile' : 'Set up your profile'}
+        </h1>
         <p className="mt-2 text-sm text-white/55">
-          This is how you appear in chat. Your gender determines whether you earn coins from
+          This is how you appear on Mingloo. Your gender determines whether you earn coins from
           received gifts.
         </p>
 
@@ -111,7 +113,7 @@ export default function Onboarding() {
             disabled={submitting}
             className="w-full py-3 rounded-2xl font-semibold bg-gradient-to-r from-primary to-accent shadow-lg shadow-primary/25 hover:opacity-95 disabled:opacity-50 transition flex items-center justify-center gap-2"
           >
-            {submitting ? 'Saving...' : 'Continue to chat'}
+            {submitting ? 'Saving...' : profile?.onboarded ? 'Save changes' : 'Continue to discover'}
             {!submitting && <ArrowRight size={16} />}
           </button>
         </form>

@@ -16,7 +16,7 @@ import {
   Send,
   Sparkles,
   Square,
-  Users,
+  UserRound,
   Video,
   X,
 } from 'lucide-react';
@@ -620,14 +620,22 @@ export default function Chat() {
                       const last = conversation.last_message;
                       return (
                         <li key={conversation.id}>
-                          <button
-                            onClick={() => navigate(`/chat/${conversation.id}`)}
-                            className={`w-full text-left px-4 py-3 flex items-center gap-3 border-b border-white/5 transition ${
+                          <div
+                            className={`w-full px-4 py-3 flex items-center gap-3 border-b border-white/5 transition ${
                               active ? 'bg-primary/15' : 'hover:bg-white/5'
                             }`}
                           >
-                            <Avatar user={conversation.other} />
-                            <div className="min-w-0 flex-1">
+                            <Link
+                              to={`/profile/${conversation.other.id}`}
+                              className="shrink-0 rounded-full transition hover:opacity-85"
+                              title={`View ${conversation.other.display_name}'s profile`}
+                            >
+                              <Avatar user={conversation.other} />
+                            </Link>
+                            <button
+                              onClick={() => navigate(`/chat/${conversation.id}`)}
+                              className="min-w-0 flex-1 text-left"
+                            >
                               <div className="flex items-center justify-between gap-2">
                                 <span className="font-medium truncate">{conversation.other.display_name}</span>
                                 <span className="text-[10px] text-white/35 shrink-0">
@@ -637,8 +645,15 @@ export default function Chat() {
                               <p className="text-xs text-white/45 truncate mt-0.5">
                                 {lastMessagePreview(last, profile?.id)}
                               </p>
-                            </div>
-                          </button>
+                            </button>
+                            <Link
+                              to={`/profile/${conversation.other.id}`}
+                              className="shrink-0 rounded-lg p-1.5 text-white/30 transition hover:bg-white/10 hover:text-white"
+                              aria-label={`View ${conversation.other.display_name}'s profile`}
+                            >
+                              <UserRound size={15} />
+                            </Link>
+                          </div>
                         </li>
                       );
                     })}
@@ -652,12 +667,18 @@ export default function Chat() {
                 <ul>
                   {filteredUsers.map((user) => (
                     <li key={user.id}>
-                      <button
-                        onClick={() => void handleStartConversation(user)}
-                        className="w-full text-left px-4 py-3 flex items-center gap-3 border-b border-white/5 hover:bg-white/5 transition"
-                      >
-                        <Avatar user={user} />
-                        <div className="min-w-0 flex-1">
+                      <div className="w-full px-4 py-3 flex items-center gap-3 border-b border-white/5 transition hover:bg-white/5">
+                        <Link
+                          to={`/profile/${user.id}`}
+                          className="shrink-0 rounded-full transition hover:opacity-85"
+                          title={`View ${user.display_name}'s profile`}
+                        >
+                          <Avatar user={user} />
+                        </Link>
+                        <button
+                          onClick={() => void handleStartConversation(user)}
+                          className="min-w-0 flex-1 text-left"
+                        >
                           <div className="flex items-center gap-2">
                             <span className="font-medium truncate">{user.display_name}</span>
                             {user.gender === 'female' && (
@@ -667,9 +688,15 @@ export default function Chat() {
                             )}
                           </div>
                           <p className="text-xs text-white/40">{genderLabel(user.gender)}</p>
-                        </div>
-                        <Users size={15} className="text-white/25" />
-                      </button>
+                        </button>
+                        <Link
+                          to={`/profile/${user.id}`}
+                          className="shrink-0 rounded-lg p-1.5 text-white/30 transition hover:bg-white/10 hover:text-white"
+                          aria-label={`View ${user.display_name}'s profile`}
+                        >
+                          <UserRound size={15} />
+                        </Link>
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -706,14 +733,21 @@ export default function Chat() {
                   </button>
                   {activeConversation ? (
                     <>
-                      <Avatar user={activeConversation.other} />
-                      <div className="min-w-0 flex-1">
-                        <p className="font-medium truncate">{activeConversation.other.display_name}</p>
-                        <p className="text-xs text-white/40">
-                          {genderLabel(activeConversation.other.gender)}
-                          {recipientEarns ? ' · receives 100% of gift coins' : ''}
-                        </p>
-                      </div>
+                      <Link
+                        to={`/profile/${activeConversation.other.id}`}
+                        className="flex min-w-0 items-center gap-3 rounded-xl transition hover:opacity-85"
+                        title={`View ${activeConversation.other.display_name}'s profile`}
+                      >
+                        <Avatar user={activeConversation.other} />
+                        <div className="min-w-0 flex-1">
+                          <p className="font-medium truncate">{activeConversation.other.display_name}</p>
+                          <p className="text-xs text-white/40">
+                            {genderLabel(activeConversation.other.gender)}
+                            {recipientEarns ? ' · receives 100% of gift coins' : ''}
+                          </p>
+                        </div>
+                      </Link>
+                      <div className="flex-1" />
                       <button
                         type="button"
                         onClick={() =>

@@ -1,6 +1,6 @@
 import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
-import { Coins, Gift, LogOut, MessageCircle, Sparkles, Wallet, X } from 'lucide-react';
+import { Coins, Compass, Gift, LogOut, MessageCircle, Sparkles, Wallet, X } from 'lucide-react';
 import { useAuth } from './auth/useAuth';
 import RequireAuth from './auth/RequireAuth';
 import GuestRoute from './auth/GuestRoute';
@@ -11,6 +11,8 @@ const Landing = lazy(() => import('./pages/Landing'));
 const Login = lazy(() => import('./pages/Login'));
 const Signup = lazy(() => import('./pages/Signup'));
 const Onboarding = lazy(() => import('./pages/Onboarding'));
+const Home = lazy(() => import('./pages/Home'));
+const Profile = lazy(() => import('./pages/Profile'));
 const Chat = lazy(() => import('./pages/Chat'));
 const WalletPage = lazy(() => import('./pages/Wallet'));
 
@@ -21,7 +23,7 @@ function Page({ children }: { children: React.ReactNode }) {
 function HomeRoute() {
   const { status, loading } = useAuth();
   if (loading || status === 'loading') return <LoadingScreen message="Checking session..." />;
-  if (status === 'authenticated') return <Navigate to="/chat" replace />;
+  if (status === 'authenticated') return <Navigate to="/home" replace />;
   if (status === 'needs-profile') return <Navigate to="/onboarding" replace />;
   return <Page><Landing /></Page>;
 }
@@ -29,19 +31,30 @@ function HomeRoute() {
 function AppShell({ children }: { children: React.ReactNode }) {
   const { profile, wallet, logout, notice, clearNotice } = useAuth();
   const location = useLocation();
+  const onHome = location.pathname === '/home';
   const onChat = location.pathname.startsWith('/chat');
   const onWallet = location.pathname.startsWith('/wallet');
+  const onProfile = location.pathname.startsWith('/profile');
 
   return (
     <div className="h-[100dvh] w-full bg-bg-luxury text-white flex flex-col overflow-hidden font-sans">
       <header className="shrink-0 border-b border-white/10 bg-surface-dark/70 backdrop-blur-xl">
         <div className="max-w-7xl mx-auto px-2.5 sm:px-4 py-2.5 flex items-center gap-1.5 sm:gap-3">
-          <Link to="/chat" className="flex items-center gap-2 shrink-0">
+          <Link to="/home" className="flex items-center gap-2 shrink-0">
             <Sparkles className="text-primary" size={18} />
-            <span className="font-display font-bold gradient-text hidden sm:inline">Aura Chat</span>
+            <span className="font-display font-bold gradient-text hidden sm:inline">Mingloo</span>
           </Link>
 
           <nav className="flex items-center gap-0.5 sm:gap-1 ml-0.5 sm:ml-4">
+            <Link
+              to="/home"
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm transition ${
+                onHome ? 'bg-primary/20 text-white' : 'text-white/55 hover:text-white hover:bg-white/5'
+              }`}
+            >
+              <Compass size={15} />
+              <span className="hidden sm:inline">Discover</span>
+            </Link>
             <Link
               to="/chat"
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm transition ${
@@ -73,10 +86,16 @@ function AppShell({ children }: { children: React.ReactNode }) {
             {formatCoins(wallet?.balance ?? 0)}
           </Link>
 
-          <div className="hidden md:flex items-center gap-2 text-sm text-white/70 pl-2 border-l border-white/10">
+          <Link
+            to={profile?.id ? `/profile/${profile.id}` : '/onboarding'}
+            className={`hidden md:flex items-center gap-2 text-sm pl-2 border-l border-white/10 transition ${
+              onProfile ? 'text-white' : 'text-white/70 hover:text-white'
+            }`}
+            title="View my profile"
+          >
             <Gift size={14} className="text-accent" />
             <span className="max-w-[140px] truncate">{profile?.display_name || 'You'}</span>
-          </div>
+          </Link>
 
           <button
             onClick={() => void logout()}
@@ -141,6 +160,8 @@ export default function App() {
             </RequireAuth>
           }
         />
+        <Route path="/home" element={<ProtectedPage><Page><Home /></Page></ProtectedPage>} />
+        <Route path="/profile/:userId" element={<ProtectedPage><Page><Profile /></Page></ProtectedPage>} />
         <Route path="/chat" element={<ProtectedPage><Page><Chat /></Page></ProtectedPage>} />
         <Route path="/chat/:conversationId" element={<ProtectedPage><Page><Chat /></Page></ProtectedPage>} />
         <Route path="/wallet" element={<ProtectedPage><Page><WalletPage /></Page></ProtectedPage>} />

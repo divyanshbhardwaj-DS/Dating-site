@@ -1,6 +1,6 @@
-# Aura Chat API Server
+# Mingloo API Server
 
-Express + TypeScript backend for the Aura Chat dating/chat app.
+Express + TypeScript backend for the Mingloo dating/chat app.
 
 - **Auth:** email/password accounts with bcrypt hashes and HS256 JWTs (`jsonwebtoken`). No Firebase dependency.
 - **Database:** MongoDB via Mongoose (MongoDB Atlas in production). Stores profiles, chats, messages, gifts, wallets, transactions, plans, purchases, subscriptions, and media metadata. Binaries are never stored in MongoDB.

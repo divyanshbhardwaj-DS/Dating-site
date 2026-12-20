@@ -1,6 +1,6 @@
-# Aura Chat
+# Mingloo
 
-A focused real-time chat app with a coin economy: email/password sign-in, live 1:1 messaging, emoji gifts, a coin wallet, weekly/monthly/top-up coin plans, media messages, and WebRTC video calls.
+A dating and real-time chat app with a coin economy: email/password sign-in, swipe-to-discover profiles, live 1:1 messaging, emoji gifts, a coin wallet, weekly/monthly/top-up coin plans, media messages, and WebRTC video calls.
 
 - **Frontend:** React 19, TypeScript, Vite, React Router, Tailwind CSS v4, Lucide icons, Socket.IO client
 - **Backend:** Node.js 22+, Express, TypeScript, Socket.IO, JWT (`jsonwebtoken`) + `bcrypt`, Zod validation

@@ -18,7 +18,7 @@ export default function Login() {
     setSubmitting(true);
     try {
       await loginWithEmail(email, password);
-      navigate('/chat', { replace: true });
+      navigate('/home', { replace: true });
     } catch {
       // error surfaced through auth context
     } finally {
@@ -49,7 +49,7 @@ export default function Login() {
       <div className="relative z-10 w-full max-w-md glass-panel p-5 sm:p-8 my-4">
         <Link to="/" className="inline-flex items-center gap-2 mb-8">
           <Sparkles className="text-primary" size={20} />
-          <span className="font-display font-bold gradient-text">Aura Chat</span>
+          <span className="font-display font-bold gradient-text">Mingloo</span>
         </Link>
 
         <h1 className="font-display text-3xl font-bold">Welcome back</h1>

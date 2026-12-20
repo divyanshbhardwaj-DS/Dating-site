@@ -55,7 +55,7 @@ Free-tier notes: 1 GB Storage, 50 MB max object size (the app caps videos at 50 
 
    | Setting | Value |
    | --- | --- |
-   | Name | `aura-chat-api` (or any) |
+   | Name | `mingloo-api` (or any) |
    | Environment | `Node` |
    | Root Directory | `server` |
    | Build Command | `npm ci && npm run build` |
@@ -73,7 +73,7 @@ Free-tier notes: 1 GB Storage, 50 MB max object size (the app caps videos at 50 
    | `NODE_ENV` | `production` |
    | `MONGODB_URI` | Atlas connection string from Section 1 |
    | `JWT_SECRET` | Long random string, **at least 32 characters** (e.g. `openssl rand -hex 48`) |
-   | `CLIENT_URL` | Frontend origin, e.g. `https://aura-chat-web.onrender.com` (set after creating the static site in Section 4; comma-separate if you have preview/custom domains) |
+   | `CLIENT_URL` | Frontend origin, e.g. `https://mingloo-web.onrender.com` (set after creating the static site in Section 4; comma-separate if you have preview/custom domains) |
    | `SUPABASE_URL` | Supabase project URL |
    | `SUPABASE_SECRET_KEY` | Supabase secret key (server-only) |
    | `SUPABASE_BUCKET_NAME` | `dating-media` |
@@ -100,7 +100,7 @@ Free-tier notes: 1 GB Storage, 50 MB max object size (the app caps videos at 50 
 
    | Setting | Value |
    | --- | --- |
-   | Name | `aura-chat-web` (or any) |
+   | Name | `mingloo-web` (or any) |
    | Root Directory | *(leave empty / repository root)* |
    | Build Command | `npm ci && npm run build` |
    | Publish Directory | `dist` |
@@ -138,7 +138,7 @@ Backend (Render Web Service):
 | `NODE_ENV=production` | |
 | `MONGODB_URI` | `mongodb+srv://user:pass@cluster.mongodb.net/dating_app?retryWrites=true&w=majority` |
 | `JWT_SECRET` | 32+ random chars |
-| `CLIENT_URL` | `https://aura-chat-web.onrender.com` |
+| `CLIENT_URL` | `https://mingloo-web.onrender.com` |
 | `SUPABASE_URL` | `https://<ref>.supabase.co` |
 | `SUPABASE_SECRET_KEY` | `sb_secret_...` / `service_role` key |
 | `SUPABASE_BUCKET_NAME` | `dating-media` |
@@ -147,7 +147,7 @@ Frontend (Render Static Site):
 
 | Required | Example |
 | --- | --- |
-| `VITE_API_URL` | `https://aura-chat-api.onrender.com/api` |
+| `VITE_API_URL` | `https://mingloo-api.onrender.com/api` |
 
 Full annotated templates: [`.env.example`](.env.example) and [`server/.env.example`](server/.env.example).
 
@@ -157,7 +157,7 @@ Full annotated templates: [`.env.example`](.env.example) and [`server/.env.examp
 
 - [ ] `GET /api/health` returns `200` with `database.connected: true` and `storage.configured: true`.
 - [ ] Register two test users (one female, one male) and complete onboarding.
-- [ ] Login/logout and reload persistence work (`aura_jwt_token` in localStorage; `/api/auth/me` restores the session).
+- [ ] Login/logout and reload persistence work (`mingloo_jwt_token` in localStorage; `/api/auth/me` restores the session).
 - [ ] Start a chat, send text; second browser session receives it live without refresh.
 - [ ] Send an image/video/document/voice note: browser `PUT`s directly to Supabase (no upload request body passes through Express), then the message appears with a working signed URL.
 - [ ] Gift flow: sender balance decreases, female recipient's wallet increases live; insufficient-coins error appears when balance is too low.
