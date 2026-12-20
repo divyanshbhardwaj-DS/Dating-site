@@ -12,6 +12,8 @@ import uploadRoutes from './routes/upload.routes.js';
 import mediaRoutes from './routes/media.routes.js';
 import chatRoutes from './routes/chat.routes.js';
 import profileRoutes from './routes/profile.routes.js';
+import usersRoutes from './routes/users.routes.js';
+import postsRoutes from './routes/posts.routes.js';
 import walletRoutes from './routes/wallet.routes.js';
 
 export function createApp() {
@@ -59,6 +61,8 @@ export function createApp() {
   app.use('/api/media', mediaRoutes);
   app.use('/api/chats', chatRoutes);
   app.use('/api/profiles', profileRoutes);
+  app.use('/api/users', usersRoutes);
+  app.use('/api/posts', postsRoutes);
   app.use('/api/wallet', walletRoutes);
 
   app.use(notFoundHandler);

@@ -1,6 +1,6 @@
 import { Schema, model, type HydratedDocument, type InferSchemaType } from 'mongoose';
 
-export type MediaScopeValue = 'profile' | 'gallery' | 'chat';
+export type MediaScopeValue = 'profile' | 'gallery' | 'cover' | 'post' | 'chat';
 export type MediaTypeValue = 'image' | 'video' | 'audio' | 'voice' | 'document';
 export type MediaStatusValue = 'pending' | 'ready' | 'deleted';
 
@@ -20,7 +20,7 @@ const mediaSchema = new Schema(
     },
     scope: {
       type: String,
-      enum: ['profile', 'gallery', 'chat'],
+      enum: ['profile', 'gallery', 'cover', 'post', 'chat'],
       required: true,
     },
     durationMs: { type: Number, default: null },

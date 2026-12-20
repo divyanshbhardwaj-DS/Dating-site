@@ -3,11 +3,42 @@ export interface UserProfile {
   firebase_uid: string;
   email: string | null;
   display_name: string;
+  username?: string | null;
+  bio?: string;
   gender: 'male' | 'female' | 'other' | null;
+  date_of_birth?: string | null;
+  age?: number | null;
+  location?: string;
+  website?: string | null;
+  show_gender?: boolean;
+  show_age?: boolean;
   avatar_url: string | null;
+  cover_url?: string | null;
+  verified?: boolean;
   onboarded: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export interface UpdateProfileInput {
+  display_name?: string;
+  username?: string;
+  bio?: string | null;
+  gender?: 'male' | 'female' | 'other' | null;
+  date_of_birth?: string | null;
+  location?: string | null;
+  website?: string | null;
+  show_gender?: boolean;
+  show_age?: boolean;
+  avatar_url?: string | null;
+  avatarMediaId?: string | null;
+  coverMediaId?: string | null;
+}
+
+export interface ProfileStats {
+  posts: number;
+  followers: number;
+  following: number;
 }
 
 export interface WalletInfo {
@@ -78,7 +109,7 @@ export interface ChatMessage {
   created_at: string;
 }
 
-export type MediaScope = 'profile' | 'gallery' | 'chat';
+export type MediaScope = 'profile' | 'gallery' | 'cover' | 'post' | 'chat';
 export type MediaCategory = 'image' | 'video' | 'audio' | 'voice' | 'document';
 
 export interface MediaInfo {
@@ -120,11 +151,77 @@ export interface MediaUrlResponse {
 
 export interface PublicUser {
   id: string;
+  username?: string | null;
   display_name: string;
+  bio?: string;
+  location?: string;
+  website?: string | null;
   gender: 'male' | 'female' | 'other' | null;
+  age?: number | null;
   avatar_url: string | null;
+  cover_url?: string | null;
+  verified?: boolean;
   onboarded?: boolean;
   created_at?: string;
+  stats?: ProfileStats;
+  is_following?: boolean;
+  is_self?: boolean;
+}
+
+export interface UserCard {
+  id: string;
+  username: string | null;
+  display_name: string;
+  avatar_url: string | null;
+  verified: boolean;
+  is_following: boolean;
+  is_self: boolean;
+}
+
+export interface PaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  hasMore: boolean;
+  totalPages: number;
+}
+
+export interface PostMedia {
+  id: string;
+  media_type: 'image' | 'video';
+  mime_type: string;
+  file_name: string;
+  duration_ms: number | null;
+  url: string | null;
+}
+
+export interface PostAuthor {
+  id: string;
+  username: string | null;
+  display_name: string;
+  avatar_url: string | null;
+  verified: boolean;
+}
+
+export interface Post {
+  id: string;
+  author: PostAuthor;
+  caption: string;
+  media: PostMedia[];
+  created_at: string;
+  likes_count: number;
+  comments_count: number;
+  liked_by_me: boolean;
+  is_owner: boolean;
+}
+
+export interface PostComment {
+  id: string;
+  post_id: string;
+  text: string;
+  created_at: string;
+  can_delete: boolean;
+  author: PostAuthor;
 }
 
 export interface ConversationSummary {
@@ -260,15 +357,16 @@ export const ApiClient = {
     );
   },
 
-  updateMe(patch: {
-    display_name?: string;
-    gender?: 'male' | 'female' | 'other';
-    avatar_url?: string | null;
-    avatarMediaId?: string | null;
-  }) {
+  updateMe(patch: UpdateProfileInput) {
     return request<{ profile: UserProfile; wallet: WalletInfo; subscription: ActiveSubscription | null }>(
       '/profiles/me',
       { method: 'PUT', body: JSON.stringify(patch) }
+    );
+  },
+
+  checkUsername(username: string) {
+    return request<{ username: string; available: boolean }>(
+      `/profiles/username-available?username=${encodeURIComponent(username)}`
     );
   },
 
@@ -278,6 +376,94 @@ export const ApiClient = {
 
   getUser(userId: string) {
     return request<{ user: PublicUser }>(`/profiles/users/${encodeURIComponent(userId)}`);
+  },
+
+  // --- Social graph ---
+
+  followUser(userId: string) {
+    return request<{ following: boolean; followers_count: number }>(
+      `/users/${encodeURIComponent(userId)}/follow`,
+      { method: 'POST' }
+    );
+  },
+
+  unfollowUser(userId: string) {
+    return request<{ following: boolean; followers_count: number }>(
+      `/users/${encodeURIComponent(userId)}/follow`,
+      { method: 'DELETE' }
+    );
+  },
+
+  getFollowers(userId: string, page = 1, limit = 20) {
+    return request<{ users: UserCard[]; pagination: PaginationMeta }>(
+      `/users/${encodeURIComponent(userId)}/followers?page=${page}&limit=${limit}`
+    );
+  },
+
+  getFollowing(userId: string, page = 1, limit = 20) {
+    return request<{ users: UserCard[]; pagination: PaginationMeta }>(
+      `/users/${encodeURIComponent(userId)}/following?page=${page}&limit=${limit}`
+    );
+  },
+
+  // --- Posts, likes and comments ---
+
+  getUserPosts(userId: string, page = 1, limit = 12) {
+    return request<{ posts: Post[]; pagination: PaginationMeta }>(
+      `/posts/user/${encodeURIComponent(userId)}?page=${page}&limit=${limit}`
+    );
+  },
+
+  getPost(postId: string) {
+    return request<{ post: Post }>(`/posts/${encodeURIComponent(postId)}`);
+  },
+
+  createPost(input: { caption?: string; mediaIds: string[] }) {
+    return request<{ post: Post }>('/posts', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  deletePost(postId: string) {
+    return request<{ success: boolean; postId: string }>(
+      `/posts/${encodeURIComponent(postId)}`,
+      { method: 'DELETE' }
+    );
+  },
+
+  likePost(postId: string) {
+    return request<{ liked: boolean; likes_count: number }>(
+      `/posts/${encodeURIComponent(postId)}/like`,
+      { method: 'POST' }
+    );
+  },
+
+  unlikePost(postId: string) {
+    return request<{ liked: boolean; likes_count: number }>(
+      `/posts/${encodeURIComponent(postId)}/like`,
+      { method: 'DELETE' }
+    );
+  },
+
+  getPostComments(postId: string, page = 1, limit = 30) {
+    return request<{ comments: PostComment[]; pagination: PaginationMeta }>(
+      `/posts/${encodeURIComponent(postId)}/comments?page=${page}&limit=${limit}`
+    );
+  },
+
+  createComment(postId: string, text: string) {
+    return request<{ comment: PostComment; comments_count: number }>(
+      `/posts/${encodeURIComponent(postId)}/comments`,
+      { method: 'POST', body: JSON.stringify({ text }) }
+    );
+  },
+
+  deleteComment(postId: string, commentId: string) {
+    return request<{ success: boolean; commentId: string; comments_count: number }>(
+      `/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(commentId)}`,
+      { method: 'DELETE' }
+    );
   },
 
   getConversations() {

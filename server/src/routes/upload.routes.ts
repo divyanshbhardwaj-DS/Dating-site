@@ -8,7 +8,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 const router = Router();
 
 const presignSchema = z.object({
-  scope: z.enum(['profile', 'gallery', 'chat']),
+  scope: z.enum(['profile', 'gallery', 'cover', 'post', 'chat']),
   chatId: z.string().min(1).max(128).optional(),
   category: z.enum(['image', 'video', 'audio', 'voice', 'document']),
   fileName: z.string().min(1).max(255),

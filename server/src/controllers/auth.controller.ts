@@ -4,7 +4,11 @@ import { AppError } from '../errors.js';
 import { UserModel } from '../models/User.js';
 import { SIGNUP_BONUS_COINS } from '../config/limits.js';
 import { signAuthToken } from '../utils/jwt.js';
-import { getUserProfilePayload, serializeProfile } from '../services/profile.service.js';
+import {
+  generateUniqueUsername,
+  getUserProfilePayload,
+  serializeProfile,
+} from '../services/profile.service.js';
 import {
   creditWallet,
   ensureWallet,
@@ -39,19 +43,31 @@ export async function register(req: Request, res: Response): Promise<void> {
   const fallbackName = email.split('@')[0]?.slice(0, 60) || 'User';
   const passwordHash = await bcrypt.hash(password, bcryptRounds());
 
-  let user;
-  try {
-    user = await UserModel.create({
-      name: rawName || fallbackName,
-      email,
-      passwordHash,
-      onboarded: false,
-    });
-  } catch (err: any) {
-    if (err?.code === 11000) {
-      throw new AppError(409, 'EMAIL_IN_USE', 'An account with this email already exists.');
+  let user: any = null;
+  let lastCreateError: any = null;
+  for (let attempt = 0; attempt < 5 && !user; attempt += 1) {
+    const username = await generateUniqueUsername(rawName || fallbackName);
+    try {
+      user = await UserModel.create({
+        name: rawName || fallbackName,
+        username,
+        email,
+        passwordHash,
+        onboarded: false,
+      });
+    } catch (err: any) {
+      lastCreateError = err;
+      if (err?.code === 11000 && (err?.keyPattern?.username || err?.keyValue?.username)) {
+        continue;
+      }
+      if (err?.code === 11000) {
+        throw new AppError(409, 'EMAIL_IN_USE', 'An account with this email already exists.');
+      }
+      throw err;
     }
-    throw err;
+  }
+  if (!user) {
+    throw lastCreateError || new AppError(500, 'ACCOUNT_CREATE_FAILED', 'Could not create account.');
   }
 
   await ensureWallet(String(user._id));

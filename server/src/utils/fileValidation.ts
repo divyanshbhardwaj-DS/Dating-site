@@ -7,15 +7,17 @@ import {
   maxFileSizeLabel,
 } from '../config/limits.js';
 
-export type MediaScope = 'profile' | 'gallery' | 'chat';
+export type MediaScope = 'profile' | 'gallery' | 'cover' | 'post' | 'chat';
 export type MediaCategory = 'image' | 'video' | 'audio' | 'voice' | 'document';
 
-export const MEDIA_SCOPES: MediaScope[] = ['profile', 'gallery', 'chat'];
+export const MEDIA_SCOPES: MediaScope[] = ['profile', 'gallery', 'cover', 'post', 'chat'];
 export const MEDIA_CATEGORIES: MediaCategory[] = ['image', 'video', 'audio', 'voice', 'document'];
 
 const SCOPE_CATEGORIES: Record<MediaScope, MediaCategory[]> = {
   profile: ['image'],
   gallery: ['image', 'video'],
+  cover: ['image'],
+  post: ['image', 'video'],
   chat: ['image', 'video', 'audio', 'voice', 'document'],
 };
 
@@ -113,10 +115,10 @@ export function scopeAllowsCategory(scope: MediaScope, category: MediaCategory):
 
 /** Category-specific max bytes, including the stricter profile/gallery image limits. */
 export function maxBytesForUpload(scope: MediaScope, category: MediaCategory): number {
-  if (scope === 'profile') {
+  if (scope === 'profile' || scope === 'cover') {
     return category === 'image' ? PROFILE_IMAGE_MAX_BYTES : 0;
   }
-  if (scope === 'gallery' && category === 'image') {
+  if ((scope === 'gallery' || scope === 'post') && category === 'image') {
     return GALLERY_IMAGE_MAX_BYTES;
   }
   return MAX_FILE_SIZES[category];
@@ -134,7 +136,7 @@ export function validateMediaUpload(input: {
   size: unknown;
 }): ValidatedUpload {
   if (!isValidScope(input.scope)) {
-    throw new AppError(400, 'INVALID_SCOPE', 'scope must be one of: profile, gallery, chat.');
+    throw new AppError(400, 'INVALID_SCOPE', 'scope must be one of: profile, gallery, cover, post, chat.');
   }
   const scope = input.scope;
 
@@ -203,7 +205,7 @@ export function validateMediaUpload(input: {
 }
 
 export function describeSizeLimits(): string {
-  return `Profile pictures up to ${maxFileSizeLabel(PROFILE_IMAGE_MAX_BYTES)}, gallery images up to ${maxFileSizeLabel(
+  return `Profile pictures and covers up to ${maxFileSizeLabel(PROFILE_IMAGE_MAX_BYTES)}, post/gallery images up to ${maxFileSizeLabel(
     GALLERY_IMAGE_MAX_BYTES
   )}, chat images ${maxFileSizeLabel(MAX_FILE_SIZES.image)}, videos ${maxFileSizeLabel(
     MAX_FILE_SIZES.video

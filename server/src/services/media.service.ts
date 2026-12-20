@@ -2,6 +2,7 @@ import { Types } from 'mongoose';
 import { AppError } from '../errors.js';
 import { ChatModel } from '../models/Chat.js';
 import { MediaModel, type MediaScopeValue, type MediaTypeValue } from '../models/Media.js';
+import { PostModel } from '../models/Post.js';
 import { UserModel } from '../models/User.js';
 import {
   FREE_TIER_STORAGE_BYTES,
@@ -430,7 +431,7 @@ export async function getAuthorizedReadyMedia(
 
   if (String(media.ownerId) === userId) return media;
 
-  if (media.scope === 'profile' || media.scope === 'gallery') {
+  if (media.scope === 'profile' || media.scope === 'cover' || media.scope === 'gallery' || media.scope === 'post') {
     return media;
   }
 
@@ -455,6 +456,12 @@ export async function deleteMediaForUser(
   if (String(media.ownerId) !== userId) {
     throw new AppError(403, 'FORBIDDEN', 'You can only delete media that you uploaded.');
   }
+  if (media.scope === 'post') {
+    const attached = await PostModel.exists({ mediaIds: media._id });
+    if (attached) {
+      throw new AppError(409, 'MEDIA_IN_USE', 'Delete the post that uses this media instead.');
+    }
+  }
 
   assertStorageConfigured();
   await deleteObjectFromStorage(media.objectKey);
@@ -464,11 +471,11 @@ export async function deleteMediaForUser(
   media.completedAt = new Date();
   await media.save();
 
-  // Detach as profile picture if it was in use.
-  await UserModel.updateMany(
-    { profileImageId: media._id },
-    { $set: { profileImageId: null } }
-  ).catch(() => {});
+  // Detach as profile picture or cover if it was in use.
+  await Promise.all([
+    UserModel.updateMany({ profileImageId: media._id }, { $set: { profileImageId: null } }).catch(() => {}),
+    UserModel.updateMany({ coverImageId: media._id }, { $set: { coverImageId: null } }).catch(() => {}),
+  ]);
 
   return serializeMedia(media);
 }

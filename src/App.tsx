@@ -13,6 +13,7 @@ const Signup = lazy(() => import('./pages/Signup'));
 const Onboarding = lazy(() => import('./pages/Onboarding'));
 const Home = lazy(() => import('./pages/Home'));
 const Profile = lazy(() => import('./pages/Profile'));
+const EditProfile = lazy(() => import('./pages/EditProfile'));
 const Chat = lazy(() => import('./pages/Chat'));
 const WalletPage = lazy(() => import('./pages/Wallet'));
 
@@ -161,6 +162,7 @@ export default function App() {
           }
         />
         <Route path="/home" element={<ProtectedPage><Page><Home /></Page></ProtectedPage>} />
+        <Route path="/profile/edit" element={<ProtectedPage><Page><EditProfile /></Page></ProtectedPage>} />
         <Route path="/profile/:userId" element={<ProtectedPage><Page><Profile /></Page></ProtectedPage>} />
         <Route path="/chat" element={<ProtectedPage><Page><Chat /></Page></ProtectedPage>} />
         <Route path="/chat/:conversationId" element={<ProtectedPage><Page><Chat /></Page></ProtectedPage>} />

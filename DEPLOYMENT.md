@@ -161,6 +161,11 @@ Full annotated templates: [`.env.example`](.env.example) and [`server/.env.examp
 - [ ] Start a chat, send text; second browser session receives it live without refresh.
 - [ ] Send an image/video/document/voice note: browser `PUT`s directly to Supabase (no upload request body passes through Express), then the message appears with a working signed URL.
 - [ ] Gift flow: sender balance decreases, female recipient's wallet increases live; insufficient-coins error appears when balance is too low.
+- [ ] Visit your own `/profile/:userId`: edit details at `/profile/edit` (display name, unique username, bio, gender, DOB, location, website, privacy switches), upload + crop an avatar and cover, and confirm they persist after reload.
+- [ ] Open another member's profile: Follow/Unfollow updates both the button and the real follower/following counts and lists after refresh; self-profile shows Edit instead of Follow.
+- [ ] Create a post with 1–10 images/videos, confirm square thumbnails in the responsive 3-column gallery, infinite scroll pagination, hover counts, and the post viewer modal.
+- [ ] Like/unlike and comment from a second account; the post owner can delete any comment and can delete the post, which removes its Storage objects and updates the profile Posts count.
+- [ ] Unauthenticated requests to `/api/profiles/me`, `/api/posts`, `/api/users/:id/followers`, etc. return `401`; public profile responses never include `email`, `passwordHash`, or `date_of_birth`, and hidden gender/age are omitted.
 - [ ] Unauthenticated request to `/api/auth/me` returns `401`; a different user cannot read another chat or delete another user's media (`403`).
 - [ ] Browser console shows no CORS errors; Socket.IO connects to the backend origin (not localhost).
 - [ ] Camera capture and video call work over HTTPS between two logged-in users who share a chat.

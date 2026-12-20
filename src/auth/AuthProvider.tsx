@@ -3,6 +3,7 @@ import {
   ApiClient,
   ApiError,
   type AuthSession,
+  type UpdateProfileInput,
   type UserProfile,
   type WalletInfo,
 } from '../api/client';
@@ -169,10 +170,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const updateProfile = useCallback(async (patch: {
-    display_name?: string;
-    gender?: 'male' | 'female' | 'other';
-  }) => {
+  const updateProfile = useCallback(async (patch: UpdateProfileInput) => {
     const result = await ApiClient.updateMe(patch);
     setProfile(result.profile);
     setWallet(result.wallet);

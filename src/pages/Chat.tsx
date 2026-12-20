@@ -850,6 +850,7 @@ export default function Chat() {
                         recipientIsFemale={activeConversation?.other.gender === 'female'}
                         viewerIsFemale={profile?.gender === 'female'}
                         recipientName={activeConversation?.other.display_name}
+                        sender={message.sender_id === profile?.id ? undefined : activeConversation?.other}
                       />
                     ))
                   )}
@@ -1035,7 +1036,7 @@ export default function Chat() {
   );
 }
 
-function Avatar({ user }: { user: PublicUser }) {
+function Avatar({ user, className = 'w-10 h-10 text-xs' }: { user: PublicUser; className?: string }) {
   const initials = (user.display_name || '?')
     .split(' ')
     .map((part) => part[0])
@@ -1044,10 +1045,10 @@ function Avatar({ user }: { user: PublicUser }) {
     .join('')
     .toUpperCase();
   if (user.avatar_url) {
-    return <img src={user.avatar_url} alt={user.display_name} className="w-10 h-10 rounded-full object-cover shrink-0" />;
+    return <img src={user.avatar_url} alt={user.display_name} className={`rounded-full object-cover shrink-0 ${className}`} />;
   }
   return (
-    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary/40 to-accent/40 border border-white/10 flex items-center justify-center text-xs font-bold shrink-0">
+    <div className={`rounded-full bg-gradient-to-br from-primary/40 to-accent/40 border border-white/10 flex items-center justify-center font-bold shrink-0 ${className}`}>
       {initials || '?'}
     </div>
   );
@@ -1059,16 +1060,28 @@ function MessageBubble({
   recipientIsFemale,
   viewerIsFemale,
   recipientName,
+  sender,
 }: {
   message: ChatMessage;
   isOwn: boolean;
   recipientIsFemale: boolean;
   viewerIsFemale: boolean;
   recipientName?: string;
+  sender?: PublicUser;
 }) {
   const isGift = message.type === 'gift';
   return (
-    <div className={`flex ${isOwn ? 'justify-end' : 'justify-start'}`}>
+    <div className={`flex items-end gap-2 ${isOwn ? 'justify-end' : 'justify-start'}`}>
+      {!isOwn && sender && (
+        <Link
+          to={`/profile/${sender.id}`}
+          className="mb-1 rounded-full transition hover:opacity-80 shrink-0"
+          title={`View ${sender.display_name}'s profile`}
+          aria-label={`View ${sender.display_name}'s profile`}
+        >
+          <Avatar user={sender} className="w-7 h-7 text-[10px]" />
+        </Link>
+      )}
       <div
         className={`max-w-[82%] sm:max-w-[65%] rounded-2xl px-3.5 py-2.5 ${
           isOwn

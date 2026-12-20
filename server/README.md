@@ -3,7 +3,7 @@
 Express + TypeScript backend for the Mingloo dating/chat app.
 
 - **Auth:** email/password accounts with bcrypt hashes and HS256 JWTs (`jsonwebtoken`). No Firebase dependency.
-- **Database:** MongoDB via Mongoose (MongoDB Atlas in production). Stores profiles, chats, messages, gifts, wallets, transactions, plans, purchases, subscriptions, and media metadata. Binaries are never stored in MongoDB.
+- **Database:** MongoDB via Mongoose (MongoDB Atlas in production). Stores profiles, follows, posts, likes, comments, chats, messages, gifts, wallets, transactions, plans, purchases, subscriptions, and media metadata. Binaries are never stored in MongoDB.
 - **Realtime:** Socket.IO served on the same HTTP server, authenticated with the same JWT. Chat messages, gifts, read receipts, wallet updates, notifications, and WebRTC call signaling.
 - **Storage:** Supabase Storage private bucket. The browser uploads directly to Supabase using short-lived signed upload URLs; the server verifies object metadata on completion, issues signed download URLs, and deletes objects on request.
 - **Security:** CORS allowlist, Helmet, per-route rate limiting, Zod request validation, MIME/size validation, quota enforcement, owner/participant authorization.
@@ -90,12 +90,12 @@ The app enforces a default 1 GB total quota and 512 MB per-user quota (both conf
 
 ## Media Flow
 
-1. `POST /api/upload/presign` with `{ scope, chatId?, category, fileName, contentType, size }`. The server validates the MIME allowlist and size limit for the category/scope, checks chat membership (for chat uploads) and quotas, creates a `pending` media record, and returns a short-lived signed Supabase `PUT` URL plus headers.
+1. `POST /api/upload/presign` with `{ scope, chatId?, category, fileName, contentType, size }`. `scope` must be one of `profile`, `cover`, `gallery`, `post` or `chat`. The server validates the MIME allowlist and size limit for the category/scope, checks chat membership (for chat uploads) and quotas, creates a `pending` media record, and returns a short-lived signed Supabase `PUT` URL plus headers.
 2. The browser `PUT`s the file directly to Supabase (never through Express).
 3. `POST /api/upload/complete` with `{ mediaId, durationMs? }`. The server checks object metadata from Supabase (existence, size, content type), re-checks quotas, marks the media `ready`, and returns a signed download URL.
-4. To send it as a chat message, `POST /api/chats/conversations/:conversationId/messages` with `{ mediaId }`. Ownership, chat scope, chat membership, and readiness are verified.
+4. Attach the ready media with `PUT /api/profiles/me` (`avatarMediaId` for `profile`/`gallery` images, `coverMediaId` for `cover`/`profile`/`gallery` images), `POST /api/posts` (`mediaIds` for 1–10 `post`-scope images/videos), or `POST /api/chats/conversations/:conversationId/messages` (`mediaId` for `chat` media). Ownership, scope, and readiness are verified.
 
-Allowed categories: `image`, `video`, `audio`, `voice`, `document`. Executables, HTML, SVG, and unknown types are rejected. Chat `document` messages are serialized to the client as type `file`.
+Allowed scopes and categories: `profile`/`cover` → `image` (max 5 MB); `gallery`/`post` → `image` (max 10 MB) or `video` (max 50 MB); `chat` → `image`, `video`, `audio`, `voice`, `document` (chat image 10 MB, video 50 MB, audio/voice/document 10 MB). Executables, HTML, SVG, and unknown types are rejected. Chat `document` messages are serialized to the client as type `file`. Post media storage keys live under `users/{userId}/posts/`; cover images under `users/{userId}/cover/`.
 
 ## API
 
@@ -114,8 +114,30 @@ Base path: `/api`. All endpoints except `/api/health`, `/api/auth/register`, and
 ### Profiles
 
 - `GET /api/profiles/me` → same profile payload
-- `PUT /api/profiles/me` — `{ display_name?, gender?, avatar_url?, avatarMediaId? }`
+- `PUT /api/profiles/me` — `{ display_name?, username?, bio?, gender?, date_of_birth?, location?, website?, show_gender?, show_age?, avatar_url?, avatarMediaId?, coverMediaId? }`. Username is 3–24 lowercase `[a-z0-9._]` characters (unique); bio max 150; location max 80; website is an http(s) URL (scheme optional on input); `date_of_birth` is `YYYY-MM-DD` for ages 13–120; `avatarMediaId`/`coverMediaId` must reference owned, ready images in an allowed scope and pass `null` to clear.
+- `GET /api/profiles/username-available?username=...` → `{ username, available }` (excludes the caller's own username)
 - `GET /api/profiles/users` → `{ users: PublicUser[] }` (other onboarded users)
+- `GET /api/profiles/users/:userId` → `{ user: PublicUser }` with `stats: { posts, followers, following }`, `is_following`, `is_self`, and privacy-filtered `gender`/`age`. Never returns email, password hash, exact DOB, or internal fields.
+
+### Social graph
+
+- `POST /api/users/:userId/follow` → `{ following: true, followers_count }` (idempotent; `400 CANNOT_FOLLOW_SELF` for self-follow)
+- `DELETE /api/users/:userId/follow` → `{ following: false, followers_count }` (idempotent)
+- `GET /api/users/:userId/followers?page=&limit=` → `{ users: UserCard[], pagination }` (newest first, default limit 20, max 50)
+- `GET /api/users/:userId/following?page=&limit=` → `{ users: UserCard[], pagination }`
+- `UserCard` fields: `id`, `username`, `display_name`, `avatar_url`, `verified`, `is_following` (viewer → card), `is_self`. Unique compound index `{ followerId, followingId }` prevents duplicate follow edges.
+
+### Posts, likes and comments
+
+- `POST /api/posts` — `{ caption?, mediaIds }` → `201 { post }`. Requires 1–10 distinct, ready, owned `post`-scope image/video media ids; caption max 2200. Reusing media already attached to a post → `409 MEDIA_ALREADY_USED`.
+- `GET /api/posts/user/:userId?page=&limit=` → `{ posts, pagination }` newest first (default limit 12, max 48)
+- `GET /api/posts/:postId` → `{ post }` with `author`, ordered `media[]` (signed URLs when Supabase is configured, otherwise `null`), `likes_count`, `comments_count`, `liked_by_me`, `is_owner`.
+- `DELETE /api/posts/:postId` → owner-only; deletes the post, its likes and comments, removes Storage objects and marks media `deleted` (best-effort if Storage is unavailable).
+- `POST /api/posts/:postId/like` → `{ liked: true, likes_count }` (idempotent; unique `{ postId, userId }` index)
+- `DELETE /api/posts/:postId/like` → `{ liked: false, likes_count }` (idempotent)
+- `GET /api/posts/:postId/comments?page=&limit=` → `{ comments, pagination }` oldest first; each comment has `id`, `post_id`, `text`, `created_at`, `can_delete` (comment author or post owner), `author`.
+- `POST /api/posts/:postId/comments` — `{ text }` (1–500 chars) → `201 { comment, comments_count }`
+- `DELETE /api/posts/:postId/comments/:commentId` → `{ success, commentId, comments_count }`; only the comment author or post owner may delete, and the comment must belong to the post in the URL.
 
 ### Chats
 
@@ -135,9 +157,9 @@ Multipart uploads are intentionally not accepted by the API; use the signed dire
 
 - `GET /api/media/:mediaId` → `{ media }`
 - `GET /api/media/:mediaId/url` → `{ media, url, expiresIn }`
-- `DELETE /api/media/:mediaId` → owner-only delete from Supabase and mark record deleted
+- `DELETE /api/media/:mediaId` → owner-only delete from Supabase and mark record deleted; returns `409 MEDIA_IN_USE` while a `post`-scope media item is still attached to a post. Deleting profile/cover media detaches it from the user record.
 
-Access rules: the owner can always access/delete their media; profile and gallery media are readable by any authenticated user; chat media is readable only by chat participants.
+Access rules: the owner can always access/delete their media; `profile`, `cover`, `gallery` and `post` media are readable by any authenticated user; chat media is readable only by chat participants.
 
 ### Wallet
 

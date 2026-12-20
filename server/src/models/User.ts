@@ -3,10 +3,27 @@ import { Schema, model, type HydratedDocument, type InferSchemaType } from 'mong
 const userSchema = new Schema(
   {
     name: { type: String, required: true, trim: true, minlength: 1, maxlength: 60 },
+    username: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      unique: true,
+      sparse: true,
+      minlength: 3,
+      maxlength: 24,
+    },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, required: true, select: false },
     profileImageId: { type: Schema.Types.ObjectId, ref: 'Media', default: null },
+    coverImageId: { type: Schema.Types.ObjectId, ref: 'Media', default: null },
     avatarUrl: { type: String, default: null },
+    bio: { type: String, default: '', maxlength: 150 },
+    location: { type: String, default: '', maxlength: 80 },
+    website: { type: String, default: null, maxlength: 2048 },
+    dateOfBirth: { type: Date, default: null },
+    showGender: { type: Boolean, default: true },
+    showAge: { type: Boolean, default: false },
+    verified: { type: Boolean, default: false },
     gender: {
       type: String,
       enum: ['male', 'female', 'other', null],
@@ -22,6 +39,7 @@ const userSchema = new Schema(
 );
 
 userSchema.index({ createdAt: -1 });
+userSchema.index({ onboarded: 1, createdAt: -1 });
 
 export type User = InferSchemaType<typeof userSchema>;
 export type UserDocument = HydratedDocument<User>;

@@ -525,7 +525,7 @@ export default function Home() {
                   <ArrowRight size={15} />
                 </Link>
                 <Link
-                  to="/onboarding"
+                  to="/profile/edit"
                   className="inline-flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-sm text-white/75 transition hover:border-primary/40 hover:text-white"
                 >
                   Edit my details

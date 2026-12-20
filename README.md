@@ -1,10 +1,10 @@
 # Mingloo
 
-A dating and real-time chat app with a coin economy: email/password sign-in, swipe-to-discover profiles, live 1:1 messaging, emoji gifts, a coin wallet, weekly/monthly/top-up coin plans, media messages, and WebRTC video calls.
+A dating and real-time chat app with a coin economy: email/password sign-in, swipe-to-discover profiles, social profiles with posts/followers/comments, live 1:1 messaging, emoji gifts, a coin wallet, weekly/monthly/top-up coin plans, media messages, and WebRTC video calls.
 
 - **Frontend:** React 19, TypeScript, Vite, React Router, Tailwind CSS v4, Lucide icons, Socket.IO client
 - **Backend:** Node.js 22+, Express, TypeScript, Socket.IO, JWT (`jsonwebtoken`) + `bcrypt`, Zod validation
-- **Database:** MongoDB (MongoDB Atlas in production) via Mongoose — profiles, chats, messages, gifts, wallets, plans, subscriptions, and media metadata
+- **Database:** MongoDB (MongoDB Atlas in production) via Mongoose — profiles, follows, posts, likes, comments, chats, messages, gifts, wallets, plans, subscriptions, and media metadata
 - **Media storage:** Supabase Storage — private bucket, short-lived signed direct uploads/downloads. Only metadata lives in MongoDB; binaries never touch the app server or database.
 - **Deployment:** Render (Web Service + Static Site), MongoDB Atlas M0, Supabase Storage. Step-by-step instructions are in [`DEPLOYMENT.md`](DEPLOYMENT.md).
 
@@ -19,6 +19,11 @@ A dating and real-time chat app with a coin economy: email/password sign-in, swi
 - **Coin wallet** with live balance and transaction history.
 - **Top-up plans:** one-time packs plus weekly and monthly subscriptions (auto-renew when the wallet/session is loaded; cancellable). Checkout is simulated in-app — no payment provider is connected.
 - **Real-time video calls:** WebRTC peer-to-peer audio/video, with signaling relayed over authenticated Socket.IO. Calls are only allowed between users who share a chat.
+- **Social profiles (`/profile/:userId`):** cover photo + avatar rounded header, display name, unique `@username`, verified badge, bio (150 chars), optional location/website, member-since date, and real Posts / Followers / Following counts from MongoDB. Members control whether their gender and age are shown; email, password hashes and exact birth dates are never exposed publicly.
+- **Edit profile (`/profile/edit`):** update display name, unique username (live availability check), bio, gender, date of birth, location, website, and privacy toggles. Avatar and cover images are picked, cropped/positioned in-browser with a canvas crop modal (drag, zoom, reset), and uploaded straight to Supabase Storage when saving. Invalid files are rejected before uploading.
+- **Posts & gallery:** create posts with up to 10 photos/videos (images up to 10 MB, videos up to 50 MB) and a caption (2200 chars). Posts render in a responsive 2/3-column square-thumbnail gallery with hover like/comment counts, infinite scroll pagination, and a post viewer modal with media carousel, likes, comments and owner-only deletion. Deleting a post also removes its Storage objects (metadata marked `deleted`).
+- **Follow graph:** follow/unfollow other members (no self-follow, no duplicates thanks to a unique compound index) with persistent follower/following counts and paginated follower/following lists. Profile links are used from discovery, chat headers and message sender avatars, and connection lists.
+- **Likes & comments:** per-user idempotent likes/unlikes and comments (500 chars) on posts; the comment author and the post owner can delete a comment.
 
 ## Project Structure
 
@@ -103,13 +108,28 @@ All endpoints are prefixed with `/api`. Everything except `/api/health`, `/api/a
 | `POST` | `/api/auth/login` | Sign in `{ email, password }` → JWT + profile + wallet |
 | `GET` | `/api/auth/me` | Current profile, wallet, active subscription |
 | `GET` | `/api/profiles/me` | Same as `/api/auth/me` |
-| `PUT` | `/api/profiles/me` | Update `display_name`, `gender`, `avatar_url`, `avatarMediaId` |
+| `PUT` | `/api/profiles/me` | Update own profile: `display_name`, `username`, `bio`, `gender`, `date_of_birth` (`YYYY-MM-DD`), `location`, `website`, `show_gender`, `show_age`, `avatar_url`, `avatarMediaId`, `coverMediaId` |
+| `GET` | `/api/profiles/username-available?username=...` | Check username availability (excludes own account) |
 | `GET` | `/api/profiles/users` | List other onboarded users |
+| `GET` | `/api/profiles/users/:userId` | Public profile with stats, `is_following`, `is_self`, privacy-filtered gender/age |
+| `POST` | `/api/users/:userId/follow` | Follow a member (idempotent; self-follow rejected) → `{ following, followers_count }` |
+| `DELETE` | `/api/users/:userId/follow` | Unfollow a member (idempotent) → `{ following, followers_count }` |
+| `GET` | `/api/users/:userId/followers?page=&limit=` | Paginated follower cards |
+| `GET` | `/api/users/:userId/following?page=&limit=` | Paginated following cards |
+| `POST` | `/api/posts` | Create a post `{ caption?, mediaIds[] }` using owned, ready `post`-scope media (1–10 items) |
+| `GET` | `/api/posts/user/:userId?page=&limit=` | Paginated posts for a profile, newest first |
+| `GET` | `/api/posts/:postId` | Single post with viewer-specific `liked_by_me` / `is_owner` |
+| `DELETE` | `/api/posts/:postId` | Owner-only delete; cascades likes/comments and marks post media deleted |
+| `POST` | `/api/posts/:postId/like` | Like a post (idempotent) → `{ liked, likes_count }` |
+| `DELETE` | `/api/posts/:postId/like` | Unlike a post (idempotent) → `{ liked, likes_count }` |
+| `GET` | `/api/posts/:postId/comments?page=&limit=` | Paginated comments oldest first, with `can_delete` |
+| `POST` | `/api/posts/:postId/comments` | Add a comment `{ text }` (1–500 chars) |
+| `DELETE` | `/api/posts/:postId/comments/:commentId` | Delete a comment (author or post owner only) |
 | `POST` | `/api/upload/presign` | Create pending media record + signed Supabase upload URL |
 | `POST` | `/api/upload/complete` | Verify uploaded object metadata and mark media `ready` |
 | `GET` | `/api/media/:mediaId` | Media metadata (owner, or participant for chat media) |
 | `GET` | `/api/media/:mediaId/url` | Fresh signed download URL |
-| `DELETE` | `/api/media/:mediaId` | Owner-only delete from Supabase + mark deleted |
+| `DELETE` | `/api/media/:mediaId` | Owner-only delete from Supabase + mark deleted; rejects media still attached to a post (`409 MEDIA_IN_USE`) |
 | `GET` | `/api/chats/conversations` | List own conversations (alias: `GET /api/chats`) |
 | `POST` | `/api/chats/conversations` | Start/get direct chat `{ userId }` |
 | `GET` | `/api/chats/conversations/:id/messages` | Message history |
@@ -132,7 +152,10 @@ Connect with `io(socketBaseUrl, { auth: { token: jwt } })`. Unauthenticated sock
 ## Security Notes
 
 - CORS and Socket.IO origins come from `CLIENT_URL` / `CORS_ORIGIN` (comma-separated allowlist); production refuses to start without `CLIENT_URL`, `JWT_SECRET` (32+ chars), and Supabase settings.
-- Helmet security headers, `x-powered-by` disabled, JSON body limit `1mb`, rate limiting on all API routes plus stricter limits on auth endpoints, and `trust proxy` set for a single Render proxy hop.
+- Helmet security headers, `x-powered-by` disabled, JSON body limit `1mb`, rate limiting on all API routes plus stricter limits on auth endpoints and social actions (follows, posts, likes, comments), and `trust proxy` set for a single Render proxy hop.
+- Public profiles never include email, password hash, exact date of birth, or internal fields. Gender and age are only exposed to other members when the owner opts in (`show_gender`, `show_age`).
+- Upload scopes are restricted per use: `profile` and `cover` accept images up to 5 MB, `gallery` and `post` accept images up to 10 MB or videos up to 50 MB, and `chat` accepts chat media. A post can only reference ready media that the same user uploaded with the `post` scope.
+- Follow pairs and post likes are unique per pair/user at the database level (compound unique indexes), and all mutations re-check ownership/permissions on the server.
 - Passwords are bcrypt-hashed (cost 12 by default); login uses a constant-time dummy hash check for unknown emails.
 - Uploads use a MIME/extension allowlist and per-category size limits; object metadata is verified against the declared type/size on completion. No local disk or server-memory upload buffering is used.
 - Storage quotas are enforced before upload and on completion: default 1 GB total bucket quota and 512 MB per user, with stale pending uploads cleaned up periodically.

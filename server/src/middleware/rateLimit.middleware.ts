@@ -21,3 +21,13 @@ export const authLimiter = rateLimit({
   skip: isTest,
   message: { error: 'RATE_LIMITED', message: 'Too many authentication attempts. Please try again later.' },
 });
+
+/** Anti-spam limit for follows, posts, likes and comments. */
+export const socialLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 200,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: isTest,
+  message: { error: 'RATE_LIMITED', message: 'Too many actions. Please slow down and try again later.' },
+});

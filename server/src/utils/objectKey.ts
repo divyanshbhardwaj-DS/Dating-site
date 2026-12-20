@@ -23,7 +23,9 @@ const CHAT_FOLDERS: Record<MediaCategory, string> = {
  * Supabase bucket:
  *
  *   users/{userId}/profile/{uuid}.{ext}
+ *   users/{userId}/cover/{uuid}.{ext}
  *   users/{userId}/gallery/{uuid}.{ext}
+ *   users/{userId}/posts/{uuid}.{ext}
  *   chats/{chatId}/images/{uuid}.{ext}
  *   chats/{chatId}/videos/{uuid}.{ext}
  *   chats/{chatId}/audio/{uuid}.{ext}      (audio recordings + voice messages)
@@ -48,8 +50,14 @@ export function buildObjectKey(params: {
   if (params.scope === 'profile') {
     return `users/${ownerId}/profile/${fileName}`;
   }
+  if (params.scope === 'cover') {
+    return `users/${ownerId}/cover/${fileName}`;
+  }
   if (params.scope === 'gallery') {
     return `users/${ownerId}/gallery/${fileName}`;
+  }
+  if (params.scope === 'post') {
+    return `users/${ownerId}/posts/${fileName}`;
   }
   if (!params.chatId) {
     throw new AppError(400, 'CHAT_REQUIRED', 'chatId is required for chat media uploads.');
