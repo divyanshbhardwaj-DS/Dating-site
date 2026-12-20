@@ -8,7 +8,7 @@ const planSchema = new Schema(
     coins: { type: Number, required: true, min: 1 },
     bonusCoins: { type: Number, default: 0, min: 0 },
     priceCents: { type: Number, required: true, min: 0 },
-    currency: { type: String, default: 'usd' },
+    currency: { type: String, default: 'inr' },
     interval: {
       type: String,
       enum: ['one_time', 'weekly', 'monthly'],

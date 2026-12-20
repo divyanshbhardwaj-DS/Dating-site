@@ -2,10 +2,10 @@ export function formatCoins(amount: number): string {
   return new Intl.NumberFormat().format(amount);
 }
 
-export function formatPrice(cents: number, currency = 'usd'): string {
+export function formatPrice(cents: number, currency = 'inr'): string {
   return new Intl.NumberFormat(undefined, {
     style: 'currency',
-    currency: (currency || 'usd').toUpperCase(),
+    currency: (currency || 'inr').toUpperCase(),
   }).format(cents / 100);
 }
 

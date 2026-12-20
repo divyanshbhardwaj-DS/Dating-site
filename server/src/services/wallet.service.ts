@@ -32,8 +32,8 @@ const DEFAULT_PLANS = [
     description: 'A quick coin top-up for everyday gifts.',
     coins: 500,
     bonusCoins: 0,
-    priceCents: 499,
-    currency: 'usd',
+    priceCents: 49900,
+    currency: 'inr',
     interval: 'one_time' as const,
     sortOrder: 1,
   },
@@ -43,8 +43,8 @@ const DEFAULT_PLANS = [
     description: 'More coins with a welcome bonus.',
     coins: 1200,
     bonusCoins: 100,
-    priceCents: 999,
-    currency: 'usd',
+    priceCents: 99900,
+    currency: 'inr',
     interval: 'one_time' as const,
     sortOrder: 2,
   },
@@ -54,8 +54,8 @@ const DEFAULT_PLANS = [
     description: 'Best one-time value for big gift moments.',
     coins: 3000,
     bonusCoins: 500,
-    priceCents: 1999,
-    currency: 'usd',
+    priceCents: 199900,
+    currency: 'inr',
     interval: 'one_time' as const,
     sortOrder: 3,
   },
@@ -65,8 +65,8 @@ const DEFAULT_PLANS = [
     description: '300 coins every week.',
     coins: 300,
     bonusCoins: 0,
-    priceCents: 499,
-    currency: 'usd',
+    priceCents: 49900,
+    currency: 'inr',
     interval: 'weekly' as const,
     sortOrder: 4,
   },
@@ -76,8 +76,8 @@ const DEFAULT_PLANS = [
     description: '1,500 coins every month plus a bonus.',
     coins: 1500,
     bonusCoins: 300,
-    priceCents: 1499,
-    currency: 'usd',
+    priceCents: 149900,
+    currency: 'inr',
     interval: 'monthly' as const,
     sortOrder: 5,
   },
@@ -99,10 +99,12 @@ export async function ensureCatalogSeeded(): Promise<void> {
       }))
     ),
     PlanModel.bulkWrite(
-      DEFAULT_PLANS.map((plan) => ({
+      DEFAULT_PLANS.map(({ _id, ...plan }) => ({
         updateOne: {
-          filter: { _id: plan._id },
-          update: { $setOnInsert: { ...plan, active: true } },
+          filter: { _id },
+          // Keep the built-in catalog in sync so existing deployments pick up
+          // pricing changes (for example USD -> INR) on restart.
+          update: { $set: { ...plan, active: true } },
           upsert: true,
         },
       }))
@@ -167,7 +169,7 @@ export function serializePlan(plan: any) {
     coins: Number(plan.coins),
     bonus_coins: Number(plan.bonusCoins ?? 0),
     price_cents: Number(plan.priceCents),
-    currency: plan.currency || 'usd',
+    currency: plan.currency || 'inr',
     interval: plan.interval,
     sort_order: Number(plan.sortOrder ?? 0),
   };
