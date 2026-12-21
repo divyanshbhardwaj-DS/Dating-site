@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Coins, Gift, MessageCircle, Sparkles, Wallet } from 'lucide-react';
+import SiteFooter from '../components/SiteFooter';
 
 const features = [
   {
@@ -26,7 +27,7 @@ const features = [
 
 export default function Landing() {
   return (
-    <div className="min-h-[100dvh] w-full bg-bg-luxury text-white relative overflow-hidden">
+    <div className="min-h-[100dvh] w-full bg-bg-luxury text-white relative overflow-hidden flex flex-col">
       <div className="pointer-events-none absolute -top-40 -left-32 w-[520px] h-[520px] rounded-full bg-primary/25 blur-[140px]" />
       <div className="pointer-events-none absolute top-1/3 -right-40 w-[520px] h-[520px] rounded-full bg-accent/20 blur-[140px]" />
 
@@ -51,7 +52,7 @@ export default function Landing() {
         </nav>
       </header>
 
-      <main className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 pt-10 sm:pt-16 pb-16 sm:pb-24">
+      <main className="relative z-10 w-full flex-1 max-w-6xl mx-auto px-4 sm:px-6 pt-10 sm:pt-16 pb-16 sm:pb-24">
         <div className="max-w-3xl">
           <p className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-primary/90 mb-5">
             <span className="w-1.5 h-1.5 rounded-full bg-primary animate-glow-pulse" />
@@ -97,6 +98,8 @@ export default function Landing() {
           ))}
         </div>
       </main>
+
+      <SiteFooter />
     </div>
   );
 }

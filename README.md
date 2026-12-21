@@ -168,3 +168,9 @@ Connect with `io(socketBaseUrl, { auth: { token: jwt } })`. Unauthenticated sock
 - Video calls use public STUN servers and peer-to-peer media; add a TURN server for restrictive NATs. Camera/microphone require HTTPS (or localhost).
 - Single-instance realtime: if you scale the backend beyond one instance, add a Socket.IO adapter (e.g. Redis) and sticky sessions, and move rate-limit/signed-URL caches to shared storage.
 - See [`DEPLOYMENT.md`](DEPLOYMENT.md) for production setup, and [`server/README.md`](server/README.md) for backend details.
+
+## Operator & Contact
+
+- **Mingloo** is operated by **YOGENDRA**.
+- For business and payment-related queries: [mingloo143@gmail.com](mailto:mingloo143@gmail.com).
+- © Mingloo. All rights reserved.

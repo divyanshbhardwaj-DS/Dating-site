@@ -5,6 +5,7 @@ import { useAuth } from './auth/useAuth';
 import RequireAuth from './auth/RequireAuth';
 import GuestRoute from './auth/GuestRoute';
 import LoadingScreen from './components/LoadingScreen';
+import SiteFooter from './components/SiteFooter';
 import { formatCoins } from './lib/format';
 
 const Landing = lazy(() => import('./pages/Landing'));
@@ -120,6 +121,8 @@ function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       <main className="flex-1 min-h-0 overflow-y-auto">{children}</main>
+
+      <SiteFooter compact />
     </div>
   );
 }

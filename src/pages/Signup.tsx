@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Gift, Lock, Mail, Sparkles } from 'lucide-react';
 import { useAuth } from '../auth/useAuth';
+import SiteFooter from '../components/SiteFooter';
 
 export default function Signup() {
   const { signupWithEmail, error, clearError } = useAuth();
@@ -40,11 +41,12 @@ export default function Signup() {
   const shownError = localError || error;
 
   return (
-    <div className="min-h-[100dvh] w-full bg-bg-luxury text-white flex items-center justify-center px-4 relative overflow-hidden">
+    <div className="min-h-[100dvh] w-full bg-bg-luxury text-white flex flex-col relative overflow-hidden">
       <div className="pointer-events-none absolute -top-32 -left-24 w-[420px] h-[420px] rounded-full bg-primary/20 blur-[120px]" />
       <div className="pointer-events-none absolute -bottom-32 -right-24 w-[420px] h-[420px] rounded-full bg-accent/20 blur-[120px]" />
 
-      <div className="relative z-10 w-full max-w-md glass-panel p-5 sm:p-8 my-4">
+      <div className="flex-1 flex items-center justify-center px-4 py-6">
+      <div className="relative z-10 w-full max-w-md glass-panel p-5 sm:p-8">
         <Link to="/" className="inline-flex items-center gap-2 mb-8">
           <Sparkles className="text-primary" size={20} />
           <span className="font-display font-bold gradient-text">Mingloo</span>
@@ -130,6 +132,9 @@ export default function Signup() {
           </Link>
         </p>
       </div>
+      </div>
+
+      <SiteFooter />
     </div>
   );
 }

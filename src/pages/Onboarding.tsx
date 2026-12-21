@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Gift, Sparkles, User } from 'lucide-react';
 import { useAuth } from '../auth/useAuth';
+import SiteFooter from '../components/SiteFooter';
 
 export default function Onboarding() {
   const { profile, updateProfile, logout } = useAuth();
@@ -39,11 +40,12 @@ export default function Onboarding() {
   }
 
   return (
-    <div className="min-h-[100dvh] w-full bg-bg-luxury text-white flex items-center justify-center px-4 relative overflow-hidden">
+    <div className="min-h-[100dvh] w-full bg-bg-luxury text-white flex flex-col relative overflow-hidden">
       <div className="pointer-events-none absolute -top-32 -left-24 w-[420px] h-[420px] rounded-full bg-primary/20 blur-[120px]" />
       <div className="pointer-events-none absolute -bottom-32 -right-24 w-[420px] h-[420px] rounded-full bg-accent/20 blur-[120px]" />
 
-      <div className="relative z-10 w-full max-w-lg glass-panel p-5 sm:p-8 my-4">
+      <div className="flex-1 flex items-center justify-center px-4 py-6">
+      <div className="relative z-10 w-full max-w-lg glass-panel p-5 sm:p-8">
         <div className="flex items-center gap-2 mb-8">
           <Sparkles className="text-primary" size={20} />
           <span className="font-display font-bold gradient-text">Mingloo</span>
@@ -126,6 +128,9 @@ export default function Onboarding() {
           Sign out
         </button>
       </div>
+      </div>
+
+      <SiteFooter />
     </div>
   );
 }
