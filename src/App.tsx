@@ -5,6 +5,7 @@ import { useAuth } from './auth/useAuth';
 import RequireAuth from './auth/RequireAuth';
 import GuestRoute from './auth/GuestRoute';
 import LoadingScreen from './components/LoadingScreen';
+import PublicLayout from './components/PublicLayout';
 import SiteFooter from './components/SiteFooter';
 import { formatCoins } from './lib/format';
 
@@ -17,9 +18,23 @@ const Profile = lazy(() => import('./pages/Profile'));
 const EditProfile = lazy(() => import('./pages/EditProfile'));
 const Chat = lazy(() => import('./pages/Chat'));
 const WalletPage = lazy(() => import('./pages/Wallet'));
+const Contact = lazy(() => import('./pages/Contact'));
+const Terms = lazy(() => import('./pages/Terms'));
+const Privacy = lazy(() => import('./pages/Privacy'));
+const RefundPolicy = lazy(() => import('./pages/RefundPolicy'));
+const ShippingPolicy = lazy(() => import('./pages/ShippingPolicy'));
 
 function Page({ children }: { children: React.ReactNode }) {
   return <Suspense fallback={<LoadingScreen />}>{children}</Suspense>;
+}
+
+/** Public (no-login) page with the shared header and full footer. */
+function PublicRoute({ children }: { children: React.ReactNode }) {
+  return (
+    <Page>
+      <PublicLayout>{children}</PublicLayout>
+    </Page>
+  );
 }
 
 function HomeRoute() {
@@ -164,6 +179,11 @@ export default function App() {
             </RequireAuth>
           }
         />
+        <Route path="/contact" element={<PublicRoute><Contact /></PublicRoute>} />
+        <Route path="/terms" element={<PublicRoute><Terms /></PublicRoute>} />
+        <Route path="/privacy" element={<PublicRoute><Privacy /></PublicRoute>} />
+        <Route path="/refund-policy" element={<PublicRoute><RefundPolicy /></PublicRoute>} />
+        <Route path="/shipping-policy" element={<PublicRoute><ShippingPolicy /></PublicRoute>} />
         <Route path="/home" element={<ProtectedPage><Page><Home /></Page></ProtectedPage>} />
         <Route path="/profile/edit" element={<ProtectedPage><Page><EditProfile /></Page></ProtectedPage>} />
         <Route path="/profile/:userId" element={<ProtectedPage><Page><Profile /></Page></ProtectedPage>} />

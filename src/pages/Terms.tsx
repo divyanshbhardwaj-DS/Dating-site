@@ -1,0 +1,208 @@
+import { Link } from 'react-router-dom';
+import PolicyPage from '../components/PolicyPage';
+import { SITE_NAME, SITE_OPERATOR, SUPPORT_EMAIL } from '../lib/site';
+
+export default function Terms() {
+  return (
+    <PolicyPage
+      title="Terms & Conditions"
+      summary={`These terms govern your use of ${SITE_NAME}, a dating and social networking platform operated by ${SITE_OPERATOR}. Please read them carefully before creating an account.`}
+      sections={[
+        {
+          heading: '1. Agreement to these terms',
+          paragraphs: [
+            <>
+              These Terms &amp; Conditions (the “Terms”) are a binding agreement between you and{' '}
+              {SITE_OPERATOR}, the operator of {SITE_NAME} (“{SITE_NAME}”, “we”, “us” or “our”).
+            </>,
+            <>
+              By creating an account, accessing or otherwise using {SITE_NAME}, you confirm that you
+              have read, understood and agree to these Terms and to our{' '}
+              <Link to="/privacy" className="text-primary hover:underline">
+                Privacy Policy
+              </Link>
+              . If you do not agree, please do not use the Platform.
+            </>,
+            'We may update these Terms from time to time. The latest version is always published on this page. Continued use of the Platform after changes means you accept the updated Terms.',
+          ],
+        },
+        {
+          heading: '2. Eligibility and account registration',
+          paragraphs: [
+            <>
+              {SITE_NAME} is intended for adults aged 18 or older who want to meet and connect with
+              other people. To register you provide your email address, a password and profile
+              details. You agree that:
+            </>,
+          ],
+          bullets: [
+            'you are at least 18 years old and legally able to enter into this agreement;',
+            'you will provide accurate, current and complete information, including your date of birth, and keep it up to date;',
+            'you are responsible for all activity that happens under your account and will keep your password confidential;',
+            'you will tell us promptly at the support email below if you believe your account has been accessed without permission;',
+            'you will not create additional accounts to evade a suspension or these Terms.',
+          ],
+        },
+        {
+          heading: '3. Using the dating and social networking platform',
+          paragraphs: [
+            <>
+              {SITE_NAME} is a dating and social networking platform. Core features include
+              discovering other members, social profiles, posts, followers, likes and comments, and
+              real-time one-to-one messaging.
+            </>,
+            'You are responsible for your own interactions and conversations with other members. We do not background-check or verify members, and we are not a party to any arrangement, relationship or agreement that forms between members.',
+            'Use the Platform respectfully. Members who breach these Terms may have their content removed or their account restricted.',
+          ],
+        },
+        {
+          heading: '4. Chat, audio/video calls and virtual gifts',
+          paragraphs: [
+            'Members can exchange real-time messages, including text, images, video, audio recordings and documents, and can make audio and video calls with members they share a chat with.',
+            'You may send virtual emoji gifts (for example roses, hearts, crowns and diamonds) to other members. Gifts are bought with coins from your wallet and are delivered instantly in the chat.',
+            'When a gift is received, the recipient’s wallet may be credited with coins according to the gift rules shown in the app — female recipients receive the full coin value of a gift in their wallet in real time.',
+            'Do not record, screenshot or redistribute other members’ messages or calls without their consent, and never use chat or calls to harass, threaten, deceive or spam other members.',
+          ],
+        },
+        {
+          heading: '5. Virtual coin packages and subscriptions',
+          paragraphs: [
+            'Coins are virtual credits used inside ' +
+              SITE_NAME +
+              '. They can be obtained in two ways:',
+          ],
+          bullets: [
+            'One-time coin packs — a single purchase that credits a fixed number of coins, sometimes with bonus coins;',
+            'Weekly and monthly subscription plans — a recurring purchase that credits coins at the start of each billing period while the subscription is active.',
+            'A free welcome coin bonus may be granted once when you register.',
+          ],
+        },
+        {
+          heading: '6. Coin usage and validity',
+          paragraphs: [
+            'The exact coin amount, bonus coins, price, currency and billing interval of every plan are displayed in your Wallet before you confirm a purchase.',
+          ],
+          bullets: [
+            'Coins are used to send gifts in chat; the coin cost of each gift is shown in the gift menu before you send it.',
+            'Coins are virtual items with no cash value. They cannot be withdrawn, redeemed for cash, exchanged for money or paid out to you — ' +
+              SITE_NAME +
+              ' does not offer any coin withdrawal, cash-out or user payout feature.',
+            'Coins do not expire while your account is active.',
+            'Coin purchases are subject to our Refund & Cancellation Policy; once coins have been credited and used, they are generally not refundable.',
+            'Gift costs and plan prices may change over time; changes apply to future sends and purchases and do not reduce your existing balance.',
+          ],
+        },
+        {
+          heading: '7. Payment processing and wallet crediting',
+          paragraphs: [
+            'Purchases are completed through the payment options shown at checkout and are processed by our third-party payment gateway. ' +
+              SITE_NAME +
+              ' does not store your card number, UPI or bank account details — those are handled by the payment provider.',
+            'After a payment is successfully received and verified, the purchased coins are credited to your wallet, or the subscription is activated, and the entry appears in your in-app transaction history.',
+            'A payment that fails, is declined, is cancelled or remains pending is not a successful purchase and will not be credited.',
+            'Subscriptions renew automatically at the end of each billing period while they are active: your payment method is charged and the period’s coins are credited at renewal. You can cancel at any time from your Wallet, which stops future renewals; coins already credited for a period are not removed when you cancel.',
+            'You are responsible for any charges made through your payment method. We may change plan pricing for future purchases; the price shown at checkout is the price you pay.',
+          ],
+        },
+        {
+          heading: '8. Prohibited activities',
+          paragraphs: ['You must not use ' + SITE_NAME + ' to:'],
+          bullets: [
+            'harass, threaten, bully, defame or abuse other members, or target anyone with hate speech or discrimination;',
+            'share sexually explicit content without consent, or post any content involving minors;',
+            'impersonate another person, run fake profiles, or misrepresent your identity or intentions;',
+            'commit or facilitate fraud, scams, phishing, or solicit money or payments from other members;',
+            'send spam, unsolicited advertising or promotional messages, or farm coins through abusive behaviour;',
+            'scrape, harvest or mine data, create accounts by automated means, or interfere with the service or other members’ access;',
+            'attempt to gain unauthorised access to accounts, systems or data, hack, or reverse engineer any part of the Platform;',
+            'post content that infringes intellectual property rights, is illegal, or violates applicable law;',
+            'use the Platform for any commercial or illegal purpose without our written permission.',
+          ],
+        },
+        {
+          heading: '9. Content moderation, suspension and termination',
+          paragraphs: [
+            'We may remove content that violates these Terms or our policies.',
+            'We may suspend or terminate accounts that breach these Terms, create risk for other members, or are required to be restricted for legal or security reasons. Where we believe it is necessary, we may act without prior notice.',
+            'You may stop using ' +
+              SITE_NAME +
+              ' at any time and can request account closure by emailing the support address below.',
+            'Coin balances and content held in an account that is terminated for rule violations are not refundable, except where applicable law requires otherwise.',
+            'If you believe your account was suspended in error, contact us with your registered email address and we will review the matter.',
+          ],
+        },
+        {
+          heading: '10. User-generated content',
+          paragraphs: [
+            'You keep ownership of the content you create on ' +
+              SITE_NAME +
+              ' — your posts, photos, videos, captions, comments and messages.',
+            'By posting content you grant us a non-exclusive, worldwide, royalty-free licence to store, host, transmit and display that content as needed to operate and provide the Platform to you and other members.',
+            'You are responsible for your content and must have the rights to share it. Content you post publicly is visible to other members, and messages are visible to the participants of that chat.',
+            'We may remove content that breaks these Terms or that we are asked to remove for legal reasons.',
+          ],
+        },
+        {
+          heading: '11. Intellectual property',
+          paragraphs: [
+            'The ' +
+              SITE_NAME +
+              ' name, logo, software, design and content (other than members’ content) belong to ' +
+              SITE_OPERATOR +
+              ' or its licensors. We grant you a limited, personal, non-transferable licence to use the Platform for its intended purpose.',
+            'You may not copy, modify, distribute, sell or reverse engineer any part of the Platform except where applicable law expressly permits it.',
+          ],
+        },
+        {
+          heading: '12. Disclaimers and limitation of liability',
+          paragraphs: [
+            'The Platform is provided on an “as is” and “as available” basis to the fullest extent permitted by applicable law. We do not warrant that it will be uninterrupted, error-free or that using it will result in any particular relationship or outcome.',
+            'To the maximum extent permitted by applicable law, ' +
+              SITE_OPERATOR +
+              ' and ' +
+              SITE_NAME +
+              ' are not liable for indirect, incidental, special, consequential or punitive damages, or for loss of data, goodwill or profits, arising from your use of the Platform.',
+            'Our aggregate liability for any claim arising out of or relating to the Platform will not exceed the total amount you have paid to ' +
+              SITE_NAME +
+              ' in the six (6) months before the event giving rise to the claim.',
+            'Nothing in these Terms limits or excludes any liability that cannot be limited or excluded under applicable law.',
+          ],
+        },
+        {
+          heading: '13. Changes to the Platform',
+          paragraphs: [
+            'We may add, change or discontinue features, coin plans, gift catalogues or pricing over time. Where a change materially affects a purchase you have already made, we will handle it in line with these Terms and applicable law.',
+          ],
+        },
+        {
+          heading: '14. Contact and dispute resolution',
+          paragraphs: [
+            'If you have a question, complaint or dispute, please contact us first — most issues are resolved quickly by email:',
+          ],
+          bullets: [
+            <>
+              Support email:{' '}
+              <a href={`mailto:${SUPPORT_EMAIL}`} className="text-primary hover:underline">
+                {SUPPORT_EMAIL}
+              </a>
+            </>,
+            <>
+              See our{' '}
+              <Link to="/contact" className="text-primary hover:underline">
+                Contact Us
+              </Link>{' '}
+              page for what to include in your message.
+            </>,
+            <>
+              Payment and refund questions are also covered by our{' '}
+              <Link to="/refund-policy" className="text-primary hover:underline">
+                Refund &amp; Cancellation Policy
+              </Link>
+              .
+            </>,
+          ],
+        },
+      ]}
+    />
+  );
+}
