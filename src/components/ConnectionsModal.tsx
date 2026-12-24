@@ -85,7 +85,7 @@ export default function ConnectionsModal({
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-3 sm:p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="connections-modal-title"
@@ -93,8 +93,8 @@ export default function ConnectionsModal({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="flex max-h-[82vh] w-full max-w-md flex-col overflow-hidden rounded-3xl border border-white/10 bg-surface-dark shadow-2xl">
-        <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-5 py-4">
+      <div className="flex max-h-[85dvh] w-full max-w-md flex-col overflow-hidden rounded-3xl border border-white/10 bg-surface-dark shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 sm:px-5 py-3.5 sm:py-4">
           <div className="min-w-0">
             <h2 id="connections-modal-title" className="font-display text-lg font-bold">
               {title}
@@ -157,7 +157,7 @@ export default function ConnectionsModal({
           ) : (
             <ul className="divide-y divide-white/5">
               {users.map((card) => (
-                <li key={card.id} className="flex items-center gap-2 px-4 py-3">
+                <li key={card.id} className="flex items-center gap-2 px-3 sm:px-4 py-3">
                   <Link
                     to={`/profile/${card.id}`}
                     onClick={onClose}

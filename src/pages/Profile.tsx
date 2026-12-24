@@ -491,7 +491,7 @@ export default function Profile() {
               </div>
               <div className="min-w-0 sm:pb-1.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="truncate font-display text-2xl font-extrabold sm:text-3xl">
+                  <h1 className="break-words font-display text-2xl font-extrabold sm:text-3xl">
                     {user.display_name}
                   </h1>
                   {user.verified && (

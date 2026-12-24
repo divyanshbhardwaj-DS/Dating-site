@@ -191,7 +191,7 @@ export default function ImageCropModal({
         if (event.target === event.currentTarget && !busy) onCancel();
       }}
     >
-      <div className="w-full max-w-lg overflow-hidden rounded-3xl border border-white/10 bg-surface-dark shadow-2xl">
+      <div className="w-full max-w-lg max-h-[92dvh] overflow-y-auto overscroll-contain rounded-3xl border border-white/10 bg-surface-dark shadow-2xl">
         <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
           <div className="flex items-center gap-2">
             <Crop size={17} className="text-primary" />
@@ -283,7 +283,7 @@ export default function ImageCropModal({
             </>
           )}
 
-          <div className="mt-5 flex items-center justify-end gap-2.5">
+          <div className="mt-5 flex flex-wrap items-center justify-end gap-2.5">
             <button
               type="button"
               onClick={onCancel}

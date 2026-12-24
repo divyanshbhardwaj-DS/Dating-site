@@ -14,13 +14,19 @@ export default function SiteFooter({ compact = false }: { compact?: boolean }) {
   if (compact) {
     return (
       <footer className="shrink-0 border-t border-white/10 bg-surface-dark/70 backdrop-blur-xl px-3 py-1.5 text-[11px] leading-snug text-white/45">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span>
-            <span className="font-display font-semibold text-white/70">{SITE_NAME}</span> · Operated
-            by <span className="text-white/65">{SITE_OPERATOR}</span> · © {year} All rights reserved.
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center gap-x-3 gap-y-0.5">
+          <span className="min-w-0">
+            <span className="font-display font-semibold text-white/70">{SITE_NAME}</span>
+            <span className="hidden sm:inline">
+              {' '}· Operated by <span className="text-white/65">{SITE_OPERATOR}</span> · © {year} All rights
+              reserved.
+            </span>
+            <span className="sm:hidden">
+              {' '}· © {year} · <span className="text-white/60">{SITE_OPERATOR}</span>
+            </span>
           </span>
 
-          <nav className="flex flex-wrap items-center gap-x-3 gap-y-1" aria-label="Policy links">
+          <nav className="flex flex-wrap items-center gap-x-3 gap-y-0.5" aria-label="Policy links">
             {POLICY_LINKS.map((link) => (
               <Link
                 key={link.to}
@@ -34,9 +40,9 @@ export default function SiteFooter({ compact = false }: { compact?: boolean }) {
 
           <a
             href={`mailto:${SUPPORT_EMAIL}`}
-            className="ml-auto inline-flex items-center gap-1 text-primary/85 hover:text-primary hover:underline"
+            className="sm:ml-auto inline-flex items-center gap-1 text-primary/85 hover:text-primary hover:underline break-all"
           >
-            <Mail size={11} />
+            <Mail size={11} className="shrink-0" />
             {SUPPORT_EMAIL}
           </a>
         </div>

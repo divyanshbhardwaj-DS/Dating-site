@@ -58,61 +58,68 @@ function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="h-[100dvh] w-full bg-bg-luxury text-white flex flex-col overflow-hidden font-sans">
       <header className="shrink-0 border-b border-white/10 bg-surface-dark/70 backdrop-blur-xl">
-        <div className="max-w-7xl mx-auto px-2.5 sm:px-4 py-2.5 flex items-center gap-1.5 sm:gap-3">
-          <Link to="/home" className="flex items-center gap-2 shrink-0">
-            <Sparkles className="text-primary" size={18} />
+        <div className="max-w-7xl mx-auto px-2 sm:px-4 py-2 sm:py-2.5 flex items-center gap-1 sm:gap-3">
+          <Link to="/home" className="flex items-center gap-2 shrink-0" aria-label="Mingloo home">
+            <Sparkles className="text-primary shrink-0" size={18} />
             <span className="font-display font-bold gradient-text hidden sm:inline">Mingloo</span>
           </Link>
 
-          <nav className="flex items-center gap-0.5 sm:gap-1 ml-0.5 sm:ml-4">
+          <nav className="flex items-center gap-0.5 sm:gap-1 ml-0.5 sm:ml-4 shrink-0">
             <Link
               to="/home"
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm transition ${
+              title="Discover"
+              aria-label="Discover"
+              className={`flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl text-sm transition ${
                 onHome ? 'bg-primary/20 text-white' : 'text-white/55 hover:text-white hover:bg-white/5'
               }`}
             >
-              <Compass size={15} />
+              <Compass size={15} className="shrink-0" />
               <span className="hidden sm:inline">Discover</span>
             </Link>
             <Link
               to="/chat"
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm transition ${
+              title="Chat"
+              aria-label="Chat"
+              className={`flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl text-sm transition ${
                 onChat ? 'bg-primary/20 text-white' : 'text-white/55 hover:text-white hover:bg-white/5'
               }`}
             >
-              <MessageCircle size={15} />
+              <MessageCircle size={15} className="shrink-0" />
               <span className="hidden sm:inline">Chat</span>
             </Link>
             <Link
               to="/wallet"
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm transition ${
+              title="Wallet"
+              aria-label="Wallet"
+              className={`flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl text-sm transition ${
                 onWallet ? 'bg-primary/20 text-white' : 'text-white/55 hover:text-white hover:bg-white/5'
               }`}
             >
-              <Wallet size={15} />
+              <Wallet size={15} className="shrink-0" />
               <span className="hidden sm:inline">Wallet</span>
             </Link>
             <Link
               to="/admin"
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm transition ${
+              className={`flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl text-sm transition ${
                 onAdmin ? 'bg-primary/20 text-white' : 'text-white/55 hover:text-white hover:bg-white/5'
               }`}
               title="Payments admin"
+              aria-label="Payments admin"
             >
-              <ShieldCheck size={15} />
+              <ShieldCheck size={15} className="shrink-0" />
               <span className="hidden sm:inline">Admin</span>
             </Link>
           </nav>
 
-          <div className="flex-1" />
+          <div className="flex-1 min-w-0" />
 
           <Link
             to="/wallet"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-amber-400/25 bg-amber-400/10 text-amber-200 text-sm font-semibold hover:border-amber-400/50 transition"
+            className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-full border border-amber-400/25 bg-amber-400/10 text-amber-200 text-xs sm:text-sm font-semibold hover:border-amber-400/50 transition min-w-0 max-w-[140px] sm:max-w-none"
             title="Your coin balance"
           >
-            <Coins size={15} />
-            {formatCoins(wallet?.balance ?? 0)}
+            <Coins size={15} className="shrink-0" />
+            <span className="truncate tabular-nums">{formatCoins(wallet?.balance ?? 0)}</span>
           </Link>
 
           <Link
@@ -128,7 +135,7 @@ function AppShell({ children }: { children: React.ReactNode }) {
 
           <button
             onClick={() => void logout()}
-            className="p-2 rounded-xl text-white/45 hover:text-white hover:bg-white/10 transition"
+            className="p-2 rounded-xl text-white/45 hover:text-white hover:bg-white/10 transition shrink-0"
             title="Sign out"
             aria-label="Sign out"
           >
@@ -138,16 +145,16 @@ function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       {notice && (
-        <div className="shrink-0 px-4 py-2 bg-gradient-to-r from-primary/20 to-accent/20 border-b border-primary/20 flex items-center justify-center gap-2 text-sm text-white/85">
-          <Gift size={15} className="text-accent" />
-          <span>{notice}</span>
-          <button onClick={clearNotice} className="ml-2 text-white/50 hover:text-white" aria-label="Dismiss">
+        <div className="shrink-0 px-3 sm:px-4 py-2 bg-gradient-to-r from-primary/20 to-accent/20 border-b border-primary/20 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-xs sm:text-sm text-white/85">
+          <Gift size={15} className="text-accent shrink-0" />
+          <span className="min-w-0 break-words">{notice}</span>
+          <button onClick={clearNotice} className="text-white/50 hover:text-white shrink-0" aria-label="Dismiss">
             <X size={14} />
           </button>
         </div>
       )}
 
-      <main className="flex-1 min-h-0 overflow-y-auto">{children}</main>
+      <main className="flex-1 min-h-0 w-full min-w-0 overflow-y-auto">{children}</main>
 
       <SiteFooter compact />
     </div>

@@ -38,7 +38,6 @@ import {
 import { useAuth } from '../auth/useAuth';
 import { useCall } from '../call/useCall';
 import { formatCoins, formatTime, genderLabel } from '../lib/format';
-import LoadingScreen from '../components/LoadingScreen';
 import CameraCapture from '../components/CameraCapture';
 
 const MEDIA_LIMITS = {
@@ -741,7 +740,7 @@ export default function Chat() {
                         <Avatar user={activeConversation.other} />
                         <div className="min-w-0 flex-1">
                           <p className="font-medium truncate">{activeConversation.other.display_name}</p>
-                          <p className="text-xs text-white/40">
+                          <p className="text-xs text-white/40 break-words">
                             {genderLabel(activeConversation.other.gender)}
                             {recipientEarns ? ' · receives 100% of gift coins' : ''}
                           </p>
@@ -775,10 +774,10 @@ export default function Chat() {
                 {/* Gift picker */}
                 {giftPickerOpen && (
                   <div className="border-b border-white/10 bg-surface-dark/80 p-4 shrink-0">
-                    <div className="flex items-center justify-between mb-3">
-                      <div>
+                    <div className="flex items-start justify-between gap-3 mb-3">
+                      <div className="min-w-0">
                         <p className="text-sm font-semibold">Send an emoji gift</p>
-                        <p className="text-xs text-white/45">
+                        <p className="text-xs text-white/45 break-words">
                           Sender pays the coin cost.{' '}
                           {recipientEarns
                             ? `${activeConversation?.other.display_name} receives the full amount instantly.`
@@ -833,7 +832,10 @@ export default function Chat() {
                 {/* Messages */}
                 <div className="flex-1 overflow-y-auto p-4 space-y-3 min-h-0">
                   {loadingMessages ? (
-                    <LoadingScreen message="Loading messages..." />
+                    <div className="flex h-full flex-col items-center justify-center gap-3 py-10">
+                      <div className="w-8 h-8 rounded-full border-2 border-white/10 border-t-primary animate-spin" />
+                      <p className="text-xs text-white/50">Loading messages...</p>
+                    </div>
                   ) : messages.length === 0 ? (
                     <div className="h-full flex flex-col items-center justify-center text-center py-10">
                       <Sparkles size={20} className="text-primary mb-2" />
@@ -1004,7 +1006,7 @@ export default function Chat() {
                         onChange={(e) => setDraft(e.target.value)}
                         placeholder="Type a message..."
                         maxLength={2000}
-                        className="glass-input order-2 sm:order-none basis-full sm:basis-auto flex-1 min-w-0 !rounded-2xl"
+                        className="glass-input order-2 sm:order-none basis-[160px] min-w-0 flex-1 !rounded-2xl"
                       />
                       <button
                         type="submit"
@@ -1132,28 +1134,35 @@ function MessageBubble({
             preload="metadata"
             className="rounded-xl max-h-72 max-w-full bg-black"
           />
-        ) : (message.type === 'voice' || message.type === 'audio') && message.media_url ? (
-          <div className="flex flex-col gap-1 min-w-[220px]">
-            <div className="flex items-center gap-2">
-              <Mic size={15} className="text-primary shrink-0" />
-              <audio
-                src={resolveMediaUrl(message.media_url)}
-                controls
-                preload="metadata"
-                className="h-9 w-full max-w-[240px]"
-              />
+        ) : message.type === 'voice' || message.type === 'audio' ? (
+          message.media_url ? (
+            <div className="flex flex-col gap-1 min-w-0 max-w-full">
+              <div className="flex items-center gap-2 min-w-0">
+                <Mic size={15} className="text-primary shrink-0" />
+                <audio
+                  src={resolveMediaUrl(message.media_url)}
+                  controls
+                  preload="metadata"
+                  className="h-9 w-[170px] min-w-0 max-w-full sm:w-[220px]"
+                />
+              </div>
+              {message.duration_ms ? (
+                <span className="text-[10px] text-white/45 pl-6">
+                  {message.type === 'voice' ? 'Voice message' : 'Audio'} ·{' '}
+                  {formatDuration(message.duration_ms)}
+                </span>
+              ) : (
+                <span className="text-[10px] text-white/45 pl-6">
+                  {message.type === 'voice' ? 'Voice message' : 'Audio'}
+                </span>
+              )}
             </div>
-            {message.duration_ms ? (
-              <span className="text-[10px] text-white/45 pl-6">
-                {message.type === 'voice' ? 'Voice message' : 'Audio'} ·{' '}
-                {formatDuration(message.duration_ms)}
-              </span>
-            ) : (
-              <span className="text-[10px] text-white/45 pl-6">
-                {message.type === 'voice' ? 'Voice message' : 'Audio'}
-              </span>
-            )}
-          </div>
+          ) : (
+            <div className="flex items-center gap-2 text-xs text-white/50">
+              <Mic size={15} />
+              {message.type === 'voice' ? 'Voice message' : 'Audio'} is no longer available.
+            </div>
+          )
         ) : message.type === 'file' ? (
           message.media_url ? (
             <a
@@ -1161,13 +1170,13 @@ function MessageBubble({
               target="_blank"
               rel="noreferrer"
               download={message.file_name || undefined}
-              className="flex items-center gap-3 min-w-[200px] max-w-full rounded-xl border border-white/10 bg-black/20 px-3 py-2.5 hover:border-primary/40 hover:bg-black/30 transition"
+              className="flex items-center gap-2.5 sm:gap-3 min-w-0 max-w-full sm:min-w-[200px] rounded-xl border border-white/10 bg-black/20 px-3 py-2.5 hover:border-primary/40 hover:bg-black/30 transition"
               title="Download file"
             >
               <FileText size={22} className="text-primary shrink-0" />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium truncate">{message.file_name || 'File'}</p>
-                <p className="text-[11px] text-white/45">
+                <p className="text-[11px] text-white/45 truncate">
                   {[formatFileSize(message.media_size), message.mime_type]
                     .filter(Boolean)
                     .join(' · ') || 'Attachment'}

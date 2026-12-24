@@ -123,25 +123,28 @@ export default function UpiPaymentModal({ order, onClose, onOrderChange, onSubmi
       onClick={onClose}
     >
       <div
-        className="glass-panel w-full max-w-lg max-h-[92dvh] overflow-y-auto p-5 sm:p-6 relative"
+        className="glass-panel w-full max-w-lg max-h-[92dvh] overflow-y-auto overscroll-contain p-4 sm:p-6 relative"
         onClick={(event) => event.stopPropagation()}
       >
         <button
           onClick={onClose}
-          className="absolute top-3 right-3 p-2 rounded-xl text-white/45 hover:text-white hover:bg-white/10 transition"
+          className="absolute top-2.5 right-2.5 sm:top-3 sm:right-3 p-2 rounded-xl text-white/45 hover:text-white hover:bg-white/10 transition"
           aria-label="Close payment"
         >
           <X size={17} />
         </button>
 
-        <div className="flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-white/45">
-          <QrCode size={14} className="text-primary" />
+        <div className="flex items-center gap-2 pr-8 text-xs uppercase tracking-[0.2em] text-white/45">
+          <QrCode size={14} className="text-primary shrink-0" />
           UPI payment
         </div>
 
-        <h2 className="mt-2 font-display text-2xl font-extrabold gradient-text">{order.plan_name}</h2>
-        <p className="mt-1 text-sm text-white/55">
-          {formatCoins(order.coins)} coins · Order <span className="font-mono text-white/80">{order.order_ref}</span>
+        <h2 className="mt-2 pr-8 font-display text-xl sm:text-2xl font-extrabold gradient-text break-words">
+          {order.plan_name}
+        </h2>
+        <p className="mt-1 text-sm text-white/55 break-words">
+          {formatCoins(order.coins)} coins · Order{' '}
+          <span className="font-mono text-white/80 break-all">{order.order_ref}</span>
         </p>
 
         {/* Status banner */}
@@ -176,15 +179,17 @@ export default function UpiPaymentModal({ order, onClose, onOrderChange, onSubmi
         {isPending && (
           <>
             {/* Amount + QR */}
-            <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div>
+            <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-3.5 sm:p-4">
+              <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+                <div className="min-w-0">
                   <p className="text-xs uppercase tracking-[0.18em] text-white/45">Pay exactly</p>
-                  <p className="mt-1 text-3xl font-display font-extrabold text-white">{amountLabel}</p>
+                  <p className="mt-1 text-2xl sm:text-3xl font-display font-extrabold text-white">
+                    {amountLabel}
+                  </p>
                 </div>
-                <div className="text-right">
+                <div className="min-w-0 sm:text-right">
                   <p className="text-xs uppercase tracking-[0.18em] text-white/45">Order ID</p>
-                  <p className="mt-1 font-mono text-sm text-white/80">{order.order_ref}</p>
+                  <p className="mt-1 font-mono text-sm text-white/80 break-all">{order.order_ref}</p>
                   {countdown.remaining > 0 ? (
                     <p className="mt-1 text-xs text-amber-300/90">Expires in {countdown.label}</p>
                   ) : (
@@ -198,10 +203,10 @@ export default function UpiPaymentModal({ order, onClose, onOrderChange, onSubmi
                   <img
                     src={order.qr_data_url}
                     alt={`UPI QR code for order ${order.order_ref}`}
-                    className="w-56 h-56 rounded-xl bg-white p-2"
+                    className="aspect-square w-full max-w-56 rounded-xl bg-white p-2"
                   />
                 ) : (
-                  <div className="w-56 h-56 rounded-xl bg-white/5 flex items-center justify-center text-sm text-white/45">
+                  <div className="aspect-square w-full max-w-56 rounded-xl bg-white/5 flex items-center justify-center text-sm text-white/45">
                     QR unavailable
                   </div>
                 )}
@@ -278,7 +283,7 @@ export default function UpiPaymentModal({ order, onClose, onOrderChange, onSubmi
                 <button
                   type="submit"
                   disabled={submitDisabled}
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-gradient-to-r from-primary to-accent text-sm font-semibold shadow-lg shadow-primary/20 hover:opacity-95 disabled:opacity-50 transition"
+                  className="min-w-0 flex-1 inline-flex items-center justify-center gap-2 px-3 sm:px-4 py-3 rounded-xl bg-gradient-to-r from-primary to-accent text-sm font-semibold shadow-lg shadow-primary/20 hover:opacity-95 disabled:opacity-50 transition"
                 >
                   {submitting && <Loader2 size={15} className="animate-spin" />}
                   {awaitingVerification
@@ -300,9 +305,9 @@ export default function UpiPaymentModal({ order, onClose, onOrderChange, onSubmi
             </form>
 
             {awaitingVerification && (
-              <p className="mt-3 flex items-center gap-2 text-sm text-amber-200/90">
-                <Loader2 size={14} className="animate-spin" />
-                UTR {order.utr} received — awaiting verification against the bank statement.
+              <p className="mt-3 flex items-start gap-2 text-sm text-amber-200/90 break-words">
+                <Loader2 size={14} className="animate-spin shrink-0 mt-0.5" />
+                <span className="min-w-0">UTR {order.utr} received — awaiting verification against the bank statement.</span>
               </p>
             )}
           </>

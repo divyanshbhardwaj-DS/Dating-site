@@ -214,9 +214,9 @@ export default function PostComposer({ onClose, onCreated }: PostComposerProps) 
     >
       <form
         onSubmit={handlePublish}
-        className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-white/10 bg-surface-dark shadow-2xl"
+        className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-white/10 bg-surface-dark shadow-2xl"
       >
-        <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 sm:px-5 py-3.5 sm:py-4">
           <h2 id="post-composer-title" className="font-display text-lg font-bold">
             Create a post
           </h2>
@@ -231,7 +231,7 @@ export default function PostComposer({ onClose, onCreated }: PostComposerProps) 
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-5">
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
           <div
             onDragOver={(event) => {
               event.preventDefault();
@@ -382,7 +382,7 @@ export default function PostComposer({ onClose, onCreated }: PostComposerProps) 
           )}
         </div>
 
-        <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-white/10 px-5 py-3.5">
+        <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-white/10 px-4 sm:px-5 py-3.5">
           <button
             type="button"
             onClick={onClose}

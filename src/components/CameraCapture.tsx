@@ -358,7 +358,7 @@ export default function CameraCapture({ onClose, onSend }: CameraCaptureProps) {
       aria-modal="true"
       aria-label="Camera"
     >
-      <div className="w-full max-w-2xl rounded-3xl overflow-hidden border border-white/10 bg-surface-dark shadow-2xl">
+      <div className="w-full max-w-2xl max-h-[92dvh] overflow-y-auto overscroll-contain rounded-3xl border border-white/10 bg-surface-dark shadow-2xl">
         <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
           <div className="flex items-center gap-2">
             <Camera size={18} className="text-primary" />
@@ -389,7 +389,7 @@ export default function CameraCapture({ onClose, onSend }: CameraCaptureProps) {
                 />
               )}
             </div>
-            <div className="flex items-center justify-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"
                 onClick={retake}

@@ -84,35 +84,39 @@ export default function Admin() {
       <div className="pointer-events-none absolute top-1/3 -right-40 w-[520px] h-[520px] rounded-full bg-accent/15 blur-[140px]" />
 
       <header className="relative z-10 border-b border-white/10 bg-surface-dark/70 backdrop-blur-xl">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
-          <Link to="/" className="flex items-center gap-2" aria-label="Mingloo home">
-            <Sparkles className="text-primary" size={18} />
+        <div className="max-w-6xl mx-auto px-3 sm:px-4 py-3 flex items-center justify-between gap-2 sm:gap-3">
+          <Link to="/" className="flex items-center gap-1.5 sm:gap-2 shrink-0" aria-label="Mingloo home">
+            <Sparkles className="text-primary shrink-0" size={18} />
             <span className="font-display font-bold gradient-text">Mingloo</span>
-            <span className="ml-1 text-[10px] uppercase tracking-[0.18em] px-2 py-0.5 rounded-full border border-primary/40 bg-primary/15 text-white/80">
+            <span className="ml-0.5 sm:ml-1 text-[10px] uppercase tracking-[0.18em] px-1.5 sm:px-2 py-0.5 rounded-full border border-primary/40 bg-primary/15 text-white/80">
               Admin
             </span>
           </Link>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <Link
               to="/home"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs text-white/65 hover:text-white border border-white/10 hover:border-white/25 transition"
+              title="Open app"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs text-white/65 hover:text-white border border-white/10 hover:border-white/25 transition"
             >
-              <ArrowLeft size={13} />
-              Open app
+              <ArrowLeft size={13} className="shrink-0" />
+              <span className="hidden sm:inline">Open app</span>
+              <span className="sr-only sm:hidden">Open app</span>
             </Link>
             <button
               onClick={handleSignOut}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs text-white/65 hover:text-red-200 border border-white/10 hover:border-red-400/40 transition"
+              title="Sign out"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs text-white/65 hover:text-red-200 border border-white/10 hover:border-red-400/40 transition"
             >
-              <LogOut size={13} />
-              Sign out
+              <LogOut size={13} className="shrink-0" />
+              <span className="hidden sm:inline">Sign out</span>
+              <span className="sr-only sm:hidden">Sign out</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="relative z-10 flex-1">
-        <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
+      <main className="relative z-10 flex-1 min-w-0">
+        <div className="max-w-6xl mx-auto px-3 sm:px-4 py-5 sm:py-6 space-y-4 sm:space-y-6">
           <header>
             <h1 className="font-display text-2xl font-extrabold gradient-text">Payments admin</h1>
             <p className="mt-1 text-sm text-white/50">
@@ -176,8 +180,8 @@ function AdminLogin({ onSuccess }: { onSuccess: (token: string) => void }) {
         </Link>
       </header>
 
-      <main className="relative z-10 flex-1 flex items-center justify-center px-4 py-10">
-        <form onSubmit={handleSubmit} className="glass-panel w-full max-w-sm p-6">
+      <main className="relative z-10 flex-1 flex items-center justify-center px-3 sm:px-4 py-8 sm:py-10">
+        <form onSubmit={handleSubmit} className="glass-panel w-full max-w-sm p-5 sm:p-6">
           <div className="w-11 h-11 rounded-2xl bg-primary/15 border border-primary/30 flex items-center justify-center">
             <ShieldCheck size={20} className="text-primary" />
           </div>
@@ -329,9 +333,9 @@ function UpiConfigPanel() {
   }
 
   return (
-    <section className="glass-panel p-5">
+    <section className="glass-panel p-4 sm:p-5">
       <h2 className="font-display text-xl font-bold flex items-center gap-2">
-        <WalletIcon size={17} className="text-primary" />
+        <WalletIcon size={17} className="text-primary shrink-0" />
         UPI setup
       </h2>
       <p className="mt-1 text-xs text-white/45">
@@ -431,7 +435,7 @@ function UpiConfigPanel() {
             </div>
           )}
 
-          <div className="md:col-span-2 flex items-center gap-3">
+          <div className="md:col-span-2 flex flex-wrap items-center gap-x-3 gap-y-2">
             <button
               type="submit"
               disabled={saving || !vpa.trim() || !name.trim()}
@@ -487,9 +491,9 @@ function ReconcilePanel() {
   }
 
   return (
-    <section className="glass-panel p-5">
+    <section className="glass-panel p-4 sm:p-5">
       <h2 className="font-display text-xl font-bold flex items-center gap-2">
-        <ClipboardList size={17} className="text-primary" />
+        <ClipboardList size={17} className="text-primary shrink-0" />
         Bank statement reconciliation
       </h2>
       <p className="mt-1 text-xs text-white/45">
@@ -554,10 +558,10 @@ function ReconcilePanel() {
           </div>
           <div className="max-h-72 overflow-y-auto rounded-xl border border-white/10 divide-y divide-white/5">
             {report.results.map((row) => (
-              <div key={`${row.row}-${row.utr}`} className="px-3 py-2 flex items-start gap-3 text-xs">
+              <div key={`${row.row}-${row.utr}`} className="px-3 py-2 flex flex-wrap items-start gap-x-3 gap-y-1 text-xs">
                 <span className="w-10 shrink-0 text-white/40 tabular-nums">#{row.row}</span>
-                <span className="w-32 shrink-0 font-mono text-white/75 truncate">{row.utr || '—'}</span>
-                <span className="flex-1 text-white/60">{row.message}</span>
+                <span className="w-24 sm:w-32 shrink-0 font-mono text-white/75 truncate">{row.utr || '—'}</span>
+                <span className="min-w-[140px] flex-1 text-white/60 break-words">{row.message}</span>
               </div>
             ))}
           </div>
@@ -659,10 +663,10 @@ function OrdersPanel() {
   }
 
   return (
-    <section className="glass-panel p-5">
+    <section className="glass-panel p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-xl font-bold flex items-center gap-2">
-          <BadgeCheck size={17} className="text-primary" />
+          <BadgeCheck size={17} className="text-primary shrink-0" />
           Payment orders
         </h2>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -710,8 +714,8 @@ function OrdersPanel() {
         </div>
       )}
 
-      <div className="mt-4 overflow-x-auto">
-        <table className="w-full text-sm min-w-[860px]">
+      <div className="mt-4 hidden lg:block overflow-x-auto">
+        <table className="w-full text-sm min-w-[820px]">
           <thead>
             <tr className="text-left text-[11px] uppercase tracking-[0.16em] text-white/40 border-b border-white/10">
               <th className="py-2 pr-3 font-normal">Order</th>
@@ -779,44 +783,83 @@ function OrdersPanel() {
                     {formatDateTime(order.created_at)}
                   </td>
                   <td className="py-3 pr-3 text-right">
-                    <div className="inline-flex items-center gap-1.5">
-                      {(order.status === 'pending' || order.status === 'expired') && (
-                        <>
-                          <button
-                            onClick={() => void act(order, 'verify')}
-                            disabled={busyId === order.id}
-                            className="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 text-[11px] font-semibold hover:bg-emerald-500/25 disabled:opacity-50 transition"
-                          >
-                            Verify
-                          </button>
-                          {order.status === 'pending' && (
-                            <button
-                              onClick={() => void act(order, 'reject')}
-                              disabled={busyId === order.id}
-                              className="px-2.5 py-1.5 rounded-lg bg-red-500/15 border border-red-500/30 text-red-200 text-[11px] font-semibold hover:bg-red-500/25 disabled:opacity-50 transition"
-                            >
-                              Reject
-                            </button>
-                          )}
-                        </>
-                      )}
-                      {order.status === 'verified' && !order.credited_at && (
-                        <button
-                          onClick={() => void act(order, 'retry')}
-                          disabled={busyId === order.id}
-                          className="px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-200 text-[11px] font-semibold hover:bg-amber-500/25 disabled:opacity-50 transition"
-                        >
-                          Retry credit
-                        </button>
-                      )}
-                      {busyId === order.id && <Loader2 size={13} className="animate-spin text-white/50" />}
-                    </div>
+                    <OrderActions order={order} busy={busyId === order.id} onAct={act} />
                   </td>
                 </tr>
               ))
             )}
           </tbody>
         </table>
+      </div>
+
+      {/* Mobile / tablet cards */}
+      <div className="mt-4 lg:hidden">
+        {loading ? (
+          <div className="rounded-2xl border border-white/10 bg-white/[0.03] py-8 text-center text-sm text-white/40">
+            Loading…
+          </div>
+        ) : orders.length === 0 ? (
+          <div className="rounded-2xl border border-white/10 bg-white/[0.03] py-8 text-center text-sm text-white/40">
+            No payment orders found.
+          </div>
+        ) : (
+          <ul className="space-y-3">
+            {orders.map((order) => (
+              <li key={order.id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-3.5 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-mono text-xs text-white/80 break-all">{order.order_ref}</p>
+                    <p className="mt-0.5 text-[11px] text-white/40">
+                      {formatCoins(order.coins)} coins · {order.plan_name}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 text-[11px] px-2 py-0.5 rounded-full border ${STATUS_STYLES[order.status] || ''}`}
+                  >
+                    {STATUS_LABELS[order.status] || order.status}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                  <span className="font-semibold tabular-nums">
+                    {formatPrice(order.amount_cents, order.currency)}
+                  </span>
+                  <span className="text-white/45">{formatDateTime(order.created_at)}</span>
+                  {order.credited_at && (
+                    <span className="text-[10px] text-emerald-300/80">credited</span>
+                  )}
+                </div>
+
+                <div className="rounded-xl border border-white/5 bg-black/20 px-3 py-2">
+                  <p className="text-[10px] uppercase tracking-[0.16em] text-white/35">Customer</p>
+                  <p className="mt-0.5 text-xs text-white/70 break-all">
+                    {order.user_email || order.user_id}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-white/5 bg-black/20 px-3 py-2">
+                  <p className="text-[10px] uppercase tracking-[0.16em] text-white/35">UTR</p>
+                  {order.utr ? (
+                    <p className="mt-0.5 font-mono text-xs text-white/75 break-all">{order.utr}</p>
+                  ) : (
+                    <p className="mt-0.5 text-xs text-white/35">not submitted</p>
+                  )}
+                  {order.reject_reason && (
+                    <p className="mt-1 text-[11px] text-red-300/80 break-words">{order.reject_reason}</p>
+                  )}
+                </div>
+
+                {(order.status === 'pending' ||
+                  order.status === 'expired' ||
+                  (order.status === 'verified' && !order.credited_at)) && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <OrderActions order={order} busy={busyId === order.id} onAct={act} size="mobile" />
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       {totalPages > 1 && (
@@ -841,5 +884,58 @@ function OrdersPanel() {
         </div>
       )}
     </section>
+  );
+}
+
+function OrderActions({
+  order,
+  busy,
+  onAct,
+  size = 'table',
+}: {
+  order: PaymentOrder;
+  busy: boolean;
+  onAct: (order: PaymentOrder, action: 'verify' | 'reject' | 'retry') => void | Promise<void>;
+  size?: 'table' | 'mobile';
+}) {
+  const base =
+    size === 'mobile'
+      ? 'px-3 py-2 rounded-lg text-xs'
+      : 'px-2.5 py-1.5 rounded-lg text-[11px]';
+  const showVerify = order.status === 'pending' || order.status === 'expired';
+  const showRetry = order.status === 'verified' && !order.credited_at;
+  return (
+    <div className={`inline-flex flex-wrap items-center gap-1.5 ${size === 'table' ? 'justify-end' : ''}`}>
+      {showVerify && (
+        <>
+          <button
+            onClick={() => void onAct(order, 'verify')}
+            disabled={busy}
+            className={`${base} bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 font-semibold hover:bg-emerald-500/25 disabled:opacity-50 transition`}
+          >
+            Verify
+          </button>
+          {order.status === 'pending' && (
+            <button
+              onClick={() => void onAct(order, 'reject')}
+              disabled={busy}
+              className={`${base} bg-red-500/15 border border-red-500/30 text-red-200 font-semibold hover:bg-red-500/25 disabled:opacity-50 transition`}
+            >
+              Reject
+            </button>
+          )}
+        </>
+      )}
+      {showRetry && (
+        <button
+          onClick={() => void onAct(order, 'retry')}
+          disabled={busy}
+          className={`${base} bg-amber-500/15 border border-amber-500/30 text-amber-200 font-semibold hover:bg-amber-500/25 disabled:opacity-50 transition`}
+        >
+          Retry credit
+        </button>
+      )}
+      {busy && <Loader2 size={13} className="animate-spin text-white/50" />}
+    </div>
   );
 }

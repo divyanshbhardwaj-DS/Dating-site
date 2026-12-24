@@ -172,24 +172,24 @@ export default function Wallet() {
 
   if (loading) {
     return (
-      <div className="max-w-5xl mx-auto px-4 py-10">
-        <div className="glass-panel p-8 animate-pulse h-40" />
+      <div className="max-w-5xl mx-auto px-3 sm:px-4 py-8 sm:py-10">
+        <div className="glass-panel p-6 sm:p-8 animate-pulse h-40" />
       </div>
     );
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-6 space-y-6">
+    <div className="max-w-5xl mx-auto px-3 sm:px-4 pb-10 pt-5 sm:py-6 space-y-5 sm:space-y-6">
       {/* Balance + subscription */}
-      <div className="grid md:grid-cols-5 gap-5">
-        <div className="md:col-span-3 glass-panel p-6 relative overflow-hidden">
+      <div className="grid md:grid-cols-5 gap-4 sm:gap-5">
+        <div className="md:col-span-3 glass-panel p-5 sm:p-6 relative overflow-hidden min-w-0">
           <div className="pointer-events-none absolute -top-16 -right-10 w-56 h-56 rounded-full bg-primary/20 blur-3xl" />
           <p className="text-xs uppercase tracking-[0.2em] text-white/45">Coin wallet</p>
-          <div className="mt-3 flex items-end gap-3">
-            <span className="text-5xl font-display font-extrabold gradient-text">
+          <div className="mt-3 flex flex-wrap items-end gap-x-3 gap-y-1">
+            <span className="text-4xl sm:text-5xl font-display font-extrabold gradient-text break-words leading-none">
               {formatCoins(wallet?.balance ?? 0)}
             </span>
-            <span className="text-sm text-white/45 mb-1.5">coins</span>
+            <span className="text-sm text-white/45 mb-1">coins</span>
           </div>
           <p className="mt-3 text-sm text-white/50">
             Use coins to send emoji gifts in chat. Female recipients receive the full gift value
@@ -197,12 +197,14 @@ export default function Wallet() {
           </p>
         </div>
 
-        <div className="md:col-span-2 glass-panel p-6">
+        <div className="md:col-span-2 glass-panel p-5 sm:p-6 min-w-0">
           <p className="text-xs uppercase tracking-[0.2em] text-white/45">Active subscription</p>
           {subscription ? (
             <div className="mt-3">
-              <p className="font-display text-xl font-bold">{subscription.plan_name || subscription.plan_id}</p>
-              <p className="mt-1 text-sm text-white/50 capitalize">
+              <p className="font-display text-xl font-bold break-words">
+                {subscription.plan_name || subscription.plan_id}
+              </p>
+              <p className="mt-1 text-sm text-white/50 capitalize break-words">
                 {subscription.plan_interval || subscription.plan_id} · active until{' '}
                 {formatDateTime(subscription.current_period_end)}
               </p>
@@ -227,22 +229,22 @@ export default function Wallet() {
       </div>
 
       {error && (
-        <div className="px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/30 text-sm text-red-200">
+        <div className="px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/30 text-sm text-red-200 break-words">
           {error}
         </div>
       )}
       {success && (
-        <div className="px-4 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-sm text-emerald-200 flex items-center gap-2">
-          <CheckCircle2 size={16} />
-          {success}
+        <div className="px-4 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-sm text-emerald-200 flex items-start gap-2 break-words">
+          <CheckCircle2 size={16} className="shrink-0 mt-0.5" />
+          <span className="min-w-0">{success}</span>
         </div>
       )}
 
       {/* Plans */}
       <div>
-        <div className="flex items-center justify-between gap-3 mb-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3">
           <h2 className="font-display text-xl font-bold flex items-center gap-2">
-            <CreditCard size={18} className="text-primary" />
+            <CreditCard size={18} className="text-primary shrink-0" />
             Get coins
           </h2>
           <span className="text-[11px] px-2.5 py-1 rounded-full border border-white/10 bg-white/5 text-white/45">
@@ -260,7 +262,7 @@ export default function Wallet() {
           activePlanId={null}
         />
 
-        <div className="grid md:grid-cols-2 gap-5 mt-5">
+        <div className="grid gap-5 lg:grid-cols-2 mt-5">
           <PlanGroup
             title="Weekly"
             subtitle="Recurring coins every 7 days after each verified payment."
@@ -269,6 +271,7 @@ export default function Wallet() {
             purchasingId={placingOrder}
             onBuy={handleBuy}
             activePlanId={subscription?.plan_id || null}
+            gridClassName="grid gap-3 min-[420px]:grid-cols-2"
           />
           <PlanGroup
             title="Monthly"
@@ -278,14 +281,15 @@ export default function Wallet() {
             purchasingId={placingOrder}
             onBuy={handleBuy}
             activePlanId={subscription?.plan_id || null}
+            gridClassName="grid gap-3 min-[420px]:grid-cols-2"
           />
         </div>
       </div>
 
       {/* Payment history */}
-      <div className="glass-panel p-5">
+      <div className="glass-panel p-4 sm:p-5">
         <h2 className="font-display text-xl font-bold flex items-center gap-2 mb-1">
-          <History size={17} className="text-primary" />
+          <History size={17} className="text-primary shrink-0" />
           Payment history
         </h2>
         <p className="text-xs text-white/45 mb-4">
@@ -296,35 +300,39 @@ export default function Wallet() {
         ) : (
           <ul className="divide-y divide-white/5">
             {orders.slice(0, 20).map((order) => (
-              <li key={order.id} className="py-3 flex items-center gap-3">
+              <li key={order.id} className="py-3.5 flex items-start gap-3">
                 <div className="w-9 h-9 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
                   <QrCode size={16} />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium truncate">
-                    {order.plan_name}
-                    <span className="ml-2 text-xs text-white/40 font-mono">{order.order_ref}</span>
-                  </p>
-                  <p className="text-xs text-white/40">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="min-w-0 text-sm font-medium break-words">
+                      {order.plan_name}
+                      <span className="ml-2 text-xs text-white/40 font-mono break-all">{order.order_ref}</span>
+                    </p>
+                    <span className="text-sm font-semibold tabular-nums text-white/75 shrink-0">
+                      {formatPrice(order.amount_cents, order.currency)}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-white/40 break-words">
                     {formatDateTime(order.created_at)}
                     {order.utr ? ` · UTR ${order.utr}` : ' · UTR not submitted'}
                     {order.reject_reason ? ` · ${order.reject_reason}` : ''}
                   </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <span
+                      className={`text-[11px] px-2 py-0.5 rounded-full border ${STATUS_STYLES[order.status] || ''}`}
+                    >
+                      {STATUS_LABELS[order.status] || order.status}
+                    </span>
+                    <button
+                      onClick={() => setActiveOrder(order)}
+                      className="text-xs text-white/60 hover:text-white border border-white/10 hover:border-white/25 rounded-lg px-2.5 py-1 transition"
+                    >
+                      View details
+                    </button>
+                  </div>
                 </div>
-                <span className="text-sm font-semibold tabular-nums text-white/75 shrink-0">
-                  {formatPrice(order.amount_cents, order.currency)}
-                </span>
-                <span
-                  className={`text-[11px] px-2 py-0.5 rounded-full border shrink-0 ${STATUS_STYLES[order.status] || ''}`}
-                >
-                  {STATUS_LABELS[order.status] || order.status}
-                </span>
-                <button
-                  onClick={() => setActiveOrder(order)}
-                  className="text-xs text-white/50 hover:text-white transition shrink-0"
-                >
-                  View
-                </button>
               </li>
             ))}
           </ul>
@@ -341,9 +349,9 @@ export default function Wallet() {
       )}
 
       {/* Transactions */}
-      <div className="glass-panel p-5">
+      <div className="glass-panel p-4 sm:p-5">
         <h2 className="font-display text-xl font-bold flex items-center gap-2 mb-4">
-          <RefreshCw size={17} className="text-primary" />
+          <RefreshCw size={17} className="text-primary shrink-0" />
           Coin history
         </h2>
         {transactions.length === 0 ? (
@@ -372,11 +380,11 @@ export default function Wallet() {
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium truncate">{tx.description || tx.kind.replace('_', ' ')}</p>
+                    <p className="text-sm font-medium break-words">{tx.description || tx.kind.replace('_', ' ')}</p>
                     <p className="text-xs text-white/40">{formatDateTime(tx.created_at)}</p>
                   </div>
                   <span
-                    className={`text-sm font-semibold tabular-nums ${
+                    className={`text-sm font-semibold tabular-nums shrink-0 ${
                       positive ? 'text-emerald-300' : 'text-white/70'
                     }`}
                   >
@@ -401,6 +409,7 @@ function PlanGroup({
   purchasingId,
   onBuy,
   activePlanId,
+  gridClassName = 'grid gap-3 min-[420px]:grid-cols-2 md:grid-cols-3',
 }: {
   title: string;
   subtitle: string;
@@ -409,6 +418,7 @@ function PlanGroup({
   purchasingId: string | null;
   onBuy: (plan: Plan) => void | Promise<void>;
   activePlanId: string | null;
+  gridClassName?: string;
 }) {
   if (plans.length === 0) return null;
   return (
@@ -418,7 +428,7 @@ function PlanGroup({
         <h3 className="font-display font-bold">{title}</h3>
       </div>
       <p className="text-xs text-white/45 mb-3">{subtitle}</p>
-      <div className="grid sm:grid-cols-3 gap-3">
+      <div className={gridClassName}>
         {plans.map((plan) => {
           const total = plan.coins + plan.bonus_coins;
           const busy = purchasingId === plan.id;
@@ -426,34 +436,34 @@ function PlanGroup({
           return (
             <div
               key={plan.id}
-              className={`rounded-2xl border p-4 flex flex-col ${
+              className={`rounded-2xl border p-3.5 sm:p-4 flex flex-col min-w-0 ${
                 isActive
                   ? 'border-primary/50 bg-primary/10'
                   : 'border-white/10 bg-white/[0.03] hover:border-primary/30'
               } transition`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-semibold text-sm">{plan.name}</p>
+              <div className="flex items-start justify-between gap-2">
+                <p className="font-semibold text-sm min-w-0 break-words">{plan.name}</p>
                 {isActive && (
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-primary/25 border border-primary/30 text-white/80">
+                  <span className="shrink-0 text-[10px] px-2 py-0.5 rounded-full bg-primary/25 border border-primary/30 text-white/80">
                     Active
                   </span>
                 )}
               </div>
-              <p className="mt-2 text-2xl font-display font-extrabold text-white">
+              <p className="mt-2 text-2xl font-display font-extrabold text-white break-words">
                 {formatCoins(total)}
                 <span className="text-xs font-sans font-normal text-white/45 ml-1">coins</span>
               </p>
               {plan.bonus_coins > 0 && (
-                <p className="text-[11px] text-accent mt-0.5">
+                <p className="text-[11px] text-accent mt-0.5 break-words">
                   Includes +{formatCoins(plan.bonus_coins)} bonus coins
                 </p>
               )}
               {plan.description && (
-                <p className="mt-2 text-xs text-white/45 flex-1">{plan.description}</p>
+                <p className="mt-2 text-xs text-white/45 flex-1 break-words">{plan.description}</p>
               )}
-              <div className="mt-4 flex items-center justify-between gap-2">
-                <span className="font-semibold">
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold min-w-0">
                   {formatPrice(plan.price_cents, plan.currency)}
                   {plan.interval !== 'one_time' && (
                     <span className="text-xs font-normal text-white/45">
@@ -464,13 +474,13 @@ function PlanGroup({
                 <button
                   onClick={() => void onBuy(plan)}
                   disabled={purchasingId !== null}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition ${
+                  className={`shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-semibold transition ${
                     isActive
                       ? 'bg-white/10 hover:bg-white/15 text-white'
                       : 'bg-gradient-to-r from-primary to-accent shadow-lg shadow-primary/20 hover:opacity-95'
                   } disabled:opacity-50`}
                 >
-                  {busy ? 'Creating order...' : isActive ? 'Renew' : 'Pay'}
+                  {busy ? 'Creating…' : isActive ? 'Renew' : 'Pay'}
                 </button>
               </div>
             </div>

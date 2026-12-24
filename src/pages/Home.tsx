@@ -221,7 +221,7 @@ export default function Home() {
             everyone appears nearby.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary">
             <MapPin size={13} />
             Within 10 km
@@ -249,7 +249,7 @@ export default function Home() {
       <div className="mt-6 grid gap-6 md:grid-cols-[minmax(0,1fr)_280px] lg:grid-cols-[minmax(0,1fr)_300px]">
         <section aria-label="Swipe deck" className="min-w-0">
           {loading ? (
-            <div className="mx-auto h-[520px] w-full max-w-[400px] animate-pulse rounded-[32px] border border-white/10 bg-white/[0.04]" />
+            <div className="mx-auto h-[480px] w-full max-w-[400px] animate-pulse rounded-[32px] border border-white/10 bg-white/[0.04] sm:h-[560px]" />
           ) : users.length === 0 ? (
             <div className="glass-panel mx-auto flex min-h-[420px] max-w-[440px] flex-col items-center justify-center p-8 text-center">
               <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/25 bg-primary/15">
@@ -306,7 +306,7 @@ export default function Home() {
             </div>
           ) : (
             <>
-              <div className="relative mx-auto h-[520px] w-full max-w-[400px] select-none sm:h-[560px]">
+              <div className="relative mx-auto h-[480px] w-full max-w-[400px] select-none sm:h-[560px]">
                 {visibleCards
                   .slice()
                   .reverse()
@@ -397,7 +397,7 @@ export default function Home() {
                         )}
 
                         <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6">
-                          <h2 className="font-display text-3xl font-extrabold leading-tight">
+                          <h2 className="font-display text-3xl font-extrabold leading-tight break-words">
                             {user.display_name}
                           </h2>
                           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/75">
