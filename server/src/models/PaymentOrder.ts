@@ -36,14 +36,15 @@ const paymentOrderSchema = new Schema(
     upiPayeeName: { type: String, default: null },
     expiresAt: { type: Date, required: true },
     reviewedAt: { type: Date, default: null },
-    reviewedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    /** Admin panel ID from the server env (ADMIN_ID), not a user account. */
+    reviewedBy: { type: String, default: null },
     rejectReason: { type: String, default: null, maxlength: 300 },
     /** Set atomically (null -> date) before crediting: exactly-once gate. */
     creditedAt: { type: Date, default: null },
-    creditedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    creditedBy: { type: String, default: null },
     /** Recovery gate for completing a credit that crashed between claim and wallet write. */
     retryClaimedAt: { type: Date, default: null },
-    retryClaimedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    retryClaimedBy: { type: String, default: null },
   },
   {
     timestamps: true,

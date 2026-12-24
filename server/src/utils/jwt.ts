@@ -41,5 +41,59 @@ export function verifyAuthToken(token: string): AuthTokenPayload {
   if (!id) {
     throw new Error('Token is missing a subject.');
   }
+  // Admin panel tokens are a separate scope and must never authenticate as a user.
+  if (decoded.scope === 'admin') {
+    throw new Error('Admin tokens cannot be used as user sessions.');
+  }
   return { id, email: typeof decoded.email === 'string' ? decoded.email : undefined };
+}
+
+// ---------------------------------------------------------------------------
+// Admin panel session (separate from regular user accounts)
+// ---------------------------------------------------------------------------
+
+/** Server-only admin credentials (ADMIN_ID + ADMIN_PASSWORD env vars). */
+export function getAdminCredentials(): { adminId: string; password: string } {
+  return {
+    adminId: (process.env.ADMIN_ID || '').trim(),
+    password: process.env.ADMIN_PASSWORD || '',
+  };
+}
+
+function adminSessionSeconds(): number {
+  const hours = Number.parseInt(process.env.ADMIN_SESSION_HOURS || '', 10);
+  const safeHours = Number.isFinite(hours) && hours >= 1 && hours <= 72 ? hours : 12;
+  return safeHours * 3600;
+}
+
+/**
+ * Issue a short-lived admin panel token. It is deliberately a different
+ * scope from user JWTs, so a normal logged-in account can never call the
+ */
+export function signAdminToken(adminId: string): { token: string; expiresAt: string } {
+  const ttlSeconds = adminSessionSeconds();
+  const token = jwt.sign({ scope: 'admin', adminId }, getJwtSecret(), {
+    subject: `admin:${adminId}`,
+    expiresIn: ttlSeconds,
+    algorithm: 'HS256',
+  });
+  return { token, expiresAt: new Date(Date.now() + ttlSeconds * 1000).toISOString() };
+}
+
+/** Validate an admin panel token; returns the admin id or null when invalid. */
+export function verifyAdminToken(token: string): { adminId: string } | null {
+  try {
+    const decoded = jwt.verify(token, getJwtSecret(), {
+      algorithms: ['HS256'],
+    }) as jwt.JwtPayload & { scope?: string; adminId?: string };
+    if (decoded.scope !== 'admin' || typeof decoded.adminId !== 'string' || !decoded.adminId) {
+      return null;
+    }
+    // Tokens issued for a previous ADMIN_ID stop working after the env changes.
+    const { adminId } = getAdminCredentials();
+    if (!adminId || decoded.adminId !== adminId) return null;
+    return { adminId: decoded.adminId };
+  } catch {
+    return null;
+  }
 }

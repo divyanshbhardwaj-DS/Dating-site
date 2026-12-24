@@ -16,7 +16,6 @@ export interface UserProfile {
   cover_url?: string | null;
   verified?: boolean;
   onboarded: boolean;
-  role?: 'admin' | 'user';
   created_at: string;
   updated_at: string;
 }
@@ -340,35 +339,67 @@ export function resolveMediaUrl(url?: string | null): string {
   return `${apiRoot}${url.startsWith('/') ? '' : '/'}${url}`;
 }
 
-import { AUTH_EXPIRED_EVENT, AUTH_TOKEN_KEY } from '../lib/auth-storage';
+import {
+  ADMIN_EXPIRED_EVENT,
+  ADMIN_TOKEN_KEY,
+  AUTH_EXPIRED_EVENT,
+  AUTH_TOKEN_KEY,
+} from '../lib/auth-storage';
 
 export function getStoredToken(): string {
   return localStorage.getItem(AUTH_TOKEN_KEY) || '';
 }
 
-export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const token = getStoredToken();
-  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
+export function getAdminToken(): string {
+  return localStorage.getItem(ADMIN_TOKEN_KEY) || '';
+}
+
+export function setAdminToken(token: string): void {
+  localStorage.setItem(ADMIN_TOKEN_KEY, token);
+}
+
+export function clearAdminToken(): void {
+  localStorage.removeItem(ADMIN_TOKEN_KEY);
+}
+
+export interface RequestOptions extends RequestInit {
+  /**
+   * Which bearer token to send: the normal user session (default), the admin
+   * panel session, or none at all (public endpoints such as admin login).
+   */
+  auth?: 'user' | 'admin' | 'none';
+}
+
+export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const { auth = 'user', ...fetchOptions } = options;
+  const token =
+    auth === 'admin' ? getAdminToken() : auth === 'user' ? getStoredToken() : '';
+  const isFormData = typeof FormData !== 'undefined' && fetchOptions.body instanceof FormData;
   const headers: Record<string, string> = {
     ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
-    ...(options.headers as Record<string, string> | undefined),
+    ...(fetchOptions.headers as Record<string, string> | undefined),
   };
   if (token) headers.Authorization = `Bearer ${token}`;
 
   let res: Response;
   try {
-    res = await fetch(`${getApiBaseUrl()}${path}`, { ...options, headers });
+    res = await fetch(`${getApiBaseUrl()}${path}`, { ...fetchOptions, headers });
   } catch {
     throw new ApiError(0, 'NETWORK_ERROR', 'Could not reach the server. Check your connection.');
   }
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    if (res.status === 401 && token && typeof window !== 'undefined') {
+    if (res.status === 401 && auth === 'user' && token && typeof window !== 'undefined') {
       // The stored JWT is no longer valid (expired user, rotated secret, etc.).
       // Clear it and let AuthProvider reset the UI session.
       localStorage.removeItem(AUTH_TOKEN_KEY);
       window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+    }
+    if (res.status === 401 && auth === 'admin' && token && typeof window !== 'undefined') {
+      // Admin session expired or the server credentials changed — back to login.
+      localStorage.removeItem(ADMIN_TOKEN_KEY);
+      window.dispatchEvent(new Event(ADMIN_EXPIRED_EVENT));
     }
     throw new ApiError(
       res.status,
@@ -602,16 +633,25 @@ export const ApiClient = {
     });
   },
 
-  // --- Admin: UPI configuration + payment review ---
+  // --- Admin panel login + admin-only endpoints (separate admin session) ---
+
+  adminLogin(adminId: string, password: string) {
+    return request<{ token: string; expiresAt: string; admin: { id: string } }>('/admin/login', {
+      method: 'POST',
+      body: JSON.stringify({ adminId, password }),
+      auth: 'none',
+    });
+  },
 
   getUpiConfig() {
-    return request<{ config: UpiAdminConfig }>('/admin/payments/config');
+    return request<{ config: UpiAdminConfig }>('/admin/payments/config', { auth: 'admin' });
   },
 
   setUpiConfig(input: { vpa: string; accountHolderName: string; qrImageDataUrl?: string | null }) {
     return request<{ config: UpiAdminConfig }>('/admin/payments/config', {
       method: 'PUT',
       body: JSON.stringify(input),
+      auth: 'admin',
     });
   },
 
@@ -624,13 +664,13 @@ export const ApiClient = {
     return request<{
       orders: PaymentOrder[];
       pagination: { page: number; limit: number; total: number; totalPages: number; hasMore: boolean };
-    }>(`/admin/payments/orders${query ? `?${query}` : ''}`);
+    }>(`/admin/payments/orders${query ? `?${query}` : ''}`, { auth: 'admin' });
   },
 
   verifyPaymentOrder(orderId: string) {
     return request<{ order: PaymentOrder; credit: CreditOutcome }>(
       `/admin/payments/orders/${orderId}/verify`,
-      { method: 'POST' }
+      { method: 'POST', auth: 'admin' }
     );
   },
 
@@ -638,13 +678,14 @@ export const ApiClient = {
     return request<{ order: PaymentOrder }>(`/admin/payments/orders/${orderId}/reject`, {
       method: 'POST',
       body: JSON.stringify({ reason: reason || '' }),
+      auth: 'admin',
     });
   },
 
   retryPaymentCredit(orderId: string) {
     return request<{ order: PaymentOrder; credit: CreditOutcome }>(
       `/admin/payments/orders/${orderId}/retry-credit`,
-      { method: 'POST' }
+      { method: 'POST', auth: 'admin' }
     );
   },
 
@@ -663,6 +704,7 @@ export const ApiClient = {
     }>('/admin/payments/reconcile', {
       method: 'POST',
       body: JSON.stringify({ csv }),
+      auth: 'admin',
     });
   },
 

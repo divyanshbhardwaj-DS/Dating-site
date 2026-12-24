@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { adminLogin } from '../controllers/adminAuth.controller.js';
 import {
   getConfig,
   listOrders,
@@ -9,12 +10,17 @@ import {
   retryCredit,
   verifyOrder,
 } from '../controllers/payment.controller.js';
-import { authenticate } from '../middleware/auth.middleware.js';
 import { requireAdmin } from '../middleware/admin.middleware.js';
+import { adminLoginLimiter } from '../middleware/rateLimit.middleware.js';
 import { validateBody } from '../middleware/validation.middleware.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
 const router = Router();
+
+const adminLoginSchema = z.object({
+  adminId: z.string().min(1).max(128),
+  password: z.string().min(1).max(256),
+});
 
 const upiConfigSchema = z.object({
   vpa: z.string().min(3).max(256),
@@ -30,16 +36,20 @@ const reconcileSchema = z.object({
   csv: z.string().min(1).max(1_800_000),
 });
 
-router.use(authenticate, requireAdmin);
+// Public: exchange ADMIN_ID + ADMIN_PASSWORD for a short-lived admin token.
+router.post('/login', adminLoginLimiter, validateBody(adminLoginSchema), asyncHandler(adminLogin));
 
-router.get('/config', asyncHandler(getConfig));
-router.put('/config', validateBody(upiConfigSchema), asyncHandler(putConfig));
+// Everything below requires the admin token (regular user JWTs are rejected).
+router.use(requireAdmin);
 
-router.get('/orders', asyncHandler(listOrders));
-router.post('/orders/:orderId/verify', asyncHandler(verifyOrder));
-router.post('/orders/:orderId/reject', validateBody(rejectSchema), asyncHandler(rejectOrder));
-router.post('/orders/:orderId/retry-credit', asyncHandler(retryCredit));
+router.get('/payments/config', asyncHandler(getConfig));
+router.put('/payments/config', validateBody(upiConfigSchema), asyncHandler(putConfig));
 
-router.post('/reconcile', validateBody(reconcileSchema), asyncHandler(reconcile));
+router.get('/payments/orders', asyncHandler(listOrders));
+router.post('/payments/orders/:orderId/verify', asyncHandler(verifyOrder));
+router.post('/payments/orders/:orderId/reject', validateBody(rejectSchema), asyncHandler(rejectOrder));
+router.post('/payments/orders/:orderId/retry-credit', asyncHandler(retryCredit));
+
+router.post('/payments/reconcile', validateBody(reconcileSchema), asyncHandler(reconcile));
 
 export default router;

@@ -1,6 +1,5 @@
 import { randomBytes } from 'node:crypto';
 import mongoose, { type ClientSession } from 'mongoose';
-import { Types } from 'mongoose';
 import QRCode from 'qrcode';
 import { AppError } from '../errors.js';
 import { PaymentOrderModel, type PaymentOrder, type PaymentOrderDocument } from '../models/PaymentOrder.js';
@@ -227,7 +226,7 @@ export async function upsertUpiConfig(
 
   const config = await UpiConfigModel.findByIdAndUpdate(
     UPI_CONFIG_ID,
-    { $set: { vpa, accountHolderName, updatedBy: new Types.ObjectId(adminId), ...qrUpdate } },
+    { $set: { vpa, accountHolderName, updatedBy: adminId, ...qrUpdate } },
     { upsert: true, new: true, setDefaultsOnInsert: true }
   );
   return config;
@@ -493,7 +492,7 @@ async function performCredit(
   if (opts.claim) {
     const claimed = await PaymentOrderModel.findOneAndUpdate(
       { _id: (order as any)._id, creditedAt: null },
-      { $set: { creditedAt: now, creditedBy: new Types.ObjectId(adminId) } },
+      { $set: { creditedAt: now, creditedBy: adminId } },
       session ? { new: true, session } : { new: true }
     );
     if (!claimed) {
@@ -615,7 +614,7 @@ export async function adminVerifyOrder(orderId: string, adminId: string) {
       $set: {
         status: 'verified',
         reviewedAt: new Date(),
-        reviewedBy: new Types.ObjectId(adminId),
+        reviewedBy: adminId,
         rejectReason: null,
       },
     },
@@ -668,7 +667,7 @@ export async function adminRejectOrder(orderId: string, adminId: string, reason:
         $set: {
           status: 'rejected',
           reviewedAt: new Date(),
-          reviewedBy: new Types.ObjectId(adminId),
+          reviewedBy: adminId,
           rejectReason: cleanReason,
           rejectedUtr: '$utr',
           utr: null,
@@ -738,7 +737,7 @@ export async function adminRetryCredit(orderId: string, adminId: string) {
       status: 'verified',
       $or: [{ retryClaimedAt: null }, { retryClaimedAt: { $lt: cutoff } }],
     },
-    { $set: { retryClaimedAt: new Date(), retryClaimedBy: new Types.ObjectId(adminId) } },
+    { $set: { retryClaimedAt: new Date(), retryClaimedBy: adminId } },
     { new: true }
   );
   if (!claimed) {

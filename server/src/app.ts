@@ -69,7 +69,7 @@ export function createApp() {
   app.use('/api/posts', postsRoutes);
   app.use('/api/wallet', walletRoutes);
   app.use('/api/payments', paymentLimiter, paymentRoutes);
-  app.use('/api/admin/payments', paymentLimiter, adminRoutes);
+  app.use('/api/admin', paymentLimiter, adminRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

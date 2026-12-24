@@ -92,18 +92,16 @@ function AppShell({ children }: { children: React.ReactNode }) {
               <Wallet size={15} />
               <span className="hidden sm:inline">Wallet</span>
             </Link>
-            {profile?.role === 'admin' && (
-              <Link
-                to="/admin"
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm transition ${
-                  onAdmin ? 'bg-primary/20 text-white' : 'text-white/55 hover:text-white hover:bg-white/5'
-                }`}
-                title="Payments admin"
-              >
-                <ShieldCheck size={15} />
-                <span className="hidden sm:inline">Admin</span>
-              </Link>
-            )}
+            <Link
+              to="/admin"
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm transition ${
+                onAdmin ? 'bg-primary/20 text-white' : 'text-white/55 hover:text-white hover:bg-white/5'
+              }`}
+              title="Payments admin"
+            >
+              <ShieldCheck size={15} />
+              <span className="hidden sm:inline">Admin</span>
+            </Link>
           </nav>
 
           <div className="flex-1" />
@@ -204,7 +202,9 @@ export default function App() {
         <Route path="/chat" element={<ProtectedPage><Page><Chat /></Page></ProtectedPage>} />
         <Route path="/chat/:conversationId" element={<ProtectedPage><Page><Chat /></Page></ProtectedPage>} />
         <Route path="/wallet" element={<ProtectedPage><Page><WalletPage /></Page></ProtectedPage>} />
-        <Route path="/admin" element={<ProtectedPage><Page><AdminPage /></Page></ProtectedPage>} />
+        {/* Admin panel is standalone: gated by its own ADMIN_ID + ADMIN_PASSWORD
+            sign-in, independent of the regular user account session. */}
+        <Route path="/admin" element={<Page><AdminPage /></Page>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

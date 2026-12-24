@@ -4,9 +4,8 @@ import { Schema, model, type HydratedDocument, type InferSchemaType } from 'mong
  * Singleton UPI collection configuration for manual QR payments.
  *
  * Only the configured VPA, payee name and (optional) reference QR image are
- * stored here — never any admin credentials. Admin accounts are identified by
- * the User.role field / ADMIN_EMAILS environment variable, not by anything
- * stored in this document.
+ * stored here — never any admin credentials. Admin panel access is handled
+ * separately by the server-only ADMIN_ID / ADMIN_PASSWORD environment pair.
  */
 const upiConfigSchema = new Schema(
   {
@@ -15,7 +14,7 @@ const upiConfigSchema = new Schema(
     accountHolderName: { type: String, required: true, trim: true, maxlength: 100 },
     /** Optional existing account QR image (data URL) kept for admin reference. */
     qrImageDataUrl: { type: String, default: null },
-    updatedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    updatedBy: { type: String, default: null },
   },
   {
     timestamps: true,

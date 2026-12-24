@@ -61,7 +61,9 @@ The server loads the repository-root `.env` first, then `server/.env` (if presen
 | `MAX_VOICE_MB` | `10` | Voice note max |
 | `MAX_DOCUMENT_MB` | `10` | Document max |
 | `SIGNUP_BONUS_COINS` | `100` | One-time welcome coins |
-| `ADMIN_EMAILS` | — | Comma-separated admin emails; these accounts can access the payments admin (`/api/admin/payments/*`) |
+| `ADMIN_ID` | — | Admin panel login ID for `/admin` (server-only, never stored in the database) |
+| `ADMIN_PASSWORD` | — | Admin panel password paired with `ADMIN_ID` (server-only; use a long random value) |
+| `ADMIN_SESSION_HOURS` | `12` | Admin panel session lifetime in hours (clamped 1–72) |
 | `PAYMENT_ORDER_TTL_MINUTES` | `30` | How long a pending UPI payment order stays payable (clamped 5–1440) |
 | `UPI_VPA` | — | First-run seed for the collection UPI ID; applied only until a config is saved from `/admin` |
 | `UPI_PAYEE_NAME` | — | First-run seed for the account holder / merchant name shown under the QR (set both together) |
@@ -182,8 +184,11 @@ Access rules: the owner can always access/delete their media; `profile`, `cover`
 
 Order lifecycle: `pending → verified | rejected | expired`. Coins are credited only from the admin endpoints below, exactly once: a conditional update claims `creditedAt` (null → date) before the wallet `$inc`, guarded by a partial unique index on `utr` and a wallet transaction keyed by `orderRef`. On MongoDB Atlas (replica set) the claim, wallet increment, purchase record and transaction commit in one transaction; on a standalone dev `mongod` the same atomic operations run sequentially.
 
-### Admin payments (`ADMIN_EMAILS` / `User.role === 'admin'`)
+### Admin payments (separate admin login: `ADMIN_ID` / `ADMIN_PASSWORD`)
 
+The admin panel has its own login, independent of normal user accounts: `POST /api/admin/login` with `{ adminId, password }` checks the server-only `ADMIN_ID` / `ADMIN_PASSWORD` environment pair and returns a short-lived admin token (`ADMIN_SESSION_HOURS`, default 12h). Every route below requires `Authorization: Bearer <admin-token>`; regular user JWTs are rejected with `401`.
+
+- `POST /api/admin/login` — `{ adminId, password }` → `{ token, expiresAt, admin: { id } }` (rate-limited to 10 attempts / 15 min)
 - `GET|PUT /api/admin/payments/config` — UPI VPA, account holder name and optional reference QR image (data URL). No admin credentials are stored or returned.
 - `GET /api/admin/payments/orders?status=&page=&limit=` — review queue with customer emails
 - `POST /api/admin/payments/orders/:orderId/verify` — confirms the bank credit and credits coins exactly once

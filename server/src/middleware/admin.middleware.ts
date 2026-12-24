@@ -1,44 +1,39 @@
 import type { NextFunction, Request, Response } from 'express';
 import { AppError } from '../errors.js';
-import { UserModel } from '../models/User.js';
-import { isAdminEmail } from '../services/profile.service.js';
+import { verifyAdminToken } from '../utils/jwt.js';
 
 declare global {
   namespace Express {
     interface Request {
-      admin?: { id: string; email: string };
+      admin?: { id: string };
     }
   }
 }
 
 /**
- * Admin identities come from environment configuration only — no credentials
- * are ever stored in payment documents or exposed through the API:
- *  - `User.role === 'admin'` (persistent), or
- *  - an email listed in the comma-separated `ADMIN_EMAILS` env variable
- *    (promoted to `role: 'admin'` on first admin request).
- *
- * Must run after `authenticate`.
+ * Admin panel access is a separate, short-lived session obtained from
+ * `POST /api/admin/login` using the server-only `ADMIN_ID` + `ADMIN_PASSWORD`
+ * environment variables. Regular user JWTs are never accepted here, and no
+ * admin credentials are stored in the database or returned by other APIs.
  */
-export async function requireAdmin(req: Request, _res: Response, next: NextFunction): Promise<void> {
+export function requireAdmin(req: Request, _res: Response, next: NextFunction): void {
   try {
-    const user = await UserModel.findById(req.user!.id).select('email role').lean();
-    if (!user) {
-      throw new AppError(401, 'UNAUTHORIZED', 'Please sign in again.');
+    const header = req.headers.authorization || '';
+    if (!header.startsWith('Bearer ')) {
+      throw new AppError(401, 'ADMIN_AUTH_REQUIRED', 'Admin sign-in required.');
     }
 
-    const email = String(user.email || '').toLowerCase();
-    const listedInEnv = isAdminEmail(email);
-
-    if (user.role !== 'admin' && !listedInEnv) {
-      throw new AppError(403, 'FORBIDDEN', 'Admin access is required for this action.');
+    const token = header.slice('Bearer '.length).trim();
+    const payload = token ? verifyAdminToken(token) : null;
+    if (!payload) {
+      throw new AppError(
+        401,
+        'ADMIN_SESSION_INVALID',
+        'Admin session is invalid or expired. Please sign in again.'
+      );
     }
 
-    if (user.role !== 'admin' && listedInEnv) {
-      await UserModel.updateOne({ _id: user._id }, { $set: { role: 'admin' } });
-    }
-
-    req.admin = { id: String(user._id), email };
+    req.admin = { id: payload.adminId };
     next();
   } catch (err) {
     next(err);

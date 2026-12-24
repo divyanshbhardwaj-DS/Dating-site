@@ -174,7 +174,7 @@ Connect with `io(socketBaseUrl, { auth: { token: jwt } })`. Unauthenticated sock
 
 ## Notes and Limitations
 
-- Payments are manual UPI QR transfers with admin verification — there is no payment gateway. A QR code, screenshot or UTR is never treated as proof of payment; coins are credited only after the bank statement is matched, and crediting is atomic/exactly-once. Admin identities come from `ADMIN_EMAILS` / `User.role`; set that before accepting real money.
+- Payments are manual UPI QR transfers with admin verification — there is no payment gateway. A QR code, screenshot or UTR is never treated as proof of payment; coins are credited only after the bank statement is matched, and crediting is atomic/exactly-once. Admin panel access uses a separate login (`ADMIN_ID` / `ADMIN_PASSWORD` server env vars, short-lived admin token); normal user accounts cannot open `/admin`. Set those before accepting real money.
 - Password reset isn't wired to an email provider; users see an explanatory message.
 - Video calls use public STUN servers and peer-to-peer media; add a TURN server for restrictive NATs. Camera/microphone require HTTPS (or localhost).
 - Single-instance realtime: if you scale the backend beyond one instance, add a Socket.IO adapter (e.g. Redis) and sticky sessions, and move rate-limit/signed-URL caches to shared storage.

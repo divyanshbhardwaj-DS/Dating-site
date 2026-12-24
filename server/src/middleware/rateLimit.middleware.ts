@@ -32,6 +32,19 @@ export const socialLimiter = rateLimit({
   message: { error: 'RATE_LIMITED', message: 'Too many actions. Please slow down and try again later.' },
 });
 
+/** Admin panel login attempts — strict to slow down password guessing. */
+export const adminLoginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: isTest,
+  message: {
+    error: 'RATE_LIMITED',
+    message: 'Too many admin login attempts. Please try again later.',
+  },
+});
+
 /** Payment actions (order creation, UTR submission, admin review) — stricter. */
 export const paymentLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,

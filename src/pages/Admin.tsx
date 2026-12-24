@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
+  ArrowLeft,
   BadgeCheck,
   CheckCircle2,
   ClipboardList,
   Image as ImageIcon,
   Loader2,
+  LogOut,
   RefreshCw,
   Save,
   ShieldCheck,
+  Sparkles,
   Upload,
   Wallet as WalletIcon,
   XCircle,
@@ -16,11 +20,15 @@ import {
 import {
   ApiClient,
   ApiError,
+  clearAdminToken,
+  getAdminToken,
+  setAdminToken,
   type PaymentOrder,
   type PaymentOrderStatus,
   type UpiAdminConfig,
 } from '../api/client';
-import { useAuth } from '../auth/useAuth';
+import { ADMIN_EXPIRED_EVENT } from '../lib/auth-storage';
+import SiteFooter from '../components/SiteFooter';
 import { formatCoins, formatDateTime, formatPrice } from '../lib/format';
 
 const STATUS_FILTERS: Array<{ value: '' | PaymentOrderStatus; label: string }> = [
@@ -47,38 +55,197 @@ const STATUS_LABELS: Record<string, string> = {
 
 const MAX_REFERENCE_QR_BYTES = 600 * 1024;
 
+/**
+ * Admin entry point: the panel is gated by its own admin ID + password
+ * (ADMIN_ID / ADMIN_PASSWORD on the server) and a short-lived admin token,
+ * stored separately from the normal user login.
+ */
 export default function Admin() {
-  const { profile } = useAuth();
-  const isAuthorized = profile?.role === 'admin';
+  const [token, setToken] = useState<string>(() => getAdminToken());
 
-  if (!isAuthorized) {
-    return (
-      <div className="max-w-3xl mx-auto px-4 py-16">
-        <div className="glass-panel p-8 text-center">
-          <ShieldCheck size={30} className="mx-auto text-primary" />
-          <h1 className="mt-4 font-display text-2xl font-extrabold">Admin access required</h1>
-          <p className="mt-2 text-sm text-white/55">
-            This account is not an administrator. Admin identities are configured on the server (via the{' '}
-            <span className="font-mono text-white/75">ADMIN_EMAILS</span> environment variable or the{' '}
-            <span className="font-mono text-white/75">role</span> field) and cannot be self-assigned from the app.
-          </p>
-        </div>
-      </div>
-    );
+  useEffect(() => {
+    const onExpired = () => setToken('');
+    window.addEventListener(ADMIN_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(ADMIN_EXPIRED_EVENT, onExpired);
+  }, []);
+
+  if (!token) {
+    return <AdminLogin onSuccess={(value) => setToken(value)} />;
+  }
+
+  function handleSignOut() {
+    clearAdminToken();
+    setToken('');
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
-      <header>
-        <h1 className="font-display text-2xl font-extrabold gradient-text">Payments admin</h1>
-        <p className="mt-1 text-sm text-white/50">
-          Configure the UPI collection account, reconcile bank statements and credit coins manually.
-        </p>
+    <div className="min-h-[100dvh] w-full bg-bg-luxury text-white flex flex-col relative overflow-hidden">
+      <div className="pointer-events-none absolute -top-40 -left-32 w-[520px] h-[520px] rounded-full bg-primary/20 blur-[140px]" />
+      <div className="pointer-events-none absolute top-1/3 -right-40 w-[520px] h-[520px] rounded-full bg-accent/15 blur-[140px]" />
+
+      <header className="relative z-10 border-b border-white/10 bg-surface-dark/70 backdrop-blur-xl">
+        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+          <Link to="/" className="flex items-center gap-2" aria-label="Mingloo home">
+            <Sparkles className="text-primary" size={18} />
+            <span className="font-display font-bold gradient-text">Mingloo</span>
+            <span className="ml-1 text-[10px] uppercase tracking-[0.18em] px-2 py-0.5 rounded-full border border-primary/40 bg-primary/15 text-white/80">
+              Admin
+            </span>
+          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              to="/home"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs text-white/65 hover:text-white border border-white/10 hover:border-white/25 transition"
+            >
+              <ArrowLeft size={13} />
+              Open app
+            </Link>
+            <button
+              onClick={handleSignOut}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs text-white/65 hover:text-red-200 border border-white/10 hover:border-red-400/40 transition"
+            >
+              <LogOut size={13} />
+              Sign out
+            </button>
+          </div>
+        </div>
       </header>
 
-      <UpiConfigPanel />
-      <ReconcilePanel />
-      <OrdersPanel />
+      <main className="relative z-10 flex-1">
+        <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
+          <header>
+            <h1 className="font-display text-2xl font-extrabold gradient-text">Payments admin</h1>
+            <p className="mt-1 text-sm text-white/50">
+              Configure the UPI collection account, reconcile bank statements and credit coins manually.
+            </p>
+          </header>
+
+          <UpiConfigPanel />
+          <ReconcilePanel />
+          <OrdersPanel />
+        </div>
+      </main>
+
+      <SiteFooter compact />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Admin sign-in (separate admin ID + password, never a normal user account)
+// ---------------------------------------------------------------------------
+
+function AdminLogin({ onSuccess }: { onSuccess: (token: string) => void }) {
+  const [adminId, setAdminId] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    setError(null);
+    setBusy(true);
+    try {
+      const res = await ApiClient.adminLogin(adminId.trim(), password);
+      setAdminToken(res.token);
+      onSuccess(res.token);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not sign in to the admin panel.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="min-h-[100dvh] w-full bg-bg-luxury text-white flex flex-col relative overflow-hidden">
+      <div className="pointer-events-none absolute -top-40 -left-32 w-[520px] h-[520px] rounded-full bg-primary/25 blur-[140px]" />
+      <div className="pointer-events-none absolute top-1/3 -right-40 w-[520px] h-[520px] rounded-full bg-accent/20 blur-[140px]" />
+
+      <header className="relative z-10 max-w-6xl mx-auto w-full px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
+        <Link to="/" className="flex items-center gap-2" aria-label="Mingloo home">
+          <Sparkles className="text-primary" size={20} />
+          <span className="font-display font-bold gradient-text">Mingloo</span>
+        </Link>
+        <Link
+          to="/home"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs text-white/80 hover:text-white border border-white/10 hover:border-white/25 transition"
+        >
+          <ArrowLeft size={13} />
+          Back to app
+        </Link>
+      </header>
+
+      <main className="relative z-10 flex-1 flex items-center justify-center px-4 py-10">
+        <form onSubmit={handleSubmit} className="glass-panel w-full max-w-sm p-6">
+          <div className="w-11 h-11 rounded-2xl bg-primary/15 border border-primary/30 flex items-center justify-center">
+            <ShieldCheck size={20} className="text-primary" />
+          </div>
+          <h1 className="mt-4 font-display text-2xl font-extrabold">Admin sign in</h1>
+          <p className="mt-1 text-xs text-white/50">
+            Use the admin ID and password configured on the server (
+            <span className="font-mono text-white/70">ADMIN_ID</span> /{' '}
+            <span className="font-mono text-white/70">ADMIN_PASSWORD</span>). Your normal app account
+            cannot open this panel.
+          </p>
+
+          <div className="mt-5 space-y-4">
+            <div>
+              <label
+                htmlFor="admin-id"
+                className="text-xs uppercase tracking-[0.18em] text-white/45"
+              >
+                Admin ID
+              </label>
+              <input
+                id="admin-id"
+                value={adminId}
+                onChange={(event) => setAdminId(event.target.value)}
+                placeholder="Admin ID"
+                autoComplete="username"
+                autoFocus
+                className="mt-2 w-full px-3.5 py-3 rounded-xl bg-black/30 border border-white/12 text-sm text-white placeholder:text-white/30 focus:border-primary/60 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="admin-password"
+                className="text-xs uppercase tracking-[0.18em] text-white/45"
+              >
+                Password
+              </label>
+              <input
+                id="admin-password"
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="Password"
+                autoComplete="current-password"
+                className="mt-2 w-full px-3.5 py-3 rounded-xl bg-black/30 border border-white/12 text-sm text-white placeholder:text-white/30 focus:border-primary/60 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          {error && (
+            <div className="mt-4 px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/30 text-sm text-red-200 flex items-start gap-2">
+              <AlertTriangle size={15} className="mt-0.5 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={busy || !adminId.trim() || !password}
+            className="mt-5 w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-gradient-to-r from-primary to-accent text-sm font-semibold shadow-lg shadow-primary/20 hover:opacity-95 disabled:opacity-50 transition"
+          >
+            {busy && <Loader2 size={15} className="animate-spin" />}
+            Sign in to admin
+          </button>
+        </form>
+      </main>
+
+      <SiteFooter />
     </div>
   );
 }
