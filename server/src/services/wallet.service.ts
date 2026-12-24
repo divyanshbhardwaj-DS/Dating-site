@@ -26,6 +26,17 @@ const DEFAULT_GIFTS = [
 
 const DEFAULT_PLANS = [
   {
+    _id: 'test-1',
+    name: 'Test Pack (₹1)',
+    description: '₹1 test top-up to verify UPI payments end to end.',
+    coins: 1,
+    bonusCoins: 0,
+    priceCents: 100,
+    currency: 'inr',
+    interval: 'one_time' as const,
+    sortOrder: 0,
+  },
+  {
     _id: 'coins-500',
     name: 'Starter Pack',
     description: 'A quick coin top-up for everyday gifts.',
