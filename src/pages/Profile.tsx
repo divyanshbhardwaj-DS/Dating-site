@@ -327,12 +327,34 @@ export default function Profile() {
   async function handleCopyLink() {
     if (!user) return;
     setMenuOpen(false);
+    const link = `${window.location.origin}/profile/${user.id}`;
+    let copied = false;
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}/profile/${user.id}`);
-      setToast('Profile link copied.');
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(link);
+        copied = true;
+      }
     } catch {
-      setToast('Could not copy the profile link in this browser.');
+      copied = false;
     }
+    if (!copied) {
+      const input = document.createElement('textarea');
+      input.value = link;
+      input.setAttribute('readonly', '');
+      input.style.position = 'fixed';
+      input.style.opacity = '0';
+      document.body.appendChild(input);
+      input.select();
+      try {
+        copied = document.execCommand('copy');
+      } catch {
+        copied = false;
+      }
+      document.body.removeChild(input);
+    }
+    setToast(
+      copied ? 'Profile link copied.' : 'Could not copy the profile link in this browser.'
+    );
   }
 
   const handlePostCreated = useCallback((post: Post) => {
@@ -451,8 +473,8 @@ export default function Profile() {
       </div>
 
       {/* Profile header */}
-      <section className="mt-4 overflow-hidden rounded-[28px] border border-white/10 bg-surface-dark/70 shadow-[0_30px_80px_-40px_rgba(0,0,0,0.95)]">
-        <div className="relative h-40 w-full overflow-hidden bg-gradient-to-br from-primary/40 via-fuchsia-500/20 to-accent/35 sm:h-56 lg:h-64">
+      <section className="mt-4 rounded-[28px] border border-white/10 bg-surface-dark/70 shadow-[0_30px_80px_-40px_rgba(0,0,0,0.95)]">
+        <div className="relative h-40 w-full overflow-hidden rounded-t-[27px] bg-gradient-to-br from-primary/40 via-fuchsia-500/20 to-accent/35 sm:h-56 lg:h-64">
           {user.cover_url ? (
             <img
               src={user.cover_url}
@@ -508,7 +530,7 @@ export default function Profile() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+            <div className="relative flex flex-wrap items-center gap-2 sm:justify-end" ref={menuRef}>
               {isSelf ? (
                 <>
                   <Link
@@ -565,7 +587,7 @@ export default function Profile() {
                 </>
               )}
 
-              <div className="relative" ref={menuRef}>
+              <div>
                 <button
                   type="button"
                   onClick={() => setMenuOpen((open) => !open)}
@@ -576,11 +598,12 @@ export default function Profile() {
                 >
                   <MoreHorizontal size={18} />
                 </button>
-                {menuOpen && (
-                  <div
-                    role="menu"
-                    className="absolute right-0 z-30 mt-2 w-56 overflow-hidden rounded-2xl border border-white/10 bg-surface-dark p-1.5 shadow-2xl"
-                  >
+              </div>
+              {menuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 top-full z-40 mt-2 w-56 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-white/10 bg-surface-dark p-1.5 shadow-2xl"
+                >
                     <button
                       type="button"
                       role="menuitem"
@@ -652,7 +675,6 @@ export default function Profile() {
                     )}
                   </div>
                 )}
-              </div>
             </div>
           </div>
 
