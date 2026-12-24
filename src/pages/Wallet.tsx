@@ -152,7 +152,7 @@ export default function Wallet() {
     setSuccess(null);
     try {
       await ApiClient.cancelSubscription(subscription.id);
-      setSuccess('Subscription cancelled. You will not receive further renewals.');
+      setSuccess('Subscription cancelled.');
       await loadWallet();
     } catch (err: any) {
       setError(err?.message || 'Could not cancel subscription.');
@@ -203,7 +203,7 @@ export default function Wallet() {
             <div className="mt-3">
               <p className="font-display text-xl font-bold">{subscription.plan_name || subscription.plan_id}</p>
               <p className="mt-1 text-sm text-white/50 capitalize">
-                {subscription.plan_interval || subscription.plan_id} · renews{' '}
+                {subscription.plan_interval || subscription.plan_id} · active until{' '}
                 {formatDateTime(subscription.current_period_end)}
               </p>
               <button

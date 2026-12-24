@@ -50,6 +50,7 @@ export default function UpiPaymentModal({ order, onClose, onOrderChange, onSubmi
   const isPending = order.status === 'pending';
   const awaitingVerification = isPending && Boolean(order.utr);
   const countdown = useCountdown(order.expires_at, isPending);
+  const cleanedUtr = utr.replace(/\s+/g, '').toUpperCase();
 
   const refresh = useCallback(async () => {
     setChecking(true);
@@ -90,14 +91,13 @@ export default function UpiPaymentModal({ order, onClose, onOrderChange, onSubmi
     event.preventDefault();
     if (submitting) return;
     setError(null);
-    const cleaned = utr.replace(/\s+/g, '').toUpperCase();
-    if (cleaned.length < 10) {
+    if (cleanedUtr.length < 10) {
       setError('Enter the full UTR / transaction reference from your payment app.');
       return;
     }
     setSubmitting(true);
     try {
-      const res = await ApiClient.submitPaymentUtr(order.id, cleaned);
+      const res = await ApiClient.submitPaymentUtr(order.id, cleanedUtr);
       onOrderChange(res.order);
       onSubmitted?.();
     } catch (err) {
@@ -106,6 +106,11 @@ export default function UpiPaymentModal({ order, onClose, onOrderChange, onSubmi
       setSubmitting(false);
     }
   }
+
+  // Allow fixing a typo while the order is still pending: once an admin
+  // verifies or rejects it the backend locks the order.
+  const sameUtrAsSubmitted = Boolean(order.utr) && cleanedUtr === order.utr;
+  const submitDisabled = submitting || (awaitingVerification && sameUtrAsSubmitted);
 
   const amountLabel = formatPrice(order.amount_cents, order.currency);
 
@@ -272,11 +277,15 @@ export default function UpiPaymentModal({ order, onClose, onOrderChange, onSubmi
               <div className="mt-3 flex items-center gap-2">
                 <button
                   type="submit"
-                  disabled={submitting || awaitingVerification}
+                  disabled={submitDisabled}
                   className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-gradient-to-r from-primary to-accent text-sm font-semibold shadow-lg shadow-primary/20 hover:opacity-95 disabled:opacity-50 transition"
                 >
                   {submitting && <Loader2 size={15} className="animate-spin" />}
-                  {awaitingVerification ? 'UTR submitted' : 'Submit UTR'}
+                  {awaitingVerification
+                    ? sameUtrAsSubmitted
+                      ? 'UTR submitted'
+                      : 'Update UTR'
+                    : 'Submit UTR'}
                 </button>
                 <button
                   type="button"

@@ -641,7 +641,20 @@ export async function adminVerifyOrder(orderId: string, adminId: string) {
   const credit = await creditVerifiedOrder(order, plan, adminId);
   const fresh = await PaymentOrderModel.findById(order._id).lean();
 
+  if (credit.credited) emitCreditEvents(String(order.userId), credit);
+
   return { order: serializePaymentOrder(fresh ?? order), credit };
+}
+
+/** Push a completed credit to the buyer's open tabs (wallet, subscription, order list). */
+function emitCreditEvents(userId: string, credit: CreditOutcome): void {
+  emitToUser(userId, 'wallet:updated', {
+    balance: credit.wallet?.balance ?? 0,
+    reason: 'payment_verified',
+  });
+  if (credit.subscription) {
+    emitToUser(userId, 'subscription:updated', { subscription: credit.subscription });
+  }
 }
 
 /** Reject a pending order, keeping the submitted UTR for audit. */
@@ -734,12 +747,7 @@ export async function adminRetryCredit(orderId: string, adminId: string) {
 
   const credit = await performCredit(order, plan, adminId, { claim: false });
   const fresh = await PaymentOrderModel.findById(order._id).lean();
-  if (credit.credited) {
-    emitToUser(String(order.userId), 'wallet:updated', {
-      balance: credit.wallet?.balance ?? 0,
-      reason: 'payment_verified',
-    });
-  }
+  if (credit.credited) emitCreditEvents(String(order.userId), credit);
   return { order: serializePaymentOrder(fresh ?? order), credit };
 }
 
@@ -793,6 +801,8 @@ function parseAmount(raw: unknown): number | null {
   if (raw == null) return null;
   let text = String(raw).trim();
   if (!text) return null;
+  // Dates/timestamps ("18/12/2026", "2026-12-18 10:22") are never amounts.
+  if (/\d{1,4}[/-]\d{1,2}[/-]\d{1,4}/.test(text) || /\d{1,2}:\d{2}/.test(text)) return null;
   text = text.replace(/[()]/g, '').replace(/[^0-9.]/g, '');
   if (!text) return null;
   const value = Number(text);
@@ -801,7 +811,35 @@ function parseAmount(raw: unknown): number | null {
 }
 
 const UTR_HEADER = /utr|reference|transaction\s*id|\bref\b|narration/i;
-const AMOUNT_HEADER = /paid|debit|withdraw|amount|value/i;
+
+/**
+ * Pick the column holding the paid (debit) amount from a bank-statement header.
+ * Outgoing columns are preferred over generic "amount"; date/balance/reference
+ * columns are never chosen (so "Value Date" cannot be mistaken for an amount).
+ */
+function pickAmountColumn(header: string[]): number {
+  const score = (raw: string): number => {
+    const cell = raw.trim();
+    if (!cell) return -1;
+    if (/date|time|balance|narration|description|particular|utr|ref|mode|type|status/i.test(cell)) {
+      return -1;
+    }
+    if (/withdraw|debit|paid|sent/i.test(cell)) return 4;
+    if (/amount|\bamt\b/i.test(cell)) return /credit|deposit/i.test(cell) ? 2 : 3;
+    if (/value/i.test(cell)) return 1;
+    return -1;
+  };
+  let best = -1;
+  let bestScore = 0;
+  header.forEach((cell, index) => {
+    const s = score(cell);
+    if (s > bestScore) {
+      bestScore = s;
+      best = index;
+    }
+  });
+  return best;
+}
 
 interface CsvColumns {
   utrCol: number;
@@ -811,20 +849,17 @@ interface CsvColumns {
 
 function detectCsvColumns(rows: string[][]): CsvColumns {
   const header = rows[0].map((cell) => cell.trim());
-  const looksLikeHeader = header.some((cell) => UTR_HEADER.test(cell)) && header.some((cell) => AMOUNT_HEADER.test(cell));
+  const headerAmountCol = pickAmountColumn(header);
+  const looksLikeHeader = header.some((cell) => UTR_HEADER.test(cell)) && headerAmountCol >= 0;
 
   if (looksLikeHeader) {
     const utrCol = header.findIndex((cell) => UTR_HEADER.test(cell));
-    const amountCol = header.findIndex((cell) => AMOUNT_HEADER.test(cell));
     if (utrCol < 0) {
       throw new AppError(400, 'CSV_NO_UTR_COLUMN', 'Could not find a UTR/reference column in the CSV header.');
     }
-    if (amountCol < 0) {
-      throw new AppError(400, 'CSV_NO_AMOUNT_COLUMN', 'Could not find an amount column in the CSV header.');
-    }
     return {
       utrCol,
-      amountCol,
+      amountCol: headerAmountCol,
       dataRows: rows.slice(1).map((cells, index) => ({ row: index + 2, cells })),
     };
   }
