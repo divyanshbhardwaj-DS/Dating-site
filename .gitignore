@@ -29,6 +29,9 @@ dist-ssr
 !.env.example
 !**/.env.example
 
+# Nested local clone of this repo (not part of the project)
+dating/
+
 # Local runtime data / build caches
 data/
 *.db
