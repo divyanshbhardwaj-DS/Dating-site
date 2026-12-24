@@ -4,7 +4,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import { getAllowedOrigins } from './config/cors.js';
-import { apiLimiter } from './middleware/rateLimit.middleware.js';
+import { apiLimiter, paymentLimiter } from './middleware/rateLimit.middleware.js';
 import { errorHandler, notFoundHandler } from './middleware/error.middleware.js';
 import healthRoutes from './routes/health.routes.js';
 import authRoutes from './routes/auth.routes.js';
@@ -15,6 +15,8 @@ import profileRoutes from './routes/profile.routes.js';
 import usersRoutes from './routes/users.routes.js';
 import postsRoutes from './routes/posts.routes.js';
 import walletRoutes from './routes/wallet.routes.js';
+import paymentRoutes from './routes/payment.routes.js';
+import adminRoutes from './routes/admin.routes.js';
 
 export function createApp() {
   const app = express();
@@ -52,7 +54,9 @@ export function createApp() {
     app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
   }
 
-  app.use(express.json({ limit: '1mb' }));
+  // Raised from 1 MB so admins can upload a bank-statement CSV for
+  // reconciliation; the schema still caps the payload itself.
+  app.use(express.json({ limit: '2mb' }));
 
   app.use('/api', apiLimiter);
   app.use('/api', healthRoutes);
@@ -64,6 +68,8 @@ export function createApp() {
   app.use('/api/users', usersRoutes);
   app.use('/api/posts', postsRoutes);
   app.use('/api/wallet', walletRoutes);
+  app.use('/api/payments', paymentLimiter, paymentRoutes);
+  app.use('/api/admin/payments', paymentLimiter, adminRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

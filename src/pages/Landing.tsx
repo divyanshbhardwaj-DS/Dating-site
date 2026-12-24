@@ -21,7 +21,7 @@ const features = [
   {
     icon: Coins,
     title: 'Top-ups & plans',
-    text: 'Grab a one-time coin pack or subscribe weekly or monthly for recurring coins.',
+    text: 'Grab a one-time coin pack or a weekly/monthly plan — pay by UPI QR, coins land after verification.',
   },
 ];
 

@@ -162,6 +162,26 @@ function normalizeStats(stats?: Partial<UserStats> | null): UserStats {
   };
 }
 
+/**
+ * Admin identities are defined by `User.role === 'admin'` or by the
+ * comma-separated `ADMIN_EMAILS` environment allowlist. No admin credentials
+ * are ever stored in the database or returned by the API.
+ */
+export function isAdminEmail(email: unknown): boolean {
+  const normalized = String(email || '').trim().toLowerCase();
+  if (!normalized) return false;
+  return (process.env.ADMIN_EMAILS || '')
+    .split(',')
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean)
+    .includes(normalized);
+}
+
+/** Effective role for the authenticated owner's own payload. */
+export function resolveRole(user: any): 'admin' | 'user' {
+  return user?.role === 'admin' || isAdminEmail(user?.email) ? 'admin' : 'user';
+}
+
 /** Self profile payload (authenticated owner only). */
 export function serializeProfile(user: any, avatarUrl: string | null, coverUrl: string | null = null) {
   return {
@@ -182,6 +202,7 @@ export function serializeProfile(user: any, avatarUrl: string | null, coverUrl: 
     cover_url: coverUrl,
     verified: Boolean(user.verified),
     onboarded: Boolean(user.onboarded),
+    role: resolveRole(user),
     created_at: toIso(user.createdAt),
     updated_at: toIso(user.updatedAt),
   };

@@ -78,7 +78,7 @@ Free-tier notes: 1 GB Storage, 50 MB max object size (the app caps videos at 50 
    | `SUPABASE_SECRET_KEY` | Supabase secret key (server-only) |
    | `SUPABASE_BUCKET_NAME` | `dating-media` |
 
-   Optional (defaults shown in `.env.example`): `JWT_EXPIRES_IN=7d`, `BCRYPT_ROUNDS=12`, `SUPABASE_SIGNED_UPLOAD_EXPIRES_SECONDS=600`, `SUPABASE_SIGNED_DOWNLOAD_EXPIRES_SECONDS=3600`, `SUPABASE_FREE_TIER_LIMIT_BYTES=1073741824`, `USER_STORAGE_LIMIT_BYTES=536870912`, `MAX_*_MB`, `SIGNUP_BONUS_COINS=100`, `TRUST_PROXY=1`, `CORS_ORIGIN` (extra origins).
+   Optional (defaults shown in `.env.example`): `JWT_EXPIRES_IN=7d`, `BCRYPT_ROUNDS=12`, `SUPABASE_SIGNED_UPLOAD_EXPIRES_SECONDS=600`, `SUPABASE_SIGNED_DOWNLOAD_EXPIRES_SECONDS=3600`, `SUPABASE_FREE_TIER_LIMIT_BYTES=1073741824`, `USER_STORAGE_LIMIT_BYTES=536870912`, `MAX_*_MB`, `SIGNUP_BONUS_COINS=100`, `TRUST_PROXY=1`, `CORS_ORIGIN` (extra origins), `ADMIN_EMAILS` (comma-separated admin accounts for the payments admin), `PAYMENT_ORDER_TTL_MINUTES=30` (pending UPI order lifetime).
 
    Do **not** set `PORT` — Render injects it. Startup fails fast with a clear error if any production-required variable is missing or `JWT_SECRET` is shorter than 32 characters.
 
@@ -197,7 +197,7 @@ npm --prefix server run start
 ## 8. Operational Notes and Limitations
 
 - **Single backend instance:** Socket.IO rooms and the rate limiter / signed-URL caches are in-memory. Render's free plan runs one instance, which is fine. If you scale to multiple instances, add a Socket.IO adapter (e.g. Redis) with sticky sessions and a shared rate-limit store.
-- **Simulated checkout:** coin purchases are not connected to a real payment provider. Add Stripe (or similar) webhooks before charging money; do not rely on the current `/api/wallet/purchase` endpoint for real payments.
+- **Manual UPI payments:** there is no payment gateway. Coin plans are paid by scanning a UPI QR generated from the saved UPI ID; the user submits the UTR and an admin verifies the credit against the bank statement (optionally uploading a CSV) before coins are credited. Set `ADMIN_EMAILS` before accepting real money, and treat a QR code, screenshot or UTR as unverified until it appears in the statement. Do not use an unapproved personal UPI account.
 - **Password reset:** registration/login are fully backed by JWT + bcrypt, but password-reset email delivery is not configured; users see an explanatory message.
 - **TURN for calls:** WebRTC uses public STUN servers. Users behind restrictive NATs may need a TURN server (add credentials to `ICE_SERVERS` in `src/call/CallProvider.tsx` and configure via Vite env if desired).
 - **Secrets rotation:** if `JWT_SECRET` changes, all existing sessions are invalidated (clients are signed out). If the Supabase secret key leaks, rotate it in Supabase and update Render.

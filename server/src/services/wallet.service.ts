@@ -1,11 +1,10 @@
-import { Types } from 'mongoose';
+import { Types, type ClientSession } from 'mongoose';
 import { AppError } from '../errors.js';
 import { UserModel } from '../models/User.js';
 import { WalletModel } from '../models/Wallet.js';
 import { WalletTransactionModel } from '../models/WalletTransaction.js';
 import { GiftModel } from '../models/Gift.js';
 import { PlanModel } from '../models/Plan.js';
-import { PurchaseModel } from '../models/Purchase.js';
 import { SubscriptionModel } from '../models/Subscription.js';
 import { emitToUser } from '../sockets/io.js';
 import { isObjectIdString } from '../utils/ids.js';
@@ -188,28 +187,34 @@ export function serializeSubscription(subscription: any, plan?: any) {
   };
 }
 
-export async function recordTransaction(input: {
-  userId: string;
-  amount: number;
-  kind: 'signup_bonus' | 'topup' | 'subscription' | 'gift_sent' | 'gift_received' | 'refund';
-  description?: string | null;
-  referenceId?: string | null;
-}) {
-  return WalletTransactionModel.create({
+export async function recordTransaction(
+  input: {
+    userId: string;
+    amount: number;
+    kind: 'signup_bonus' | 'topup' | 'subscription' | 'gift_sent' | 'gift_received' | 'refund';
+    description?: string | null;
+    referenceId?: string | null;
+  },
+  session?: ClientSession
+) {
+  const doc = {
     userId: input.userId,
     amount: input.amount,
     kind: input.kind,
     description: input.description ?? null,
     referenceId: input.referenceId ?? null,
-  });
+  };
+  return session
+    ? WalletTransactionModel.create([doc], { session })
+    : WalletTransactionModel.create(doc);
 }
 
-export async function creditWallet(userId: string, amount: number) {
+export async function creditWallet(userId: string, amount: number, session?: ClientSession) {
   if (amount <= 0) return ensureWallet(userId);
   return WalletModel.findOneAndUpdate(
     { userId },
     { $inc: { balance: amount } },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
+    { upsert: true, new: true, setDefaultsOnInsert: true, ...(session ? { session } : {}) }
   ).exec();
 }
 
@@ -227,64 +232,22 @@ export async function debitWallet(userId: string, amount: number) {
   return wallet;
 }
 
-async function expireOrRenewDueSubscriptions(userId: string): Promise<void> {
-  const now = new Date();
-  const due = await SubscriptionModel.find({
-    userId,
-    status: 'active',
-    currentPeriodEnd: { $lte: now },
-  }).limit(10);
-
-  for (const subscription of due) {
-    const plan = await PlanModel.findById(subscription.planId).lean();
-    if (!plan || !plan.active || plan.interval === 'one_time') {
-      await SubscriptionModel.updateOne(
-        { _id: subscription._id, status: 'active', currentPeriodEnd: subscription.currentPeriodEnd },
-        { $set: { status: 'expired' } }
-      );
-      continue;
-    }
-
-    // Renew the subscription, credit the next period's coins, and advance
-    // the period end until it is in the future. The conditional update claims
-    // this renewal atomically so concurrent requests cannot double-credit.
-    const periodMs = plan.interval === 'weekly' ? 7 * 86400000 : 30 * 86400000;
-    const coins = Number(plan.coins) + Number(plan.bonusCoins ?? 0);
-    let nextEnd = new Date(subscription.currentPeriodEnd.getTime() + periodMs);
-    let cycles = 1;
-    while (nextEnd.getTime() <= now.getTime() && cycles < 12) {
-      nextEnd = new Date(nextEnd.getTime() + periodMs);
-      cycles += 1;
-    }
-    const claimed = await SubscriptionModel.findOneAndUpdate(
-      {
-        _id: subscription._id,
-        status: 'active',
-        currentPeriodEnd: subscription.currentPeriodEnd,
-      },
-      { $set: { currentPeriodEnd: nextEnd } },
-      { new: true }
-    );
-    if (!claimed) continue;
-
-    const totalCoins = coins * cycles;
-    const wallet = await creditWallet(userId, totalCoins);
-    await recordTransaction({
-      userId,
-      amount: totalCoins,
-      kind: 'subscription',
-      description: `${plan.name} renewal`,
-      referenceId: String(plan._id),
-    });
-    emitToUser(String(userId), 'wallet:updated', {
-      balance: wallet?.balance ?? 0,
-      reason: 'subscription_renewal',
-    });
-  }
+/**
+ * Expire subscriptions whose billing period has ended.
+ *
+ * Renewals deliberately do NOT credit coins automatically: coin packages are
+ * paid for manually via UPI, so a new period only starts after an admin has
+ * verified a fresh payment for the recurring plan (see payment.service.ts).
+ */
+async function expireDueSubscriptions(userId: string): Promise<void> {
+  await SubscriptionModel.updateMany(
+    { userId, status: 'active', currentPeriodEnd: { $lte: new Date() } },
+    { $set: { status: 'expired' } }
+  );
 }
 
 export async function getActiveSubscriptionForUser(userId: string) {
-  await expireOrRenewDueSubscriptions(userId);
+  await expireDueSubscriptions(userId);
   const subscription = await SubscriptionModel.findOne({ userId, status: 'active' })
     .sort({ createdAt: -1 })
     .lean();
@@ -295,7 +258,7 @@ export async function getActiveSubscriptionForUser(userId: string) {
 
 export async function getWalletPayload(userId: string) {
   await ensureCatalogSeeded();
-  await expireOrRenewDueSubscriptions(userId);
+  await expireDueSubscriptions(userId);
   const wallet = await ensureWallet(userId);
   const subscription = await getActiveSubscriptionForUser(userId);
   const transactions = await WalletTransactionModel.find({ userId })
@@ -320,78 +283,6 @@ export async function listPlans() {
   await ensureCatalogSeeded();
   const plans = await PlanModel.find({ active: true }).sort({ sortOrder: 1, priceCents: 1 }).lean();
   return plans.map(serializePlan);
-}
-
-export async function purchasePlan(userId: string, planId: string) {
-  await ensureCatalogSeeded();
-  const plan = await PlanModel.findOne({ _id: planId, active: true });
-  if (!plan) {
-    throw new AppError(404, 'PLAN_NOT_FOUND', 'That coin plan is not available.');
-  }
-
-  const totalCoins = Number(plan.coins) + Number(plan.bonusCoins ?? 0);
-  await ensureWallet(userId);
-  const wallet = await creditWallet(userId, totalCoins);
-
-  await PurchaseModel.create({
-    userId,
-    planId: String(plan._id),
-    coins: totalCoins,
-    amountCents: Number(plan.priceCents),
-    status: 'paid',
-  });
-
-  const purchase = await PurchaseModel.findOne({ userId, planId: String(plan._id) })
-    .sort({ createdAt: -1 })
-    .lean();
-
-  await recordTransaction({
-    userId,
-    amount: totalCoins,
-    kind: plan.interval === 'one_time' ? 'topup' : 'subscription',
-    description:
-      plan.interval === 'one_time'
-        ? `${plan.name} top-up`
-        : `${plan.name} activated`,
-    referenceId: String(plan._id),
-  });
-
-  let subscriptionPayload: ReturnType<typeof serializeSubscription> | null = null;
-  if (plan.interval !== 'one_time') {
-    await SubscriptionModel.updateMany(
-      { userId, status: 'active' },
-      { $set: { status: 'cancelled' } }
-    );
-    const periodMs = plan.interval === 'weekly' ? 7 * 86400000 : 30 * 86400000;
-    const now = new Date();
-    const created = await SubscriptionModel.create({
-      userId,
-      planId: String(plan._id),
-      status: 'active',
-      startedAt: now,
-      currentPeriodEnd: new Date(now.getTime() + periodMs),
-    });
-    subscriptionPayload = serializeSubscription(created.toObject(), plan.toObject());
-  }
-
-  const subscription = subscriptionPayload ?? (await getActiveSubscriptionForUser(userId));
-
-  emitToUser(String(userId), 'wallet:updated', {
-    balance: wallet?.balance ?? 0,
-    reason: 'purchase',
-  });
-  emitToUser(String(userId), 'subscription:updated', { subscription });
-
-  return {
-    wallet: serializeWallet(wallet, userId),
-    subscription,
-    plan: serializePlan(plan.toObject()),
-    purchase: {
-      id: String(purchase?._id ?? ''),
-      coins: totalCoins,
-      amount_cents: Number(plan.priceCents),
-    },
-  };
 }
 
 export async function cancelSubscription(userId: string, subscriptionId: string) {

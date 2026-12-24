@@ -61,6 +61,8 @@ The server loads the repository-root `.env` first, then `server/.env` (if presen
 | `MAX_VOICE_MB` | `10` | Voice note max |
 | `MAX_DOCUMENT_MB` | `10` | Document max |
 | `SIGNUP_BONUS_COINS` | `100` | One-time welcome coins |
+| `ADMIN_EMAILS` | — | Comma-separated admin emails; these accounts can access the payments admin (`/api/admin/payments/*`) |
+| `PAYMENT_ORDER_TTL_MINUTES` | `30` | How long a pending UPI payment order stays payable (clamped 5–1440) |
 
 Startup fails fast with a clear message if `MONGODB_URI` or `JWT_SECRET` is missing, or if production-required variables are absent. See [`.env.example`](.env.example).
 
@@ -166,8 +168,26 @@ Access rules: the owner can always access/delete their media; `profile`, `cover`
 - `GET /api/wallet` → `{ wallet, subscription, transactions }`
 - `GET /api/wallet/gifts` → `{ gifts }`
 - `GET /api/wallet/plans` → `{ plans }`
-- `POST /api/wallet/purchase` — `{ planId }` (simulated checkout; credits coins immediately and creates/replaces a subscription for recurring plans)
+- `POST /api/wallet/purchase` — always `409 UPI_PAYMENT_REQUIRED`: plans are bought through the UPI order flow below
 - `POST /api/wallet/subscriptions/:subscriptionId/cancel` → cancels the active subscription
+
+### Payments (manual UPI QR — no payment gateway)
+
+- `POST /api/payments/orders` — `{ planId }`; price is read from the plan (never from the client), a unique `orderRef` is generated, and a UPI URI + QR data URL are built from the saved UPI configuration. Reuses an unexpired pending order for the same plan/price.
+- `GET /api/payments/orders` → own payment history (last 30, stale pending orders lazily expired)
+- `GET /api/payments/orders/:orderId` → one own order; QR/UPI details are only returned while the order is pending
+- `POST /api/payments/orders/:orderId/utr` — `{ utr }`; validated (`^[A-Z0-9]{10,30}$`), unique across open orders (DB partial unique index). The order stays `pending`: a UTR is never treated as proof of payment.
+
+Order lifecycle: `pending → verified | rejected | expired`. Coins are credited only from the admin endpoints below, exactly once: a conditional update claims `creditedAt` (null → date) before the wallet `$inc`, guarded by a partial unique index on `utr` and a wallet transaction keyed by `orderRef`. On MongoDB Atlas (replica set) the claim, wallet increment, purchase record and transaction commit in one transaction; on a standalone dev `mongod` the same atomic operations run sequentially.
+
+### Admin payments (`ADMIN_EMAILS` / `User.role === 'admin'`)
+
+- `GET|PUT /api/admin/payments/config` — UPI VPA, account holder name and optional reference QR image (data URL). No admin credentials are stored or returned.
+- `GET /api/admin/payments/orders?status=&page=&limit=` — review queue with customer emails
+- `POST /api/admin/payments/orders/:orderId/verify` — confirms the bank credit and credits coins exactly once
+- `POST /api/admin/payments/orders/:orderId/reject` — `{ reason }`; moves the UTR to `rejectedUtr` so it can be resubmitted
+- `POST /api/admin/payments/orders/:orderId/retry-credit` — recovers a credit that failed between the atomic claim and the wallet write
+- `POST /api/admin/payments/reconcile` — `{ csv }`; parses a bank-statement CSV (quoted fields supported), matches rows by UTR, verifies amount matches, rejects mismatches, and skips duplicates/unknown UTRs. Returns `{ summary, results }`.
 
 ## Realtime (Socket.IO)
 

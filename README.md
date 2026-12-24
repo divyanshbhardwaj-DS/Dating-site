@@ -17,7 +17,7 @@ A dating and real-time chat app with a coin economy: email/password sign-in, swi
 - **Camera capture:** take a photo or record a video (up to 1 minute, 50 MB) from the chat composer with live preview and Retake/Send.
 - **Paid emoji gifts:** sending a gift atomically debits the sender's coins. If the recipient's gender is `female`, the full gift value is credited to her wallet in real time; other genders receive the gift message without coins.
 - **Coin wallet** with live balance and transaction history.
-- **Top-up plans:** one-time packs plus weekly and monthly subscriptions (auto-renew when the wallet/session is loaded; cancellable). Checkout is simulated in-app — no payment provider is connected.
+- **Top-up plans:** one-time packs plus weekly and monthly plans (7/30-day periods, cancellable). Paid manually by UPI QR: the backend creates a payment order with a unique reference, the user pays in their own UPI app and submits the UTR, and an admin verifies the credit against the bank statement before coins are added.
 - **Real-time video calls:** WebRTC peer-to-peer audio/video, with signaling relayed over authenticated Socket.IO. Calls are only allowed between users who share a chat.
 - **Social profiles (`/profile/:userId`):** cover photo + avatar rounded header, display name, unique `@username`, verified badge, bio (150 chars), optional location/website, member-since date, and real Posts / Followers / Following counts from MongoDB. Members control whether their gender and age are shown; email, password hashes and exact birth dates are never exposed publicly.
 - **Edit profile (`/profile/edit`):** update display name, unique username (live availability check), bio, gender, date of birth, location, website, and privacy toggles. Avatar and cover images are picked, cropped/positioned in-browser with a canvas crop modal (drag, zoom, reset), and uploaded straight to Supabase Storage when saving. Invalid files are rejected before uploading.
@@ -138,8 +138,19 @@ All endpoints are prefixed with `/api`. Everything except `/api/health`, `/api/a
 | `GET` | `/api/wallet` | Wallet balance, active subscription, transaction history |
 | `GET` | `/api/wallet/gifts` | Gift catalog |
 | `GET` | `/api/wallet/plans` | Coin plans |
-| `POST` | `/api/wallet/purchase` | Purchase/renew plan `{ planId }` (simulated checkout) |
+| `POST` | `/api/wallet/purchase` | Always `409 UPI_PAYMENT_REQUIRED` — plans are bought through the UPI order flow below |
 | `POST` | `/api/wallet/subscriptions/:id/cancel` | Cancel active subscription |
+| `POST` | `/api/payments/orders` | Create/reuse a pending UPI payment order `{ planId }` (price read from the plan, QR + UPI URI generated) |
+| `GET` | `/api/payments/orders` | Own payment history (last 30) |
+| `GET` | `/api/payments/orders/:id` | One own order (QR details only while pending) |
+| `POST` | `/api/payments/orders/:id/utr` | Submit UTR `{ utr }` — keeps the order `pending`; not proof of payment |
+| `GET` | `/api/admin/payments/config` | Admin: UPI configuration |
+| `PUT` | `/api/admin/payments/config` | Admin: save UPI ID, payee name, optional reference QR image |
+| `GET` | `/api/admin/payments/orders` | Admin: order queue `?status=&page=&limit=` |
+| `POST` | `/api/admin/payments/orders/:id/verify` | Admin: verify bank credit and credit coins exactly once |
+| `POST` | `/api/admin/payments/orders/:id/reject` | Admin: reject `{ reason }` (keeps the UTR for audit) |
+| `POST` | `/api/admin/payments/orders/:id/retry-credit` | Admin: recover a credit that failed mid-way |
+| `POST` | `/api/admin/payments/reconcile` | Admin: bank-statement CSV reconciliation `{ csv }` |
 
 ### Realtime (Socket.IO)
 
@@ -152,7 +163,7 @@ Connect with `io(socketBaseUrl, { auth: { token: jwt } })`. Unauthenticated sock
 ## Security Notes
 
 - CORS and Socket.IO origins come from `CLIENT_URL` / `CORS_ORIGIN` (comma-separated allowlist); production refuses to start without `CLIENT_URL`, `JWT_SECRET` (32+ chars), and Supabase settings.
-- Helmet security headers, `x-powered-by` disabled, JSON body limit `1mb`, rate limiting on all API routes plus stricter limits on auth endpoints and social actions (follows, posts, likes, comments), and `trust proxy` set for a single Render proxy hop.
+- Helmet security headers, `x-powered-by` disabled, JSON body limit `2mb` (large enough for a bank-statement CSV upload), rate limiting on all API routes plus stricter limits on auth, social actions (follows, posts, likes, comments) and payment endpoints, and `trust proxy` set for a single Render proxy hop.
 - Public profiles never include email, password hash, exact date of birth, or internal fields. Gender and age are only exposed to other members when the owner opts in (`show_gender`, `show_age`).
 - Upload scopes are restricted per use: `profile` and `cover` accept images up to 5 MB, `gallery` and `post` accept images up to 10 MB or videos up to 50 MB, and `chat` accepts chat media. A post can only reference ready media that the same user uploaded with the `post` scope.
 - Follow pairs and post likes are unique per pair/user at the database level (compound unique indexes), and all mutations re-check ownership/permissions on the server.
@@ -163,7 +174,7 @@ Connect with `io(socketBaseUrl, { auth: { token: jwt } })`. Unauthenticated sock
 
 ## Notes and Limitations
 
-- Checkout is simulated; wire a real payment provider webhook before charging money.
+- Payments are manual UPI QR transfers with admin verification — there is no payment gateway. A QR code, screenshot or UTR is never treated as proof of payment; coins are credited only after the bank statement is matched, and crediting is atomic/exactly-once. Admin identities come from `ADMIN_EMAILS` / `User.role`; set that before accepting real money.
 - Password reset isn't wired to an email provider; users see an explanatory message.
 - Video calls use public STUN servers and peer-to-peer media; add a TURN server for restrictive NATs. Camera/microphone require HTTPS (or localhost).
 - Single-instance realtime: if you scale the backend beyond one instance, add a Socket.IO adapter (e.g. Redis) and sticky sessions, and move rate-limit/signed-URL caches to shared storage.

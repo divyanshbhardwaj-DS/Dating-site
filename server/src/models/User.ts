@@ -29,6 +29,8 @@ const userSchema = new Schema(
       enum: ['male', 'female', 'other', null],
       default: null,
     },
+    /** Admin accounts can manage UPI payment configuration and verify payments. */
+    role: { type: String, enum: ['user', 'admin'], default: 'user' },
     onboarded: { type: Boolean, default: false },
     lastLoginAt: { type: Date, default: null },
   },

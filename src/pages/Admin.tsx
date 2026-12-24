@@ -1,0 +1,678 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  BadgeCheck,
+  CheckCircle2,
+  ClipboardList,
+  Image as ImageIcon,
+  Loader2,
+  RefreshCw,
+  Save,
+  ShieldCheck,
+  Upload,
+  Wallet as WalletIcon,
+  XCircle,
+} from 'lucide-react';
+import {
+  ApiClient,
+  ApiError,
+  type PaymentOrder,
+  type PaymentOrderStatus,
+  type UpiAdminConfig,
+} from '../api/client';
+import { useAuth } from '../auth/useAuth';
+import { formatCoins, formatDateTime, formatPrice } from '../lib/format';
+
+const STATUS_FILTERS: Array<{ value: '' | PaymentOrderStatus; label: string }> = [
+  { value: '', label: 'All' },
+  { value: 'pending', label: 'Pending' },
+  { value: 'verified', label: 'Verified' },
+  { value: 'rejected', label: 'Rejected' },
+  { value: 'expired', label: 'Expired' },
+];
+
+const STATUS_STYLES: Record<string, string> = {
+  pending: 'bg-amber-400/10 border-amber-400/30 text-amber-200',
+  verified: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200',
+  rejected: 'bg-red-500/10 border-red-500/30 text-red-200',
+  expired: 'bg-white/5 border-white/15 text-white/50',
+};
+
+const STATUS_LABELS: Record<string, string> = {
+  pending: 'Pending',
+  verified: 'Verified',
+  rejected: 'Rejected',
+  expired: 'Expired',
+};
+
+const MAX_REFERENCE_QR_BYTES = 600 * 1024;
+
+export default function Admin() {
+  const { profile } = useAuth();
+  const isAuthorized = profile?.role === 'admin';
+
+  if (!isAuthorized) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-16">
+        <div className="glass-panel p-8 text-center">
+          <ShieldCheck size={30} className="mx-auto text-primary" />
+          <h1 className="mt-4 font-display text-2xl font-extrabold">Admin access required</h1>
+          <p className="mt-2 text-sm text-white/55">
+            This account is not an administrator. Admin identities are configured on the server (via the{' '}
+            <span className="font-mono text-white/75">ADMIN_EMAILS</span> environment variable or the{' '}
+            <span className="font-mono text-white/75">role</span> field) and cannot be self-assigned from the app.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
+      <header>
+        <h1 className="font-display text-2xl font-extrabold gradient-text">Payments admin</h1>
+        <p className="mt-1 text-sm text-white/50">
+          Configure the UPI collection account, reconcile bank statements and credit coins manually.
+        </p>
+      </header>
+
+      <UpiConfigPanel />
+      <ReconcilePanel />
+      <OrdersPanel />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// UPI configuration
+// ---------------------------------------------------------------------------
+
+function UpiConfigPanel() {
+  const [config, setConfig] = useState<UpiAdminConfig | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [vpa, setVpa] = useState('');
+  const [name, setName] = useState('');
+  const [qrImage, setQrImage] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await ApiClient.getUpiConfig();
+      setConfig(res.config);
+      setVpa(res.config.vpa || '');
+      setName(res.config.account_holder_name || '');
+      setQrImage(res.config.qr_image_data_url || null);
+    } catch (err) {
+      setMessage({
+        kind: 'err',
+        text: err instanceof ApiError ? err.message : 'Could not load the UPI configuration.',
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function handleFile(file: File) {
+    setMessage(null);
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
+      setMessage({ kind: 'err', text: 'Use a PNG, JPEG or WebP image.' });
+      return;
+    }
+    if (file.size > MAX_REFERENCE_QR_BYTES) {
+      setMessage({ kind: 'err', text: 'Image must be under 600 KB. Export a smaller QR image.' });
+      return;
+    }
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error('Could not read the file.'));
+      reader.readAsDataURL(file);
+    });
+    setQrImage(dataUrl);
+  }
+
+  async function handleSave(event: React.FormEvent) {
+    event.preventDefault();
+    if (saving) return;
+    setMessage(null);
+    setSaving(true);
+    try {
+      const res = await ApiClient.setUpiConfig({
+        vpa: vpa.trim(),
+        accountHolderName: name.trim(),
+        qrImageDataUrl: qrImage,
+      });
+      setConfig(res.config);
+      setMessage({ kind: 'ok', text: 'UPI configuration saved. New payment orders will use it immediately.' });
+    } catch (err) {
+      setMessage({
+        kind: 'err',
+        text: err instanceof ApiError ? err.message : 'Could not save the configuration.',
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="glass-panel p-5">
+      <h2 className="font-display text-xl font-bold flex items-center gap-2">
+        <WalletIcon size={17} className="text-primary" />
+        UPI setup
+      </h2>
+      <p className="mt-1 text-xs text-white/45">
+        One-time setup. This VPA is embedded in every generated QR code. No admin credentials are stored here or
+        exposed through the API.
+      </p>
+
+      {loading ? (
+        <div className="mt-4 h-32 rounded-xl bg-white/5 animate-pulse" />
+      ) : (
+        <form onSubmit={handleSave} className="mt-4 grid md:grid-cols-2 gap-4">
+          <div>
+            <label className="text-xs uppercase tracking-[0.18em] text-white/45" htmlFor="upi-vpa">
+              UPI ID (VPA)
+            </label>
+            <input
+              id="upi-vpa"
+              value={vpa}
+              onChange={(event) => setVpa(event.target.value)}
+              placeholder="yourname@bank"
+              autoComplete="off"
+              className="mt-2 w-full px-3.5 py-3 rounded-xl bg-black/30 border border-white/12 text-sm font-mono text-white placeholder:text-white/30 focus:border-primary/60 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="text-xs uppercase tracking-[0.18em] text-white/45" htmlFor="upi-name">
+              Account holder / merchant name
+            </label>
+            <input
+              id="upi-name"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="As shown in the UPI app"
+              autoComplete="off"
+              className="mt-2 w-full px-3.5 py-3 rounded-xl bg-black/30 border border-white/12 text-sm text-white placeholder:text-white/30 focus:border-primary/60 focus:outline-none"
+            />
+          </div>
+
+          <div className="md:col-span-2">
+            <p className="text-xs uppercase tracking-[0.18em] text-white/45">
+              Existing account QR (optional, reference only)
+            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) void handleFile(file);
+                  event.target.value = '';
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-white/15 text-xs text-white/75 hover:border-primary/50 hover:text-white transition"
+              >
+                <Upload size={14} />
+                Upload QR image
+              </button>
+              {qrImage && (
+                <>
+                  <img src={qrImage} alt="UPI account QR" className="w-16 h-16 rounded-lg bg-white p-1" />
+                  <button
+                    type="button"
+                    onClick={() => setQrImage(null)}
+                    className="text-xs text-red-300 hover:text-red-200"
+                  >
+                    Remove
+                  </button>
+                </>
+              )}
+              {!qrImage && (
+                <span className="text-xs text-white/40 flex items-center gap-1.5">
+                  <ImageIcon size={13} /> No reference image — QR codes are generated from your VPA.
+                </span>
+              )}
+            </div>
+          </div>
+
+          {message && (
+            <div
+              className={`md:col-span-2 px-4 py-3 rounded-xl text-sm flex items-start gap-2 ${
+                message.kind === 'ok'
+                  ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-200'
+                  : 'bg-red-500/10 border border-red-500/30 text-red-200'
+              }`}
+            >
+              {message.kind === 'ok' ? (
+                <CheckCircle2 size={15} className="mt-0.5 shrink-0" />
+              ) : (
+                <AlertTriangle size={15} className="mt-0.5 shrink-0" />
+              )}
+              <span>{message.text}</span>
+            </div>
+          )}
+
+          <div className="md:col-span-2 flex items-center gap-3">
+            <button
+              type="submit"
+              disabled={saving || !vpa.trim() || !name.trim()}
+              className="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-gradient-to-r from-primary to-accent text-sm font-semibold shadow-lg shadow-primary/20 hover:opacity-95 disabled:opacity-50 transition"
+            >
+              {saving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
+              Save configuration
+            </button>
+            {config?.configured && config.updated_at && (
+              <span className="text-xs text-white/40">Last updated {formatDateTime(config.updated_at)}</span>
+            )}
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Bank-statement CSV reconciliation
+// ---------------------------------------------------------------------------
+
+function ReconcilePanel() {
+  const [csv, setCsv] = useState('');
+  const [running, setRunning] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [report, setReport] = useState<Awaited<ReturnType<typeof ApiClient.reconcilePayments>> | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  async function handleFile(file: File) {
+    setError(null);
+    try {
+      const text = await file.text();
+      setCsv(text);
+    } catch {
+      setError('Could not read the CSV file.');
+    }
+  }
+
+  async function handleRun() {
+    if (running || !csv.trim()) return;
+    setRunning(true);
+    setError(null);
+    try {
+      const res = await ApiClient.reconcilePayments(csv);
+      setReport(res);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Reconciliation failed.');
+      setReport(null);
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  return (
+    <section className="glass-panel p-5">
+      <h2 className="font-display text-xl font-bold flex items-center gap-2">
+        <ClipboardList size={17} className="text-primary" />
+        Bank statement reconciliation
+      </h2>
+      <p className="mt-1 text-xs text-white/45">
+        Upload or paste a CSV export of your bank statement. Each row's UTR is matched against open payment orders:
+        matching amounts are verified and credited, mismatched amounts are rejected. Rows with unknown or duplicate
+        UTRs are skipped.
+      </p>
+
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".csv,text/csv"
+          className="hidden"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) void handleFile(file);
+            event.target.value = '';
+          }}
+        />
+        <button
+          type="button"
+          onClick={() => fileRef.current?.click()}
+          className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-white/15 text-xs text-white/75 hover:border-primary/50 hover:text-white transition"
+        >
+          <Upload size={14} />
+          Choose CSV file
+        </button>
+        <button
+          type="button"
+          onClick={() => void handleRun()}
+          disabled={running || !csv.trim()}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-primary to-accent text-xs font-semibold shadow-lg shadow-primary/20 hover:opacity-95 disabled:opacity-50 transition"
+        >
+          {running ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+          Run reconciliation
+        </button>
+        <span className="text-[11px] text-white/40">Needs UTR + amount (₹) columns.</span>
+      </div>
+
+      <textarea
+        value={csv}
+        onChange={(event) => setCsv(event.target.value)}
+        placeholder={'UTR,Amount\n415823679012,"₹499.00"\n415823679013,"₹199.00"'}
+        rows={5}
+        className="mt-3 w-full px-3.5 py-3 rounded-xl bg-black/30 border border-white/12 text-xs font-mono text-white placeholder:text-white/30 focus:border-primary/60 focus:outline-none resize-y"
+      />
+
+      {error && (
+        <div className="mt-3 px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/30 text-sm text-red-200">
+          {error}
+        </div>
+      )}
+
+      {report && (
+        <div className="mt-4 space-y-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <Stat label="Rows" value={report.summary.rows} />
+            <Stat label="Credited" value={report.summary.credited} tone="ok" />
+            <Stat label="Amount mismatch" value={report.summary.rejected_mismatch} tone="bad" />
+            <Stat label="Unmatched / skipped" value={report.summary.unmatched + report.summary.skipped} />
+          </div>
+          <div className="max-h-72 overflow-y-auto rounded-xl border border-white/10 divide-y divide-white/5">
+            {report.results.map((row) => (
+              <div key={`${row.row}-${row.utr}`} className="px-3 py-2 flex items-start gap-3 text-xs">
+                <span className="w-10 shrink-0 text-white/40 tabular-nums">#{row.row}</span>
+                <span className="w-32 shrink-0 font-mono text-white/75 truncate">{row.utr || '—'}</span>
+                <span className="flex-1 text-white/60">{row.message}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Stat({ label, value, tone }: { label: string; value: number; tone?: 'ok' | 'bad' }) {
+  return (
+    <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
+      <p className="text-[11px] uppercase tracking-[0.16em] text-white/40">{label}</p>
+      <p
+        className={`mt-0.5 text-lg font-display font-bold ${
+          tone === 'ok' ? 'text-emerald-300' : tone === 'bad' ? 'text-red-300' : 'text-white'
+        }`}
+      >
+        {value}
+      </p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Order review queue
+// ---------------------------------------------------------------------------
+
+function OrdersPanel() {
+  const [status, setStatus] = useState<'' | PaymentOrderStatus>('');
+  const [orders, setOrders] = useState<PaymentOrder[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await ApiClient.adminListPaymentOrders({ status: status || undefined, page, limit: 25 });
+      setOrders(res.orders);
+      setTotalPages(res.pagination.totalPages);
+    } catch (err) {
+      setMessage({
+        kind: 'err',
+        text: err instanceof ApiError ? err.message : 'Could not load payment orders.',
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [status, page]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function act(order: PaymentOrder, action: 'verify' | 'reject' | 'retry') {
+    setBusyId(order.id);
+    setMessage(null);
+    try {
+      if (action === 'verify') {
+        const res = await ApiClient.verifyPaymentOrder(order.id);
+        setOrders((prev) => prev.map((item) => (item.id === order.id ? res.order : item)));
+        setMessage({
+          kind: 'ok',
+          text: res.credit.alreadyCredited
+            ? `${order.order_ref} was already credited — no coins were added twice.`
+            : res.credit.creditInFlight
+              ? `${order.order_ref} verified; the credit is still in progress. Use "Retry credit" if it does not appear.`
+              : `${order.order_ref} verified and ${formatCoins(order.coins)} coins credited.`,
+        });
+      } else if (action === 'retry') {
+        const res = await ApiClient.retryPaymentCredit(order.id);
+        setOrders((prev) => prev.map((item) => (item.id === order.id ? res.order : item)));
+        setMessage({
+          kind: 'ok',
+          text: res.credit.alreadyCredited
+            ? 'Coins were already credited for this order.'
+            : 'Coins credited successfully.',
+        });
+      } else {
+        const reason =
+          window.prompt('Reason for rejecting this payment (shown to the user):', 'Amount not received / mismatch') ||
+          '';
+        const res = await ApiClient.rejectPaymentOrder(order.id, reason);
+        setOrders((prev) => prev.map((item) => (item.id === order.id ? res.order : item)));
+        setMessage({ kind: 'ok', text: `${order.order_ref} rejected.` });
+      }
+      await load();
+    } catch (err) {
+      setMessage({
+        kind: 'err',
+        text: err instanceof ApiError ? err.message : 'Action failed.',
+      });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <section className="glass-panel p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="font-display text-xl font-bold flex items-center gap-2">
+          <BadgeCheck size={17} className="text-primary" />
+          Payment orders
+        </h2>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {STATUS_FILTERS.map((filter) => (
+            <button
+              key={filter.value || 'all'}
+              onClick={() => {
+                setStatus(filter.value);
+                setPage(1);
+              }}
+              className={`px-3 py-1.5 rounded-xl text-xs transition ${
+                status === filter.value
+                  ? 'bg-primary/25 text-white border border-primary/40'
+                  : 'border border-white/10 text-white/55 hover:text-white hover:bg-white/5'
+              }`}
+            >
+              {filter.label}
+            </button>
+          ))}
+          <button
+            onClick={() => void load()}
+            className="p-2 rounded-xl text-white/45 hover:text-white hover:bg-white/10 transition"
+            title="Refresh"
+            aria-label="Refresh orders"
+          >
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+          </button>
+        </div>
+      </div>
+
+      {message && (
+        <div
+          className={`mt-4 px-4 py-3 rounded-xl text-sm flex items-start gap-2 ${
+            message.kind === 'ok'
+              ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-200'
+              : 'bg-red-500/10 border border-red-500/30 text-red-200'
+          }`}
+        >
+          {message.kind === 'ok' ? (
+            <CheckCircle2 size={15} className="mt-0.5 shrink-0" />
+          ) : (
+            <XCircle size={15} className="mt-0.5 shrink-0" />
+          )}
+          <span>{message.text}</span>
+        </div>
+      )}
+
+      <div className="mt-4 overflow-x-auto">
+        <table className="w-full text-sm min-w-[860px]">
+          <thead>
+            <tr className="text-left text-[11px] uppercase tracking-[0.16em] text-white/40 border-b border-white/10">
+              <th className="py-2 pr-3 font-normal">Order</th>
+              <th className="py-2 pr-3 font-normal">Customer</th>
+              <th className="py-2 pr-3 font-normal">Package</th>
+              <th className="py-2 pr-3 font-normal">Amount</th>
+              <th className="py-2 pr-3 font-normal">UTR</th>
+              <th className="py-2 pr-3 font-normal">Status</th>
+              <th className="py-2 pr-3 font-normal">Created</th>
+              <th className="py-2 pr-3 font-normal text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-white/5">
+            {loading ? (
+              <tr>
+                <td colSpan={8} className="py-8 text-center text-white/40">
+                  Loading…
+                </td>
+              </tr>
+            ) : orders.length === 0 ? (
+              <tr>
+                <td colSpan={8} className="py-8 text-center text-white/40">
+                  No payment orders found.
+                </td>
+              </tr>
+            ) : (
+              orders.map((order) => (
+                <tr key={order.id} className="align-top">
+                  <td className="py-3 pr-3">
+                    <p className="font-mono text-xs text-white/80">{order.order_ref}</p>
+                    <p className="text-[11px] text-white/40">{formatCoins(order.coins)} coins</p>
+                  </td>
+                  <td className="py-3 pr-3 text-xs text-white/65 max-w-[170px] truncate">
+                    {order.user_email || order.user_id}
+                  </td>
+                  <td className="py-3 pr-3 text-xs text-white/65">{order.plan_name}</td>
+                  <td className="py-3 pr-3 font-semibold tabular-nums whitespace-nowrap">
+                    {formatPrice(order.amount_cents, order.currency)}
+                  </td>
+                  <td className="py-3 pr-3 font-mono text-xs text-white/70">
+                    {order.utr || order.reject_reason ? (
+                      <>
+                        {order.utr || <span className="text-white/35">—</span>}
+                        {order.reject_reason && (
+                          <span className="block text-[11px] text-red-300/80 max-w-[160px] truncate">
+                            {order.reject_reason}
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <span className="text-white/35">not submitted</span>
+                    )}
+                  </td>
+                  <td className="py-3 pr-3">
+                    <span
+                      className={`text-[11px] px-2 py-0.5 rounded-full border ${STATUS_STYLES[order.status] || ''}`}
+                    >
+                      {STATUS_LABELS[order.status] || order.status}
+                    </span>
+                    {order.credited_at && (
+                      <span className="block text-[10px] text-emerald-300/80 mt-1">credited</span>
+                    )}
+                  </td>
+                  <td className="py-3 pr-3 text-[11px] text-white/45 whitespace-nowrap">
+                    {formatDateTime(order.created_at)}
+                  </td>
+                  <td className="py-3 pr-3 text-right">
+                    <div className="inline-flex items-center gap-1.5">
+                      {(order.status === 'pending' || order.status === 'expired') && (
+                        <>
+                          <button
+                            onClick={() => void act(order, 'verify')}
+                            disabled={busyId === order.id}
+                            className="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 text-[11px] font-semibold hover:bg-emerald-500/25 disabled:opacity-50 transition"
+                          >
+                            Verify
+                          </button>
+                          {order.status === 'pending' && (
+                            <button
+                              onClick={() => void act(order, 'reject')}
+                              disabled={busyId === order.id}
+                              className="px-2.5 py-1.5 rounded-lg bg-red-500/15 border border-red-500/30 text-red-200 text-[11px] font-semibold hover:bg-red-500/25 disabled:opacity-50 transition"
+                            >
+                              Reject
+                            </button>
+                          )}
+                        </>
+                      )}
+                      {order.status === 'verified' && !order.credited_at && (
+                        <button
+                          onClick={() => void act(order, 'retry')}
+                          disabled={busyId === order.id}
+                          className="px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-200 text-[11px] font-semibold hover:bg-amber-500/25 disabled:opacity-50 transition"
+                        >
+                          Retry credit
+                        </button>
+                      )}
+                      {busyId === order.id && <Loader2 size={13} className="animate-spin text-white/50" />}
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {totalPages > 1 && (
+        <div className="mt-4 flex items-center justify-center gap-3 text-xs">
+          <button
+            onClick={() => setPage((value) => Math.max(1, value - 1))}
+            disabled={page <= 1}
+            className="px-3 py-1.5 rounded-xl border border-white/15 text-white/70 disabled:opacity-40 hover:border-primary/50 transition"
+          >
+            Previous
+          </button>
+          <span className="text-white/45">
+            Page {page} of {totalPages}
+          </span>
+          <button
+            onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
+            disabled={page >= totalPages}
+            className="px-3 py-1.5 rounded-xl border border-white/15 text-white/70 disabled:opacity-40 hover:border-primary/50 transition"
+          >
+            Next
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}

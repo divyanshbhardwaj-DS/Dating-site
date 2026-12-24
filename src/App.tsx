@@ -1,6 +1,6 @@
 import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
-import { Coins, Compass, Gift, LogOut, MessageCircle, Sparkles, Wallet, X } from 'lucide-react';
+import { Coins, Compass, Gift, LogOut, MessageCircle, ShieldCheck, Sparkles, Wallet, X } from 'lucide-react';
 import { useAuth } from './auth/useAuth';
 import RequireAuth from './auth/RequireAuth';
 import GuestRoute from './auth/GuestRoute';
@@ -18,6 +18,7 @@ const Profile = lazy(() => import('./pages/Profile'));
 const EditProfile = lazy(() => import('./pages/EditProfile'));
 const Chat = lazy(() => import('./pages/Chat'));
 const WalletPage = lazy(() => import('./pages/Wallet'));
+const AdminPage = lazy(() => import('./pages/Admin'));
 const Contact = lazy(() => import('./pages/Contact'));
 const Terms = lazy(() => import('./pages/Terms'));
 const Privacy = lazy(() => import('./pages/Privacy'));
@@ -51,6 +52,7 @@ function AppShell({ children }: { children: React.ReactNode }) {
   const onHome = location.pathname === '/home';
   const onChat = location.pathname.startsWith('/chat');
   const onWallet = location.pathname.startsWith('/wallet');
+  const onAdmin = location.pathname.startsWith('/admin');
   const onProfile = location.pathname.startsWith('/profile');
 
   return (
@@ -90,6 +92,18 @@ function AppShell({ children }: { children: React.ReactNode }) {
               <Wallet size={15} />
               <span className="hidden sm:inline">Wallet</span>
             </Link>
+            {profile?.role === 'admin' && (
+              <Link
+                to="/admin"
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm transition ${
+                  onAdmin ? 'bg-primary/20 text-white' : 'text-white/55 hover:text-white hover:bg-white/5'
+                }`}
+                title="Payments admin"
+              >
+                <ShieldCheck size={15} />
+                <span className="hidden sm:inline">Admin</span>
+              </Link>
+            )}
           </nav>
 
           <div className="flex-1" />
@@ -190,6 +204,7 @@ export default function App() {
         <Route path="/chat" element={<ProtectedPage><Page><Chat /></Page></ProtectedPage>} />
         <Route path="/chat/:conversationId" element={<ProtectedPage><Page><Chat /></Page></ProtectedPage>} />
         <Route path="/wallet" element={<ProtectedPage><Page><WalletPage /></Page></ProtectedPage>} />
+        <Route path="/admin" element={<ProtectedPage><Page><AdminPage /></Page></ProtectedPage>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

@@ -4,7 +4,7 @@
  */
 export const SITE_NAME = 'Mingloo';
 
-/** Business/operator name exactly as used for payment-gateway KYC. */
+/** Business/operator name used for UPI collection and support contact. */
 export const SITE_OPERATOR = 'YOGENDRA';
 
 export const SUPPORT_EMAIL = 'mingloo143@gmail.com';

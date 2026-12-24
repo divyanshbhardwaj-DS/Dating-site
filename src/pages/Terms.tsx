@@ -95,13 +95,15 @@ export default function Terms() {
         {
           heading: '7. Payment processing and wallet crediting',
           paragraphs: [
-            'Purchases are completed through the payment options shown at checkout and are processed by our third-party payment gateway. ' +
+            'Purchases are paid manually with UPI. When you choose a coin pack, ' +
               SITE_NAME +
-              ' does not store your card number, UPI or bank account details — those are handled by the payment provider.',
-            'After a payment is successfully received and verified, the purchased coins are credited to your wallet, or the subscription is activated, and the entry appears in your in-app transaction history.',
-            'A payment that fails, is declined, is cancelled or remains pending is not a successful purchase and will not be credited.',
-            'Subscriptions renew automatically at the end of each billing period while they are active: your payment method is charged and the period’s coins are credited at renewal. You can cancel at any time from your Wallet, which stops future renewals; coins already credited for a period are not removed when you cancel.',
-            'You are responsible for any charges made through your payment method. We may change plan pricing for future purchases; the price shown at checkout is the price you pay.',
+              ' creates a payment order with a unique reference and shows a QR code (and UPI ID) for our designated collection account. You complete the payment yourself in your own UPI app and then submit the UTR / transaction reference shown by your payment app.',
+            SITE_NAME +
+              ' does not process card payments and does not use a payment gateway: we never collect or store your card number, UPI PIN, bank account or UPI credentials — the payment happens entirely between you and your UPI app / bank.',
+            'A generated QR code, a payment screenshot or a submitted UTR is not treated as proof of payment. Coins are credited only after our team matches the payment against our bank statement. Pending orders are not credited, and a rejected or expired order credits nothing.',
+            'After a payment is verified, the purchased coins are credited to your wallet, the plan is activated for its billing period, and the entry appears in your in-app transaction history.',
+            'Weekly and monthly plans do not renew or charge automatically: each new billing period starts only after you pay again for that plan and the payment is verified. You can cancel an active plan at any time from your Wallet, which stops the plan; coins already credited for a period are not removed when you cancel.',
+            'You are responsible for paying the exact amount shown for your order. We may change plan prices for future purchases; the price shown on your payment order is the price you pay.',
           ],
         },
         {

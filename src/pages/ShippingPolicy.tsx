@@ -24,8 +24,8 @@ export default function ShippingPolicy() {
             'A successful purchase is delivered as follows:',
           ],
           bullets: [
-            'Virtual coins are credited to your Mingloo wallet after your payment has been successfully received and verified. The credit appears in your wallet balance and in your coin transaction history.',
-            'Subscriptions (weekly and monthly plans) are activated after successful payment verification, and the plan’s coins are credited to your wallet for the current billing period.',
+            'Virtual coins are credited to your Mingloo wallet after your UPI payment has been received and verified against our bank statement. The credit appears in your wallet balance and in your coin transaction history.',
+            'Weekly and monthly plans are activated after successful payment verification, and the plan’s coins are credited to your wallet for the current billing period.',
             'Digital features linked to a plan become available in your account as soon as the purchase is verified.',
             'Sending a gift with coins is delivered instantly to the recipient in the chat.',
           ],
@@ -33,15 +33,15 @@ export default function ShippingPolicy() {
         {
           heading: '3. Delivery after payment verification',
           paragraphs: [
-            'Coin packs and subscriptions are only delivered once the payment is confirmed by our payment gateway. As soon as the payment is verified, the coins or subscription are normally reflected in your account right away; your Wallet shows the updated balance and the transaction entry.',
+            'Coin packs and plans are only delivered once the payment is confirmed against our bank statement. Delivery normally follows shortly after verification, and your Wallet shows the updated balance and the transaction entry. A QR code, screenshot or submitted UTR alone is not treated as proof of payment, so an order can stay pending until the payment is matched.',
             'We do not ship any physical item, so no shipping address is required for any purchase.',
           ],
         },
         {
           heading: '4. Failed or pending transactions',
           paragraphs: [
-            'A payment that fails, is declined, is cancelled or remains pending is not treated as a successful purchase. No coins are credited and no subscription is activated for such transactions.',
-            'If your bank shows a deduction for a payment that did not complete, the amount is reversed by your bank or the payment gateway according to their own timelines, which are outside our control.',
+            'A payment that fails, is declined, is cancelled or remains pending is not treated as a successful purchase. No coins are credited and no plan is activated for such transactions.',
+            'If your bank shows a deduction for a payment that did not complete, the amount is reversed by your bank or your UPI app according to their own timelines, which are outside our control.',
           ],
         },
         {
@@ -52,14 +52,14 @@ export default function ShippingPolicy() {
           bullets: [
             'open your Wallet and check the coin history for the credit;',
             'reload the app to make sure your balance is up to date;',
-            'if the purchase still does not appear, email our support team with your registered email address, the payment/reference ID, the amount, the date and time, and the coin pack or subscription name;',
+            'if the purchase still does not appear, email our support team with your registered email address, the UTR / transaction reference, the amount, the date and time, and the coin pack or plan name;',
             'we will verify the payment and deliver the missing coins or subscription, or refund the amount where delivery is not possible — see our Refund & Cancellation Policy.',
           ],
         },
         {
-          heading: '6. Recurring deliveries',
+          heading: '6. Recurring plans',
           paragraphs: [
-            'While a weekly or monthly subscription is active, its coins are delivered automatically at each renewal. Renewals stop once you cancel the subscription from your Wallet, and no further coins are delivered after cancellation.',
+            'Weekly and monthly plans are delivered period by period: the coins for a 7-day or 30-day period are delivered once the payment for that period has been verified. No payment is taken automatically, and no coins are delivered for a period that has not been paid for and verified. Deliveries stop once you cancel the plan from your Wallet.',
           ],
         },
         {

@@ -31,3 +31,16 @@ export const socialLimiter = rateLimit({
   skip: isTest,
   message: { error: 'RATE_LIMITED', message: 'Too many actions. Please slow down and try again later.' },
 });
+
+/** Payment actions (order creation, UTR submission, admin review) — stricter. */
+export const paymentLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: isTest,
+  message: {
+    error: 'RATE_LIMITED',
+    message: 'Too many payment requests. Please wait a moment and try again.',
+  },
+});

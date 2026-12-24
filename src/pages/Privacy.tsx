@@ -33,7 +33,7 @@ export default function Privacy() {
             'Media you upload: photos, videos, audio/voice recordings and documents used for your profile, gallery, posts and chat messages.',
             'Chat and communication data: your one-to-one messages, gift messages, read receipts, and the signalling data needed to connect audio/video calls. Audio and video calls themselves run directly between the two participants and are not recorded by us.',
             'Social activity: the posts you create, likes, comments, follows, and the discovery/swipe decisions we store on your device to personalise discovery.',
-            'Payment and transaction records: the coin packs or subscriptions you buy, amounts, coins credited, payment status, and your wallet transaction history. Card, UPI and bank account details are collected and handled by our payment gateway and are not stored on our servers.',
+            'Payment and transaction records: the coin packs or plans you buy, amounts, coins credited, payment status, order references, any UTR / transaction reference you submit, and your wallet transaction history. Payment itself happens in your own UPI app: we never receive or store your card number, UPI PIN, bank account details or UPI credentials.',
             'Device and technical information: authentication tokens kept in your browser’s local storage, IP address, browser/device information and interaction logs, processed as needed to secure the service, prevent abuse and enforce rate limits.',
           ],
         },
@@ -65,7 +65,7 @@ export default function Privacy() {
           ],
           bullets: [
             'infrastructure and service providers that run the Platform for us — cloud hosting, our MongoDB database provider, Supabase Storage for uploaded media, and real-time messaging infrastructure;',
-            'our payment gateway, which processes your purchases and receives the details needed to charge you and report the payment status back to us;',
+            'your UPI app and bank, which you choose to pay with — they receive the payment details needed to complete your transfer and provide the transaction reference (UTR) that we later match against our bank statement;',
             'authorities or other parties where we are legally required to disclose information, or where needed to protect the rights, safety or property of our members or the public;',
             'a successor entity in connection with a merger, acquisition or sale of assets, with notice to you where applicable.',
           ],

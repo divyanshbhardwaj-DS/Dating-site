@@ -16,6 +16,7 @@ export interface UserProfile {
   cover_url?: string | null;
   verified?: boolean;
   onboarded: boolean;
+  role?: 'admin' | 'user';
   created_at: string;
   updated_at: string;
 }
@@ -87,6 +88,59 @@ export interface ActiveSubscription {
   created_at: string;
   plan_name?: string;
   plan_interval?: string;
+}
+
+export type PaymentOrderStatus = 'pending' | 'verified' | 'rejected' | 'expired';
+
+/** A manual UPI QR payment order. Coins are credited only after admin verification. */
+export interface PaymentOrder {
+  id: string;
+  user_id: string;
+  user_email?: string | null;
+  order_ref: string;
+  plan_id: string;
+  plan_name: string;
+  interval: 'one_time' | 'weekly' | 'monthly';
+  coins: number;
+  amount_cents: number;
+  currency: string;
+  status: PaymentOrderStatus;
+  utr: string | null;
+  utr_submitted_at: string | null;
+  created_at: string;
+  expires_at: string;
+  reviewed_at: string | null;
+  reject_reason: string | null;
+  credited_at: string | null;
+  upi_uri: string | null;
+  qr_data_url: string | null;
+  upi_vpa: string | null;
+  payee_name: string | null;
+}
+
+/** Admin-only UPI collection configuration. */
+export interface UpiAdminConfig {
+  configured: boolean;
+  vpa: string | null;
+  account_holder_name: string | null;
+  qr_image_data_url: string | null;
+  updated_at: string | null;
+}
+
+export interface CreditOutcome {
+  credited: boolean;
+  alreadyCredited: boolean;
+  creditInFlight?: boolean;
+  wallet?: { balance: number } | null;
+}
+
+export interface ReconcileRowResult {
+  row: number;
+  utr: string;
+  amount_paise: number | null;
+  result: string;
+  order_id?: string;
+  message: string;
 }
 
 export interface ChatMessage {
@@ -524,15 +578,91 @@ export const ApiClient = {
     return request<{ plans: Plan[] }>('/wallet/plans');
   },
 
-  purchasePlan(planId: string) {
-    return request<{
-      wallet: WalletInfo;
-      subscription: ActiveSubscription | null;
-      plan: Plan;
-      purchase: { id: string; coins: number; amount_cents: number };
-    }>('/wallet/purchase', {
+  // --- Manual UPI QR payments ---
+
+  createPaymentOrder(planId: string) {
+    return request<{ order: PaymentOrder }>('/payments/orders', {
       method: 'POST',
       body: JSON.stringify({ planId }),
+    });
+  },
+
+  listPaymentOrders() {
+    return request<{ orders: PaymentOrder[] }>('/payments/orders');
+  },
+
+  getPaymentOrder(orderId: string) {
+    return request<{ order: PaymentOrder }>(`/payments/orders/${orderId}`);
+  },
+
+  submitPaymentUtr(orderId: string, utr: string) {
+    return request<{ order: PaymentOrder }>(`/payments/orders/${orderId}/utr`, {
+      method: 'POST',
+      body: JSON.stringify({ utr }),
+    });
+  },
+
+  // --- Admin: UPI configuration + payment review ---
+
+  getUpiConfig() {
+    return request<{ config: UpiAdminConfig }>('/admin/payments/config');
+  },
+
+  setUpiConfig(input: { vpa: string; accountHolderName: string; qrImageDataUrl?: string | null }) {
+    return request<{ config: UpiAdminConfig }>('/admin/payments/config', {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    });
+  },
+
+  adminListPaymentOrders(opts: { status?: string; page?: number; limit?: number } = {}) {
+    const params = new URLSearchParams();
+    if (opts.status) params.set('status', opts.status);
+    if (opts.page) params.set('page', String(opts.page));
+    if (opts.limit) params.set('limit', String(opts.limit));
+    const query = params.toString();
+    return request<{
+      orders: PaymentOrder[];
+      pagination: { page: number; limit: number; total: number; totalPages: number; hasMore: boolean };
+    }>(`/admin/payments/orders${query ? `?${query}` : ''}`);
+  },
+
+  verifyPaymentOrder(orderId: string) {
+    return request<{ order: PaymentOrder; credit: CreditOutcome }>(
+      `/admin/payments/orders/${orderId}/verify`,
+      { method: 'POST' }
+    );
+  },
+
+  rejectPaymentOrder(orderId: string, reason?: string) {
+    return request<{ order: PaymentOrder }>(`/admin/payments/orders/${orderId}/reject`, {
+      method: 'POST',
+      body: JSON.stringify({ reason: reason || '' }),
+    });
+  },
+
+  retryPaymentCredit(orderId: string) {
+    return request<{ order: PaymentOrder; credit: CreditOutcome }>(
+      `/admin/payments/orders/${orderId}/retry-credit`,
+      { method: 'POST' }
+    );
+  },
+
+  reconcilePayments(csv: string) {
+    return request<{
+      summary: {
+        rows: number;
+        credited: number;
+        rejected_mismatch: number;
+        duplicate_utr: number;
+        unmatched: number;
+        already_processed: number;
+        skipped: number;
+      };
+      results: ReconcileRowResult[];
+    }>('/admin/payments/reconcile', {
+      method: 'POST',
+      body: JSON.stringify({ csv }),
     });
   },
 

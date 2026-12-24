@@ -7,13 +7,17 @@ import {
   Coins,
   CreditCard,
   Gift,
+  History,
+  QrCode,
   RefreshCw,
   Sparkles,
   XCircle,
 } from 'lucide-react';
 import {
   ApiClient,
+  ApiError,
   type ActiveSubscription,
+  type PaymentOrder,
   type Plan,
   type WalletInfo,
   type WalletTransaction,
@@ -21,6 +25,21 @@ import {
 import { addRealtimeListener } from '../lib/realtime';
 import { useAuth } from '../auth/useAuth';
 import { formatCoins, formatDateTime, formatPrice } from '../lib/format';
+import UpiPaymentModal from '../components/payment/UpiPaymentModal';
+
+const STATUS_STYLES: Record<string, string> = {
+  pending: 'bg-amber-400/10 border-amber-400/30 text-amber-200',
+  verified: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200',
+  rejected: 'bg-red-500/10 border-red-500/30 text-red-200',
+  expired: 'bg-white/5 border-white/15 text-white/50',
+};
+
+const STATUS_LABELS: Record<string, string> = {
+  pending: 'Pending',
+  verified: 'Verified',
+  rejected: 'Rejected',
+  expired: 'Expired',
+};
 
 export default function Wallet() {
   const { setWalletBalance } = useAuth();
@@ -28,11 +47,26 @@ export default function Wallet() {
   const [subscription, setSubscription] = useState<ActiveSubscription | null>(null);
   const [transactions, setTransactions] = useState<WalletTransaction[]>([]);
   const [plans, setPlans] = useState<Plan[]>([]);
+  const [orders, setOrders] = useState<PaymentOrder[]>([]);
   const [loading, setLoading] = useState(true);
-  const [purchasingId, setPurchasingId] = useState<string | null>(null);
+  const [placingOrder, setPlacingOrder] = useState<string | null>(null);
+  const [activeOrder, setActiveOrder] = useState<PaymentOrder | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+
+  const loadOrders = useCallback(async () => {
+    try {
+      const res = await ApiClient.listPaymentOrders();
+      setOrders(res.orders);
+      // Keep an open payment modal in sync when an admin verifies/rejects.
+      setActiveOrder((current) =>
+        current ? (res.orders.find((order) => order.id === current.id) ?? current) : current
+      );
+    } catch {
+      // Payment history is secondary — never block the wallet on it.
+    }
+  }, []);
 
   const loadWallet = useCallback(async () => {
     try {
@@ -49,13 +83,14 @@ export default function Wallet() {
   useEffect(() => {
     let active = true;
     setLoading(true);
-    Promise.all([ApiClient.getWallet(), ApiClient.getPlans()])
-      .then(([walletRes, planRes]) => {
+    Promise.all([ApiClient.getWallet(), ApiClient.getPlans(), ApiClient.listPaymentOrders()])
+      .then(([walletRes, planRes, orderRes]) => {
         if (!active) return;
         setWallet(walletRes.wallet);
         setSubscription(walletRes.subscription);
         setTransactions(walletRes.transactions);
         setPlans(planRes.plans);
+        setOrders(orderRes.orders);
         setWalletBalance(walletRes.wallet.balance);
       })
       .catch((err: any) => {
@@ -73,30 +108,40 @@ export default function Wallet() {
     return addRealtimeListener((event) => {
       if (event.type === 'wallet:updated' || event.type === 'subscription:updated') {
         void loadWallet();
+        void loadOrders();
       }
     });
-  }, [loadWallet]);
+  }, [loadWallet, loadOrders]);
 
-  async function handlePurchase(plan: Plan) {
-    setPurchasingId(plan.id);
+  /** Prices always come from the backend: the order is created server-side. */
+  async function handleBuy(plan: Plan) {
+    setPlacingOrder(plan.id);
     setError(null);
     setSuccess(null);
     try {
-      const res = await ApiClient.purchasePlan(plan.id);
-      const total = plan.coins + plan.bonus_coins;
-      setWalletBalance(res.wallet.balance);
-      setSuccess(
-        plan.interval === 'one_time'
-          ? `${formatCoins(total)} coins added to your wallet.`
-          : `${plan.name} activated — ${formatCoins(total)} coins added now, renewing every ${
-              plan.interval === 'weekly' ? 'week' : 'month'
-            }.`
-      );
-      await loadWallet();
+      const res = await ApiClient.createPaymentOrder(plan.id);
+      setActiveOrder(res.order);
+      setOrders((prev) => {
+        const rest = prev.filter((order) => order.id !== res.order.id);
+        return [res.order, ...rest];
+      });
     } catch (err: any) {
-      setError(err?.message || 'Purchase failed.');
+      if (err instanceof ApiError && err.code === 'UPI_NOT_CONFIGURED') {
+        setError('UPI payments are not configured yet. Please try again later or contact support.');
+      } else {
+        setError(err?.message || 'Could not start the payment. Try again.');
+      }
     } finally {
-      setPurchasingId(null);
+      setPlacingOrder(null);
+    }
+  }
+
+  function handleOrderChange(order: PaymentOrder) {
+    setActiveOrder(order);
+    setOrders((prev) => prev.map((item) => (item.id === order.id ? order : item)));
+    if (order.status === 'verified') {
+      setSuccess(`${formatCoins(order.coins)} coins were credited to your wallet.`);
+      void loadWallet();
     }
   }
 
@@ -201,41 +246,99 @@ export default function Wallet() {
             Get coins
           </h2>
           <span className="text-[11px] px-2.5 py-1 rounded-full border border-white/10 bg-white/5 text-white/45">
-            Simulated checkout · no real charge
+            Pay by UPI QR · verified manually
           </span>
         </div>
 
         <PlanGroup
           title="Top-up packs"
-          subtitle="One-time coin packs, credited instantly."
+          subtitle="One-time coin packs, credited after payment verification."
           icon={<Coins size={15} className="text-amber-300" />}
           plans={grouped.one_time}
-          purchasingId={purchasingId}
-          onBuy={handlePurchase}
+          purchasingId={placingOrder}
+          onBuy={handleBuy}
           activePlanId={null}
         />
 
         <div className="grid md:grid-cols-2 gap-5 mt-5">
           <PlanGroup
             title="Weekly"
-            subtitle="Recurring coins every 7 days."
+            subtitle="Recurring coins every 7 days after each verified payment."
             icon={<CalendarClock size={15} className="text-primary" />}
             plans={grouped.weekly}
-            purchasingId={purchasingId}
-            onBuy={handlePurchase}
+            purchasingId={placingOrder}
+            onBuy={handleBuy}
             activePlanId={subscription?.plan_id || null}
           />
           <PlanGroup
             title="Monthly"
-            subtitle="Best value, recurring coins every 30 days."
+            subtitle="Best value, recurring coins every 30 days after each verified payment."
             icon={<Sparkles size={15} className="text-accent" />}
             plans={grouped.monthly}
-            purchasingId={purchasingId}
-            onBuy={handlePurchase}
+            purchasingId={placingOrder}
+            onBuy={handleBuy}
             activePlanId={subscription?.plan_id || null}
           />
         </div>
       </div>
+
+      {/* Payment history */}
+      <div className="glass-panel p-5">
+        <h2 className="font-display text-xl font-bold flex items-center gap-2 mb-1">
+          <History size={17} className="text-primary" />
+          Payment history
+        </h2>
+        <p className="text-xs text-white/45 mb-4">
+          Coins are added only after an admin confirms the payment in our bank statement.
+        </p>
+        {orders.length === 0 ? (
+          <p className="text-sm text-white/45">No payment orders yet.</p>
+        ) : (
+          <ul className="divide-y divide-white/5">
+            {orders.slice(0, 20).map((order) => (
+              <li key={order.id} className="py-3 flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
+                  <QrCode size={16} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium truncate">
+                    {order.plan_name}
+                    <span className="ml-2 text-xs text-white/40 font-mono">{order.order_ref}</span>
+                  </p>
+                  <p className="text-xs text-white/40">
+                    {formatDateTime(order.created_at)}
+                    {order.utr ? ` · UTR ${order.utr}` : ' · UTR not submitted'}
+                    {order.reject_reason ? ` · ${order.reject_reason}` : ''}
+                  </p>
+                </div>
+                <span className="text-sm font-semibold tabular-nums text-white/75 shrink-0">
+                  {formatPrice(order.amount_cents, order.currency)}
+                </span>
+                <span
+                  className={`text-[11px] px-2 py-0.5 rounded-full border shrink-0 ${STATUS_STYLES[order.status] || ''}`}
+                >
+                  {STATUS_LABELS[order.status] || order.status}
+                </span>
+                <button
+                  onClick={() => setActiveOrder(order)}
+                  className="text-xs text-white/50 hover:text-white transition shrink-0"
+                >
+                  View
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {activeOrder && (
+        <UpiPaymentModal
+          order={activeOrder}
+          onClose={() => setActiveOrder(null)}
+          onOrderChange={handleOrderChange}
+          onSubmitted={() => void loadOrders()}
+        />
+      )}
 
       {/* Transactions */}
       <div className="glass-panel p-5">
@@ -367,7 +470,7 @@ function PlanGroup({
                       : 'bg-gradient-to-r from-primary to-accent shadow-lg shadow-primary/20 hover:opacity-95'
                   } disabled:opacity-50`}
                 >
-                  {busy ? 'Processing...' : isActive ? 'Renew' : 'Buy'}
+                  {busy ? 'Creating order...' : isActive ? 'Renew' : 'Pay'}
                 </button>
               </div>
             </div>
