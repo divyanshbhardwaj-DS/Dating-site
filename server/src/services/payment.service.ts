@@ -127,7 +127,51 @@ export type SerializedPaymentOrder = ReturnType<typeof serializePaymentOrder>;
 // UPI configuration (admin)
 // ---------------------------------------------------------------------------
 
+/**
+ * First-run bootstrap from the environment: while no configuration has been
+ * saved from the admin panel, `UPI_VPA` + `UPI_PAYEE_NAME` seed the singleton
+ * document once. A later save from `/admin` always wins, because the seed only
+ * applies while the document does not exist.
+ */
+async function seedUpiConfigFromEnv(): Promise<void> {
+  const vpa = process.env.UPI_VPA?.trim();
+  const accountHolderName = process.env.UPI_PAYEE_NAME?.trim();
+  if (!vpa && !accountHolderName) return;
+
+  if (!vpa || !accountHolderName) {
+    throw new AppError(
+      500,
+      'UPI_CONFIG_INVALID',
+      'UPI payments are not configured correctly: set both UPI_VPA and UPI_PAYEE_NAME in the server environment, or save the UPI setup from the admin panel.'
+    );
+  }
+  if (!VPA_PATTERN.test(vpa)) {
+    throw new AppError(
+      500,
+      'UPI_CONFIG_INVALID',
+      'UPI payments are not configured correctly: UPI_VPA is not a valid UPI ID (for example name@bank).'
+    );
+  }
+  if (accountHolderName.length < 2) {
+    throw new AppError(
+      500,
+      'UPI_CONFIG_INVALID',
+      'UPI payments are not configured correctly: UPI_PAYEE_NAME must be the account holder / merchant name.'
+    );
+  }
+
+  const existing = await UpiConfigModel.findById(UPI_CONFIG_ID).select('_id').lean();
+  if (existing) return;
+
+  await UpiConfigModel.findByIdAndUpdate(
+    UPI_CONFIG_ID,
+    { $set: { vpa, accountHolderName } },
+    { upsert: true, new: true, setDefaultsOnInsert: true }
+  );
+}
+
 export async function getUpiConfigForAdmin() {
+  await seedUpiConfigFromEnv();
   const config = await UpiConfigModel.findById(UPI_CONFIG_ID).lean();
   if (!config) {
     return {
@@ -190,6 +234,7 @@ export async function upsertUpiConfig(
 }
 
 async function getUpiConfigOrThrow() {
+  await seedUpiConfigFromEnv();
   const config = await UpiConfigModel.findById(UPI_CONFIG_ID);
   if (!config) {
     throw new AppError(
@@ -417,15 +462,18 @@ export interface CreditOutcome {
 }
 
 /**
- * Standalone MongoDB (local dev) does not support multi-document
- * transactions; detect that and fall back to sequential atomic writes.
+ * Standalone MongoDB (local dev) does not support multi-document transactions
+ * or retryable writes; detect those deployments and fall back to sequential
+ * atomic writes instead of surfacing a 500.
  */
 function isNoTransactionSupport(err: any): boolean {
   const message = String(err?.message || '');
   return (
     err?.code === 20 ||
     /Transaction numbers are only allowed/i.test(message) ||
-    /does not support transactions/i.test(message)
+    /does not support transactions/i.test(message) ||
+    /does not support retryable writes/i.test(message) ||
+    /retryWrites=false/i.test(message)
   );
 }
 
@@ -614,7 +662,7 @@ export async function adminRejectOrder(orderId: string, adminId: string, reason:
         },
       },
     ],
-    { new: true }
+    { new: true, updatePipeline: true }
   );
 
   if (!order) {

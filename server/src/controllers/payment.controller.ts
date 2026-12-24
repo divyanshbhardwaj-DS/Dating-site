@@ -9,6 +9,7 @@ import {
   getOrderForUser,
   getUpiConfigForAdmin,
   listUserOrders,
+  serializePaymentOrder,
   submitUtr,
   upsertUpiConfig,
 } from '../services/payment.service.js';
@@ -19,7 +20,9 @@ import {
 
 export async function createOrder(req: Request, res: Response): Promise<void> {
   const order = await createPaymentOrder(req.user!.id, String(req.body.planId || ''));
-  res.status(201).json({ order });
+  // Always serialize: the document must match the shape every other payment
+  // endpoint returns (snake_case, `id` instead of `_id`).
+  res.status(201).json({ order: serializePaymentOrder(order) });
 }
 
 export async function getMyOrders(req: Request, res: Response): Promise<void> {

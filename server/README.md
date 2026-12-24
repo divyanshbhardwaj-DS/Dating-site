@@ -63,6 +63,8 @@ The server loads the repository-root `.env` first, then `server/.env` (if presen
 | `SIGNUP_BONUS_COINS` | `100` | One-time welcome coins |
 | `ADMIN_EMAILS` | — | Comma-separated admin emails; these accounts can access the payments admin (`/api/admin/payments/*`) |
 | `PAYMENT_ORDER_TTL_MINUTES` | `30` | How long a pending UPI payment order stays payable (clamped 5–1440) |
+| `UPI_VPA` | — | First-run seed for the collection UPI ID; applied only until a config is saved from `/admin` |
+| `UPI_PAYEE_NAME` | — | First-run seed for the account holder / merchant name shown under the QR (set both together) |
 
 Startup fails fast with a clear message if `MONGODB_URI` or `JWT_SECRET` is missing, or if production-required variables are absent. See [`.env.example`](.env.example).
 
