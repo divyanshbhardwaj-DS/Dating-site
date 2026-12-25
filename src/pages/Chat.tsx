@@ -665,11 +665,6 @@ export default function Chat() {
                         >
                           <div className="flex items-center gap-2">
                             <span className="font-medium truncate">{user.display_name}</span>
-                            {user.gender === 'female' && (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-accent/20 text-accent border border-accent/30">
-                                earns coins
-                              </span>
-                            )}
                           </div>
                           <p className="text-xs text-white/40">{genderLabel(user.gender)}</p>
                         </button>
