@@ -243,9 +243,6 @@ export default function Wallet() {
             <CreditCard size={18} className="text-primary shrink-0" />
             Get coins
           </h2>
-          <span className="text-[11px] px-2.5 py-1 rounded-full border border-white/10 bg-white/5 text-white/45">
-            Pay by UPI QR · verified manually
-          </span>
         </div>
 
         <PlanGroup
