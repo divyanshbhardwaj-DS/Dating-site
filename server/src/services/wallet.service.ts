@@ -22,6 +22,12 @@ const DEFAULT_GIFTS = [
   { _id: 'ring', name: 'Ring', emoji: '💍', coinCost: 200, sortOrder: 4 },
   { _id: 'crown', name: 'Crown', emoji: '👑', coinCost: 500, sortOrder: 5 },
   { _id: 'diamond', name: 'Diamond', emoji: '💎', coinCost: 1000, sortOrder: 6 },
+  { _id: 'kiss', name: 'Kiss', emoji: '💋', coinCost: 30, sortOrder: 7 },
+  { _id: 'peach', name: 'Peach', emoji: '🍑', coinCost: 69, sortOrder: 8 },
+  { _id: 'eggplant', name: 'Eggplant', emoji: '🍆', coinCost: 99, sortOrder: 9 },
+  { _id: 'tongue', name: 'Tongue', emoji: '👅', coinCost: 149, sortOrder: 10 },
+  { _id: 'wet', name: 'Wet', emoji: '💦', coinCost: 199, sortOrder: 11 },
+  { _id: 'naughty', name: 'Naughty', emoji: '😈', coinCost: 250, sortOrder: 12 },
 ];
 
 const DEFAULT_PLANS = [
