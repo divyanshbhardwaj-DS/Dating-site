@@ -4,6 +4,7 @@ import { ArrowRight, Gift, Lock, Mail } from 'lucide-react';
 import { useAuth } from '../auth/useAuth';
 import LogoMark from '../components/LogoMark';
 import SiteFooter from '../components/SiteFooter';
+import ThemeToggle from '../components/ThemeToggle';
 
 export default function Signup() {
   const { signupWithEmail, error, clearError } = useAuth();
@@ -48,10 +49,13 @@ export default function Signup() {
 
       <div className="flex-1 flex items-center justify-center px-4 py-6">
       <div className="relative z-10 w-full max-w-md glass-panel p-5 sm:p-8">
-        <Link to="/" className="inline-flex items-center gap-2 mb-8">
-          <LogoMark className="h-9 w-9" />
-          <span className="font-display font-bold gradient-text">Mingloo</span>
-        </Link>
+        <div className="mb-8 flex items-center justify-between gap-3">
+          <Link to="/" className="inline-flex items-center gap-2">
+            <LogoMark className="h-9 w-9" />
+            <span className="font-display font-bold gradient-text">Mingloo</span>
+          </Link>
+          <ThemeToggle />
+        </div>
 
         <h1 className="font-display text-3xl font-bold">Create your account</h1>
         <p className="mt-2 text-sm text-white/55">Sign up with email and get free coins instantly.</p>

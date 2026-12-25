@@ -996,14 +996,14 @@ export default function Profile() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 left-1/2 z-[95] flex max-w-[92vw] -translate-x-1/2 items-center gap-2.5 rounded-full border border-emerald-400/25 bg-[#0d1a15]/95 px-4 py-2.5 text-sm text-emerald-100 shadow-2xl backdrop-blur"
+          className="fixed bottom-5 left-1/2 z-[95] flex max-w-[92vw] -translate-x-1/2 items-center gap-2.5 rounded-full border border-emerald-500/30 bg-surface-dark/95 px-4 py-2.5 text-sm text-emerald-200 shadow-2xl backdrop-blur"
         >
           <CheckCircle2 size={16} className="shrink-0 text-emerald-400" />
           <span>{toast}</span>
           <button
             type="button"
             onClick={() => setToast(null)}
-            className="ml-1 rounded-full p-1 text-emerald-100/60 transition hover:bg-white/10 hover:text-white"
+            className="ml-1 rounded-full p-1 text-emerald-200/60 transition hover:bg-white/10 hover:text-white"
             aria-label="Dismiss notification"
           >
             <X size={13} />

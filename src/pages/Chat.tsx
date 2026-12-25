@@ -1191,7 +1191,7 @@ function MessageBubble({
             controls
             playsInline
             preload="metadata"
-            className="rounded-xl max-h-72 max-w-full bg-black"
+            className="rounded-xl max-h-72 max-w-full bg-[#000000]"
           />
         ) : message.type === 'voice' || message.type === 'audio' ? (
           message.media_url ? (

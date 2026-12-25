@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { Coins, Gift, MessageCircle, Wallet } from 'lucide-react';
 import LogoMark from '../components/LogoMark';
 import SiteFooter from '../components/SiteFooter';
+import ThemeToggle from '../components/ThemeToggle';
 
 const features = [
   {
@@ -32,12 +33,13 @@ export default function Landing() {
       <div className="pointer-events-none absolute -top-40 -left-32 w-[520px] h-[520px] rounded-full bg-primary/25 blur-[140px]" />
       <div className="pointer-events-none absolute top-1/3 -right-40 w-[520px] h-[520px] rounded-full bg-accent/20 blur-[140px]" />
 
-      <header className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 py-4 sm:py-6 flex items-center justify-between gap-3">
+      <header className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 py-4 sm:py-6 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <LogoMark className="h-9 w-9" />
           <span className="font-display text-xl font-bold gradient-text">Mingloo</span>
         </div>
         <nav className="flex items-center gap-2 sm:gap-3">
+          <ThemeToggle />
           <Link
             to="/login"
             className="hidden sm:inline-flex px-3 sm:px-4 py-2 rounded-full text-xs sm:text-sm text-white/80 hover:text-white border border-white/10 hover:border-white/25 transition"

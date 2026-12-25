@@ -353,7 +353,7 @@ export default function CameraCapture({ onClose, onSend }: CameraCaptureProps) {
 
   return (
     <div
-      className="fixed inset-0 z-[90] bg-black/90 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6"
+      className="force-dark fixed inset-0 z-[90] bg-black/90 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label="Camera"

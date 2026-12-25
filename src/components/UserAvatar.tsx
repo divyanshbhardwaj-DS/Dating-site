@@ -41,7 +41,7 @@ export default function UserAvatar({
   return (
     <div
       aria-label={alt || `${name || 'Member'} avatar`}
-      className={`flex shrink-0 select-none items-center justify-center rounded-full font-display font-bold text-white/90 ${sizeClass} ${className}`}
+      className={`on-brand flex shrink-0 select-none items-center justify-center rounded-full font-display font-bold text-white/90 ${sizeClass} ${className}`}
       style={{ background: profileGradient(seed || name || 'mingloo') }}
     >
       {initials(name)}

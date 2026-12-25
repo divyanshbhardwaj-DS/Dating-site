@@ -132,7 +132,7 @@ export default function VideoCallOverlay({
             : call.reason || 'Call ended';
 
   return (
-    <div className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div className="force-dark fixed inset-0 z-[100] bg-black/90 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
       <div className="relative w-full max-w-4xl max-h-[92dvh] overflow-y-auto overscroll-contain rounded-3xl border border-white/10 bg-surface-dark shadow-2xl">
         <div className="relative w-full aspect-video bg-black flex items-center justify-center overflow-hidden">
           {showRemote && remoteStream ? (

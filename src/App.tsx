@@ -8,6 +8,7 @@ import LoadingScreen from './components/LoadingScreen';
 import LogoMark from './components/LogoMark';
 import PublicLayout from './components/PublicLayout';
 import SiteFooter from './components/SiteFooter';
+import ThemeToggle from './components/ThemeToggle';
 import { formatCoins } from './lib/format';
 
 const Landing = lazy(() => import('./pages/Landing'));
@@ -133,6 +134,8 @@ function AppShell({ children }: { children: React.ReactNode }) {
             <Gift size={14} className="text-accent" />
             <span className="max-w-[140px] truncate">{profile?.display_name || 'You'}</span>
           </Link>
+
+          <ThemeToggle />
 
           <button
             onClick={() => void logout()}

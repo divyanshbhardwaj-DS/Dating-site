@@ -225,7 +225,7 @@ export default function PostViewer({
 
   return (
     <div
-      className="fixed inset-0 z-[75] flex items-center justify-center bg-black/85 p-0 backdrop-blur-sm sm:p-4"
+      className="force-dark fixed inset-0 z-[75] flex items-center justify-center bg-black/85 p-0 backdrop-blur-sm sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Post viewer"

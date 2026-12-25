@@ -35,6 +35,7 @@ import {
 import { ADMIN_EXPIRED_EVENT } from '../lib/auth-storage';
 import LogoMark from '../components/LogoMark';
 import SiteFooter from '../components/SiteFooter';
+import ThemeToggle from '../components/ThemeToggle';
 import { formatCoins, formatDateTime, formatPrice } from '../lib/format';
 
 const STATUS_FILTERS: Array<{ value: '' | PaymentOrderStatus; label: string }> = [
@@ -99,6 +100,7 @@ export default function Admin() {
             </span>
           </Link>
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <ThemeToggle />
             <Link
               to="/home"
               title="Open app"
@@ -178,13 +180,16 @@ function AdminLogin({ onSuccess }: { onSuccess: (token: string) => void }) {
           <LogoMark className="h-9 w-9" />
           <span className="font-display font-bold gradient-text">Mingloo</span>
         </Link>
-        <Link
-          to="/home"
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs text-white/80 hover:text-white border border-white/10 hover:border-white/25 transition"
-        >
-          <ArrowLeft size={13} />
-          Back to app
-        </Link>
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          <Link
+            to="/home"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs text-white/80 hover:text-white border border-white/10 hover:border-white/25 transition"
+          >
+            <ArrowLeft size={13} />
+            Back to app
+          </Link>
+        </div>
       </header>
 
       <main className="relative z-10 flex-1 flex items-center justify-center px-3 sm:px-4 py-8 sm:py-10">
@@ -844,7 +849,7 @@ function UpiConfigPanel() {
               </button>
               {qrImage && (
                 <>
-                  <img src={qrImage} alt="UPI account QR" className="w-16 h-16 rounded-lg bg-white p-1" />
+                  <img src={qrImage} alt="UPI account QR" className="w-16 h-16 rounded-lg bg-[#ffffff] p-1" />
                   <button
                     type="button"
                     onClick={() => setQrImage(null)}

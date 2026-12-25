@@ -203,7 +203,7 @@ export default function UpiPaymentModal({ order, onClose, onOrderChange, onSubmi
                   <img
                     src={order.qr_data_url}
                     alt={`UPI QR code for order ${order.order_ref}`}
-                    className="aspect-square w-full max-w-56 rounded-xl bg-white p-2"
+                    className="aspect-square w-full max-w-56 rounded-xl bg-[#ffffff] p-2"
                   />
                 ) : (
                   <div className="aspect-square w-full max-w-56 rounded-xl bg-white/5 flex items-center justify-center text-sm text-white/45">

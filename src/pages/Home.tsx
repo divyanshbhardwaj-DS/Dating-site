@@ -355,7 +355,7 @@ export default function Home() {
                           />
                         ) : (
                           <div
-                            className="absolute inset-0 flex items-center justify-center"
+                            className="on-brand absolute inset-0 flex items-center justify-center"
                             style={{ background: profileGradient(user.id) }}
                           >
                             <span className="pointer-events-none absolute -left-10 top-10 h-40 w-40 rounded-full bg-white/10 blur-2xl" />

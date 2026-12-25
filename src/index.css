@@ -2,15 +2,99 @@
 
 @import "tailwindcss";
 
-@theme {
-  --color-bg-luxury: #040408;
-  --color-surface-dark: #0A0A12;
-  --color-primary: #A855F7;
-  --color-accent: #EC4899;
-  --color-card-dark: rgba(10, 10, 18, 0.55);
-  --color-border-glass: rgba(255, 255, 255, 0.08);
-  --color-border-glass-active: rgba(168, 85, 247, 0.4);
+/* ─────────────────────────────────────────────────────────────
+   Theme tokens
+   The whole UI is authored with `white`/`black` utilities
+   (text-white, bg-white/5, border-white/10, bg-black/55, ...).
+   Re-pointing those tokens at runtime CSS variables gives the
+   entire app a crisp light theme without duplicating styles.
+   ───────────────────────────────────────────────────────────── */
+:root {
+  color-scheme: dark;
 
+  --ink-rgb: 255 255 255;
+  --paper-rgb: 0 0 0;
+  --app-bg: #040408;
+  --app-surface: #0a0a12;
+  --brand-primary: #a855f7;
+  --brand-accent: #ec4899;
+
+  --glass-bg: rgba(10, 10, 18, 0.55);
+  --glass-bg-hover: rgba(18, 18, 32, 0.7);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-border-hover: rgba(168, 85, 247, 0.35);
+  --glass-highlight: rgba(255, 255, 255, 0.1);
+  --glass-highlight-hover: rgba(255, 255, 255, 0.25);
+  --glass-shadow: rgba(0, 0, 0, 0.7);
+  --glass-shadow-hover: rgba(168, 85, 247, 0.2);
+
+  --island-bg: rgba(10, 10, 18, 0.85);
+  --island-border: rgba(255, 255, 255, 0.12);
+  --island-shadow: rgba(0, 0, 0, 0.8);
+
+  --input-bg: rgba(255, 255, 255, 0.03);
+  --input-bg-focus: rgba(255, 255, 255, 0.06);
+  --input-border: rgba(255, 255, 255, 0.1);
+  --selection-bg: rgba(168, 85, 247, 0.35);
+  --selection-ink: #ffffff;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --ink-rgb: 27 24 40;
+  --paper-rgb: 244 241 251;
+  --app-bg: #f6f3fc;
+  --app-surface: #ffffff;
+  --brand-primary: #7c3aed;
+  --brand-accent: #db2777;
+
+  --glass-bg: rgba(255, 255, 255, 0.74);
+  --glass-bg-hover: rgba(255, 255, 255, 0.92);
+  --glass-border: rgba(27, 24, 40, 0.1);
+  --glass-border-hover: rgba(124, 58, 237, 0.35);
+  --glass-highlight: rgba(255, 255, 255, 0.8);
+  --glass-highlight-hover: rgba(255, 255, 255, 0.95);
+  --glass-shadow: rgba(76, 29, 149, 0.12);
+  --glass-shadow-hover: rgba(124, 58, 237, 0.16);
+
+  --island-bg: rgba(255, 255, 255, 0.88);
+  --island-border: rgba(27, 24, 40, 0.1);
+  --island-shadow: rgba(76, 29, 149, 0.16);
+
+  --input-bg: rgba(27, 24, 40, 0.035);
+  --input-bg-focus: rgba(27, 24, 40, 0.05);
+  --input-border: rgba(27, 24, 40, 0.14);
+  --selection-bg: rgba(124, 58, 237, 0.22);
+  --selection-ink: #1b1828;
+
+  /* Keep status/alert text legible on pale surfaces. */
+  --color-red-100: #7f1d1d;
+  --color-red-200: #991b1b;
+  --color-red-300: #b91c1c;
+  --color-emerald-100: #065f46;
+  --color-emerald-200: #047857;
+  --color-emerald-300: #047857;
+  --color-emerald-400: #059669;
+  --color-amber-200: #b45309;
+  --color-amber-300: #92400e;
+  --color-sky-400: #0369a1;
+  --color-rose-300: #be123c;
+}
+
+@theme inline {
+  --color-bg-luxury: var(--app-bg);
+  --color-surface-dark: var(--app-surface);
+  --color-card-dark: var(--glass-bg);
+  --color-border-glass: var(--glass-border);
+  --color-border-glass-active: rgba(168, 85, 247, 0.4);
+  --color-primary: var(--brand-primary);
+  --color-accent: var(--brand-accent);
+  --color-white: rgb(var(--ink-rgb));
+  --color-black: rgb(var(--paper-rgb));
+}
+
+@theme {
   --font-sans: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-display: "Outfit", "Plus Jakarta Sans", sans-serif;
 
@@ -58,8 +142,8 @@
 
 /* Global Selection & Focus ring standards */
 ::selection {
-  background-color: rgba(168, 85, 247, 0.35);
-  color: #ffffff;
+  background-color: var(--selection-bg);
+  color: var(--selection-ink);
 }
 
 :focus-visible {
@@ -92,9 +176,13 @@ html, body, #root {
   }
 }
 
+html {
+  background-color: var(--app-bg);
+}
+
 body {
-  background-color: var(--color-bg-luxury);
-  color: #FFFFFF;
+  background-color: var(--app-bg);
+  color: rgb(var(--ink-rgb));
   font-family: var(--font-sans);
   overflow-x: hidden;
   width: 100%;
@@ -121,7 +209,7 @@ h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-display);
   letter-spacing: -0.03em;
   font-weight: 700;
-  color: #FFFFFF;
+  color: rgb(var(--ink-rgb));
 }
 
 /* 3D Spatial Perspective & Elevation utilities */
@@ -178,72 +266,136 @@ h1, h2, h3, h4, h5, h6 {
 
 /* Dynamic Island Floating Header */
 .dynamic-island {
-  background: rgba(10, 10, 18, 0.85);
+  background: var(--island-bg);
   backdrop-filter: blur(32px);
   -webkit-backdrop-filter: blur(32px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--island-border);
   border-radius: 9999px;
-  box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  box-shadow: 0 20px 40px -10px var(--island-shadow), inset 0 1px 0 var(--glass-highlight);
   transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* UI UX Pro Max - Liquid Glass Panel */
 .glass-panel {
-  background: rgba(10, 10, 18, 0.55);
+  background: var(--glass-bg);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.7),
-              inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 20px 50px -10px var(--glass-shadow),
+              inset 0 1px 0 0 var(--glass-highlight);
   border-radius: 24px;
   transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .glass-panel-interactive {
-  background: rgba(12, 12, 22, 0.55);
+  background: var(--glass-bg);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.7),
-              inset 0 1px 0 0 rgba(255, 255, 255, 0.15);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 20px 50px -10px var(--glass-shadow),
+              inset 0 1px 0 0 var(--glass-highlight);
   border-radius: 24px;
   transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .glass-panel-interactive:hover {
-  background: rgba(18, 18, 32, 0.7);
-  border-color: rgba(168, 85, 247, 0.35);
-  box-shadow: 0 25px 60px -10px rgba(168, 85, 247, 0.2),
-              inset 0 1px 0 0 rgba(255, 255, 255, 0.25);
+  background: var(--glass-bg-hover);
+  border-color: var(--glass-border-hover);
+  box-shadow: 0 25px 60px -10px var(--glass-shadow-hover),
+              inset 0 1px 0 0 var(--glass-highlight-hover);
 }
 
-.glass-input {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 16px;
-  padding: 12px 16px;
-  color: #ffffff;
-  transition: all 0.2s ease;
-}
+@layer components {
+  .glass-input {
+    background: var(--input-bg);
+    border: 1px solid var(--input-border);
+    border-radius: 16px;
+    padding: 12px 16px;
+    color: rgb(var(--ink-rgb));
+    transition: all 0.2s ease;
+  }
 
-.glass-input:focus {
-  outline: none;
-  border-color: rgba(168, 85, 247, 0.6);
-  background: rgba(255, 255, 255, 0.06);
-  box-shadow: 0 0 20px rgba(168, 85, 247, 0.25);
+  .glass-input::placeholder {
+    color: rgb(var(--ink-rgb) / 0.4);
+  }
+
+  .glass-input:focus {
+    outline: none;
+    border-color: color-mix(in oklab, var(--brand-primary) 60%, transparent);
+    background: var(--input-bg-focus);
+    box-shadow: 0 0 20px color-mix(in oklab, var(--brand-primary) 25%, transparent);
+  }
 }
 
 /* Gradient Text Utilities */
 .gradient-text {
   background: linear-gradient(135deg, #FFFFFF 0%, #E2E8F0 40%, #A855F7 70%, #EC4899 100%);
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
 .gradient-text-accent {
   background: linear-gradient(135deg, #EC4899 0%, #A855F7 50%, #3B82F6 100%);
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
+}
+
+:root[data-theme='light'] .gradient-text {
+  background: linear-gradient(135deg, #1b1828 0%, #4c1d95 38%, #7c3aed 68%, #db2777 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+:root[data-theme='light'] .gradient-text-accent {
+  background: linear-gradient(135deg, #be185d 0%, #7c3aed 50%, #2563eb 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Theme exceptions
+   - .force-dark: media/camera/call/viewer surfaces that are
+     intentionally dark regardless of the page theme.
+   - .on-brand: elements sitting on vivid photo/gradient surfaces
+     whose text must stay white.
+   - Brand gradient buttons and solid danger/success buttons keep
+     white label text in the light theme too.
+   ───────────────────────────────────────────────────────────── */
+.force-dark {
+  --ink-rgb: 255 255 255;
+  --paper-rgb: 0 0 0;
+  --app-bg: #040408;
+  --app-surface: #0a0a12;
+  --brand-primary: #a855f7;
+  --brand-accent: #ec4899;
+  --input-bg: rgba(255, 255, 255, 0.03);
+  --input-bg-focus: rgba(255, 255, 255, 0.06);
+  --input-border: rgba(255, 255, 255, 0.1);
+  --color-red-100: #fee2e2;
+  --color-red-200: #fecaca;
+  --color-red-300: #fca5a5;
+  --color-emerald-100: #d1fae5;
+  --color-emerald-200: #a7f3d0;
+  --color-emerald-300: #6ee7b7;
+  --color-emerald-400: #34d399;
+  --color-amber-200: #fde68a;
+  --color-amber-300: #fcd34d;
+  --color-sky-400: #38bdf8;
+  --color-rose-300: #fda4af;
+  color-scheme: dark;
+}
+
+.on-brand {
+  --ink-rgb: 255 255 255;
+}
+
+:root[data-theme='light'] :is(.from-primary.to-accent, .bg-red-500, .bg-red-600, .bg-emerald-500) {
+  --ink-rgb: 255 255 255;
+  color: #ffffff;
 }
 
 /* High Contrast Accessibility Mode */

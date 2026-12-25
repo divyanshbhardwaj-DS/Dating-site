@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import LogoMark from './LogoMark';
 import SiteFooter from './SiteFooter';
+import ThemeToggle from './ThemeToggle';
 
 /**
  * Shell for public (no-login) pages such as the landing page legal/policy pages:
@@ -19,6 +20,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
         </Link>
 
         <nav className="flex items-center gap-2 sm:gap-3">
+          <ThemeToggle />
           <Link
             to="/login"
             className="hidden sm:inline-flex px-3.5 py-2 rounded-full text-xs sm:text-sm text-white/80 hover:text-white border border-white/10 hover:border-white/25 transition"

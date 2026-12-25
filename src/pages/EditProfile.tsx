@@ -678,7 +678,7 @@ export default function EditProfile() {
                   value={dob}
                   onChange={(event) => setDob(event.target.value)}
                   disabled={saving}
-                  className="glass-input w-full !pl-10 text-sm [color-scheme:dark] disabled:opacity-60"
+                  className="glass-input w-full !pl-10 text-sm disabled:opacity-60"
                 />
               </div>
               <p className="mt-1.5 text-xs text-white/35">
@@ -756,7 +756,7 @@ export default function EditProfile() {
                 }`}
               >
                 <span
-                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
+                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-[#ffffff] shadow transition-all ${
                     showGender ? 'left-[22px]' : 'left-0.5'
                   }`}
                 />
@@ -786,7 +786,7 @@ export default function EditProfile() {
                 }`}
               >
                 <span
-                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
+                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-[#ffffff] shadow transition-all ${
                     showAge ? 'left-[22px]' : 'left-0.5'
                   }`}
                 />
