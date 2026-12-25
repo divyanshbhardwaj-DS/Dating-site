@@ -8,9 +8,9 @@ const THEME_CHANGE_EVENT = 'mingloo:theme-change';
 function readStoredTheme(): Theme {
   try {
     const stored = localStorage.getItem(THEME_STORAGE_KEY);
-    return stored === 'light' ? 'light' : 'dark';
+    return stored === 'dark' ? 'dark' : 'light';
   } catch {
-    return 'dark';
+    return 'light';
   }
 }
 
@@ -51,7 +51,7 @@ export function useTheme() {
     const sync = () => setTheme(getTheme());
     const onStorage = (event: StorageEvent) => {
       if (event.key !== THEME_STORAGE_KEY) return;
-      const next: Theme = event.newValue === 'light' ? 'light' : 'dark';
+      const next: Theme = event.newValue === 'dark' ? 'dark' : 'light';
       applyTheme(next, false);
       setTheme(next);
     };
