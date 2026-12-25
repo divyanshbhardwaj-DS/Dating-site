@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Gift, Sparkles, User } from 'lucide-react';
+import { ArrowRight, Gift, User } from 'lucide-react';
 import { useAuth } from '../auth/useAuth';
+import LogoMark from '../components/LogoMark';
 import SiteFooter from '../components/SiteFooter';
 
 export default function Onboarding() {
@@ -47,7 +48,7 @@ export default function Onboarding() {
       <div className="flex-1 flex items-center justify-center px-4 py-6">
       <div className="relative z-10 w-full max-w-lg glass-panel p-5 sm:p-8">
         <div className="flex items-center gap-2 mb-8">
-          <Sparkles className="text-primary" size={20} />
+          <LogoMark className="h-9 w-9" />
           <span className="font-display font-bold gradient-text">Mingloo</span>
         </div>
 

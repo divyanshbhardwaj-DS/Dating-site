@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
-import { Clock, Mail, ShieldCheck, Sparkles } from 'lucide-react';
+import { Clock, Mail, ShieldCheck } from 'lucide-react';
+import LogoMark from '../components/LogoMark';
 import { SITE_NAME, SITE_OPERATOR, SUPPORT_EMAIL } from '../lib/site';
 
 const HELP_TOPICS = [
@@ -56,9 +57,7 @@ export default function Contact() {
       {/* Platform + operator */}
       <div className="mt-5 grid sm:grid-cols-2 gap-5">
         <div className="glass-panel p-5 sm:p-6">
-          <span className="w-10 h-10 rounded-2xl bg-accent/15 border border-accent/25 flex items-center justify-center">
-            <Sparkles size={18} className="text-accent" />
-          </span>
+          <LogoMark className="h-10 w-10" />
           <p className="mt-4 text-xs uppercase tracking-wider text-white/45">Platform</p>
           <p className="mt-1 font-display font-bold text-lg">{SITE_NAME}</p>
           <p className="mt-2 text-sm text-white/55 leading-relaxed">

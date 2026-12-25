@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Lock, Mail, Sparkles } from 'lucide-react';
+import { ArrowRight, Lock, Mail } from 'lucide-react';
 import { useAuth } from '../auth/useAuth';
+import LogoMark from '../components/LogoMark';
 import SiteFooter from '../components/SiteFooter';
 
 export default function Login() {
@@ -50,7 +51,7 @@ export default function Login() {
       <div className="flex-1 flex items-center justify-center px-4 py-6">
       <div className="relative z-10 w-full max-w-md glass-panel p-5 sm:p-8">
         <Link to="/" className="inline-flex items-center gap-2 mb-8">
-          <Sparkles className="text-primary" size={20} />
+          <LogoMark className="h-9 w-9" />
           <span className="font-display font-bold gradient-text">Mingloo</span>
         </Link>
 

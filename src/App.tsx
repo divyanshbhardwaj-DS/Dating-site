@@ -1,10 +1,11 @@
 import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
-import { Coins, Compass, Gift, LogOut, MessageCircle, ShieldCheck, Sparkles, Wallet, X } from 'lucide-react';
+import { Coins, Compass, Gift, LogOut, MessageCircle, ShieldCheck, Wallet, X } from 'lucide-react';
 import { useAuth } from './auth/useAuth';
 import RequireAuth from './auth/RequireAuth';
 import GuestRoute from './auth/GuestRoute';
 import LoadingScreen from './components/LoadingScreen';
+import LogoMark from './components/LogoMark';
 import PublicLayout from './components/PublicLayout';
 import SiteFooter from './components/SiteFooter';
 import { formatCoins } from './lib/format';
@@ -60,7 +61,7 @@ function AppShell({ children }: { children: React.ReactNode }) {
       <header className="shrink-0 border-b border-white/10 bg-surface-dark/70 backdrop-blur-xl">
         <div className="max-w-7xl mx-auto px-2 sm:px-4 py-2 sm:py-2.5 flex items-center gap-1 sm:gap-3">
           <Link to="/home" className="flex items-center gap-2 shrink-0" aria-label="Mingloo home">
-            <Sparkles className="text-primary shrink-0" size={18} />
+            <LogoMark className="h-7 w-7 sm:h-8 sm:w-8" />
             <span className="font-display font-bold gradient-text hidden sm:inline">Mingloo</span>
           </Link>
 

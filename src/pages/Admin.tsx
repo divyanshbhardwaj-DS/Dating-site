@@ -13,7 +13,6 @@ import {
   Save,
   Search,
   ShieldCheck,
-  Sparkles,
   Trash2,
   Upload,
   Users,
@@ -34,6 +33,7 @@ import {
   type UpiAdminConfig,
 } from '../api/client';
 import { ADMIN_EXPIRED_EVENT } from '../lib/auth-storage';
+import LogoMark from '../components/LogoMark';
 import SiteFooter from '../components/SiteFooter';
 import { formatCoins, formatDateTime, formatPrice } from '../lib/format';
 
@@ -92,7 +92,7 @@ export default function Admin() {
       <header className="relative z-10 border-b border-white/10 bg-surface-dark/70 backdrop-blur-xl">
         <div className="max-w-6xl mx-auto px-3 sm:px-4 py-3 flex items-center justify-between gap-2 sm:gap-3">
           <Link to="/" className="flex items-center gap-1.5 sm:gap-2 shrink-0" aria-label="Mingloo home">
-            <Sparkles className="text-primary shrink-0" size={18} />
+            <LogoMark className="h-6 w-6 sm:h-7 sm:w-7" />
             <span className="font-display font-bold gradient-text">Mingloo</span>
             <span className="ml-0.5 sm:ml-1 text-[10px] uppercase tracking-[0.18em] px-1.5 sm:px-2 py-0.5 rounded-full border border-primary/40 bg-primary/15 text-white/80">
               Admin
@@ -175,7 +175,7 @@ function AdminLogin({ onSuccess }: { onSuccess: (token: string) => void }) {
 
       <header className="relative z-10 max-w-6xl mx-auto w-full px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
         <Link to="/" className="flex items-center gap-2" aria-label="Mingloo home">
-          <Sparkles className="text-primary" size={20} />
+          <LogoMark className="h-9 w-9" />
           <span className="font-display font-bold gradient-text">Mingloo</span>
         </Link>
         <Link

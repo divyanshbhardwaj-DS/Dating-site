@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Sparkles } from 'lucide-react';
+import LogoMark from './LogoMark';
 import SiteFooter from './SiteFooter';
 
 /**
@@ -14,7 +14,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
 
       <header className="relative z-10 max-w-6xl mx-auto w-full px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
         <Link to="/" className="flex items-center gap-2" aria-label="Mingloo home">
-          <Sparkles className="text-primary" size={20} />
+          <LogoMark className="h-9 w-9" />
           <span className="font-display font-bold gradient-text">Mingloo</span>
         </Link>
 

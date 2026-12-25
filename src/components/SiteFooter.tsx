@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
-import { Mail, Sparkles } from 'lucide-react';
+import { Mail } from 'lucide-react';
+import LogoMark from './LogoMark';
 import {
   POLICY_LINKS,
   SITE_DESCRIPTION,
@@ -55,7 +56,7 @@ export default function SiteFooter({ compact = false }: { compact?: boolean }) {
       <div className="max-w-6xl mx-auto grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
         <div>
           <div className="flex items-center gap-2">
-            <Sparkles size={18} className="text-primary" />
+            <LogoMark className="h-8 w-8" />
             <span className="font-display font-bold text-base gradient-text">{SITE_NAME}</span>
           </div>
           <p className="mt-3 text-xs leading-relaxed text-white/45 max-w-xs">{SITE_DESCRIPTION}</p>
