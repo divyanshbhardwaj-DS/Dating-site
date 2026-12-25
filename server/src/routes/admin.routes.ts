@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { adminLogin } from '../controllers/adminAuth.controller.js';
+import { listAdminNotifications, readAdminNotification } from '../controllers/notification.controller.js';
 import { deleteUser, listUsers } from '../controllers/adminUser.controller.js';
 import {
   getConfig,
@@ -46,6 +47,9 @@ router.use(requireAdmin);
 // Member account management (list/search and full cascade delete).
 router.get('/users', asyncHandler(listUsers));
 router.delete('/users/:userId', asyncHandler(deleteUser));
+
+router.get('/notifications', asyncHandler(listAdminNotifications));
+router.post('/notifications/:notificationId/read', asyncHandler(readAdminNotification));
 
 router.get('/payments/config', asyncHandler(getConfig));
 router.put('/payments/config', validateBody(upiConfigSchema), asyncHandler(putConfig));

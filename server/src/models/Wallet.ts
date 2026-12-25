@@ -3,7 +3,11 @@ import { Schema, model, type HydratedDocument, type InferSchemaType } from 'mong
 const walletSchema = new Schema(
   {
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
-    balance: { type: Number, default: 0, min: 0 },
+    // Chargebacks can create a coin debt when provisionally credited coins
+    // have already been spent. New purchases remain blocked until it is repaid.
+    balance: { type: Number, default: 0 },
+    paymentCreditRefs: { type: [String], default: [] },
+    paymentReversalRefs: { type: [String], default: [] },
   },
   {
     timestamps: true,

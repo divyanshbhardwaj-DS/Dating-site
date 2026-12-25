@@ -59,6 +59,9 @@ export function buildObjectKey(params: {
   if (params.scope === 'post') {
     return `users/${ownerId}/posts/${fileName}`;
   }
+  if (params.scope === 'payment') {
+    return `users/${ownerId}/payments/${fileName}`;
+  }
   if (!params.chatId) {
     throw new AppError(400, 'CHAT_REQUIRED', 'chatId is required for chat media uploads.');
   }

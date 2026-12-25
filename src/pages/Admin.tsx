@@ -30,6 +30,7 @@ import {
   type DeleteUserResult,
   type PaymentOrder,
   type PaymentOrderStatus,
+  type SiteNotification,
   type UpiAdminConfig,
 } from '../api/client';
 import { ADMIN_EXPIRED_EVENT } from '../lib/auth-storage';
@@ -41,6 +42,7 @@ import { formatCoins, formatDateTime, formatPrice } from '../lib/format';
 const STATUS_FILTERS: Array<{ value: '' | PaymentOrderStatus; label: string }> = [
   { value: '', label: 'All' },
   { value: 'pending', label: 'Pending' },
+  { value: 'provisional', label: 'Needs review' },
   { value: 'verified', label: 'Verified' },
   { value: 'rejected', label: 'Rejected' },
   { value: 'expired', label: 'Expired' },
@@ -48,6 +50,7 @@ const STATUS_FILTERS: Array<{ value: '' | PaymentOrderStatus; label: string }> =
 
 const STATUS_STYLES: Record<string, string> = {
   pending: 'bg-amber-400/10 border-amber-400/30 text-amber-200',
+  provisional: 'bg-violet-400/10 border-violet-400/30 text-violet-200',
   verified: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200',
   rejected: 'bg-red-500/10 border-red-500/30 text-red-200',
   expired: 'bg-white/5 border-white/15 text-white/50',
@@ -55,6 +58,7 @@ const STATUS_STYLES: Record<string, string> = {
 
 const STATUS_LABELS: Record<string, string> = {
   pending: 'Pending',
+  provisional: 'Needs review',
   verified: 'Verified',
   rejected: 'Rejected',
   expired: 'Expired',
@@ -128,19 +132,76 @@ export default function Admin() {
           <header>
             <h1 className="font-display text-2xl font-extrabold gradient-text">Admin panel</h1>
             <p className="mt-1 text-sm text-white/50">
-              Manage member accounts, UPI collection, reconciliation and manual payment verification.
+              Manage member accounts, UPI collection, reconciliation and payment screenshot review.
             </p>
           </header>
 
           <UsersPanel />
           <UpiConfigPanel />
           <ReconcilePanel />
+          <AdminNotifications />
           <OrdersPanel />
         </div>
       </main>
 
       <SiteFooter compact />
     </div>
+  );
+}
+
+function AdminNotifications() {
+  const [items, setItems] = useState<SiteNotification[]>([]);
+  const load = useCallback(async () => {
+    try {
+      const response = await ApiClient.adminListNotifications();
+      setItems(response.notifications);
+    } catch {
+      // The payment queue remains available when notification history is unavailable.
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+    const timer = window.setInterval(() => void load(), 30_000);
+    return () => window.clearInterval(timer);
+  }, [load]);
+
+  async function markRead(item: SiteNotification) {
+    if (item.read_at) return;
+    setItems((previous) => previous.map((entry) => entry.id === item.id ? { ...entry, read_at: new Date().toISOString() } : entry));
+    await ApiClient.adminMarkNotificationRead(item.id).catch(() => {});
+  }
+
+  const unread = items.filter((item) => !item.read_at).length;
+  return (
+    <section className="glass-panel p-4 sm:p-5">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-display text-lg font-bold">Site notifications</h2>
+        <span className="text-xs text-white/45">{unread} unread</span>
+      </div>
+      {items.length === 0 ? (
+        <p className="mt-3 text-sm text-white/45">No admin notifications yet.</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-white/5">
+          {items.slice(0, 8).map((item) => (
+            <li key={item.id}>
+              <button type="button" onClick={() => {
+                void markRead(item);
+                document.getElementById('payment-orders')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }} className={`w-full text-left py-3 transition hover:bg-white/[0.03] ${item.read_at ? 'opacity-60' : ''}`}>
+                <span className="flex items-start gap-2">
+                  {!item.read_at && <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-primary shrink-0" />}
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold">{item.title}</span>
+                    <span className="mt-1 block text-xs text-white/55 break-words">{item.body}</span>
+                    <span className="mt-1 block text-[10px] text-white/35">{formatDateTime(item.created_at)}</span>
+                  </span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -1068,6 +1129,11 @@ function OrdersPanel() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    const timer = window.setInterval(() => void load(), 30_000);
+    return () => window.clearInterval(timer);
+  }, [load]);
+
   async function act(order: PaymentOrder, action: 'verify' | 'reject' | 'retry') {
     setBusyId(order.id);
     setMessage(null);
@@ -1077,7 +1143,9 @@ function OrdersPanel() {
         setOrders((prev) => prev.map((item) => (item.id === order.id ? res.order : item)));
         setMessage({
           kind: 'ok',
-          text: res.credit.alreadyCredited
+          text: order.status === 'provisional'
+            ? `${order.order_ref} was verified; its provisional coin credit is confirmed.`
+            : res.credit.alreadyCredited
             ? `${order.order_ref} was already credited — no coins were added twice.`
             : res.credit.creditInFlight
               ? `${order.order_ref} verified; the credit is still in progress. Use "Retry credit" if it does not appear.`
@@ -1094,11 +1162,16 @@ function OrdersPanel() {
         });
       } else {
         const reason =
-          window.prompt('Reason for rejecting this payment (shown to the user):', 'Amount not received / mismatch') ||
+          window.prompt('Reason for rejecting this payment (shown to the user):', order.reject_reason || 'Amount not received / mismatch') ||
           '';
         const res = await ApiClient.rejectPaymentOrder(order.id, reason);
         setOrders((prev) => prev.map((item) => (item.id === order.id ? res.order : item)));
-        setMessage({ kind: 'ok', text: `${order.order_ref} rejected.` });
+        setMessage({
+          kind: 'ok',
+          text: order.status === 'provisional' || (order.status === 'rejected' && Boolean(order.proof_media_id) && !order.reversed_at)
+            ? `${order.order_ref} rejected and its provisional coin credit was reversed.`
+            : `${order.order_ref} rejected.`,
+        });
       }
       await load();
     } catch (err) {
@@ -1112,7 +1185,7 @@ function OrdersPanel() {
   }
 
   return (
-    <section className="glass-panel p-4 sm:p-5">
+    <section id="payment-orders" className="glass-panel p-4 sm:p-5 scroll-mt-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-xl font-bold flex items-center gap-2">
           <BadgeCheck size={17} className="text-primary shrink-0" />
@@ -1164,13 +1237,14 @@ function OrdersPanel() {
       )}
 
       <div className="mt-4 hidden lg:block overflow-x-auto">
-        <table className="w-full text-sm min-w-[820px]">
+        <table className="w-full text-sm min-w-[900px]">
           <thead>
             <tr className="text-left text-[11px] uppercase tracking-[0.16em] text-white/40 border-b border-white/10">
               <th className="py-2 pr-3 font-normal">Order</th>
               <th className="py-2 pr-3 font-normal">Customer</th>
               <th className="py-2 pr-3 font-normal">Package</th>
               <th className="py-2 pr-3 font-normal">Amount</th>
+              <th className="py-2 pr-3 font-normal">Screenshot</th>
               <th className="py-2 pr-3 font-normal">UTR</th>
               <th className="py-2 pr-3 font-normal">Status</th>
               <th className="py-2 pr-3 font-normal">Created</th>
@@ -1180,7 +1254,7 @@ function OrdersPanel() {
           <tbody className="divide-y divide-white/5">
             {loading ? (
               <tr>
-                <td colSpan={8} className="py-8 text-center text-white/40">
+                <td colSpan={9} className="py-8 text-center text-white/40">
                   Loading…
                 </td>
               </tr>
@@ -1203,6 +1277,14 @@ function OrdersPanel() {
                   <td className="py-3 pr-3 text-xs text-white/65">{order.plan_name}</td>
                   <td className="py-3 pr-3 font-semibold tabular-nums whitespace-nowrap">
                     {formatPrice(order.amount_cents, order.currency)}
+                  </td>
+                  <td className="py-3 pr-3">
+                    {order.proof_url ? (
+                      <a href={order.proof_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-xs text-primary hover:text-white transition">
+                        <img src={order.proof_url} alt={`Payment proof for ${order.order_ref}`} className="w-12 h-12 object-cover rounded-lg border border-white/15" />
+                        View
+                      </a>
+                    ) : <span className="text-xs text-white/35">Not uploaded</span>}
                   </td>
                   <td className="py-3 pr-3 font-mono text-xs text-white/70">
                     {order.utr || order.reject_reason ? (
@@ -1286,6 +1368,13 @@ function OrdersPanel() {
                   </p>
                 </div>
 
+                {order.proof_url && (
+                  <a href={order.proof_url} target="_blank" rel="noreferrer" className="block rounded-xl border border-white/10 bg-black/20 p-2 hover:border-primary/40 transition">
+                    <span className="block text-[10px] uppercase tracking-[0.16em] text-white/35 mb-2">Payment screenshot</span>
+                    <img src={order.proof_url} alt={`Payment proof for ${order.order_ref}`} className="max-h-64 w-full object-contain rounded-lg bg-black/30" />
+                  </a>
+                )}
+
                 <div className="rounded-xl border border-white/5 bg-black/20 px-3 py-2">
                   <p className="text-[10px] uppercase tracking-[0.16em] text-white/35">UTR</p>
                   {order.utr ? (
@@ -1299,8 +1388,10 @@ function OrdersPanel() {
                 </div>
 
                 {(order.status === 'pending' ||
+                  order.status === 'provisional' ||
                   order.status === 'expired' ||
-                  (order.status === 'verified' && !order.credited_at)) && (
+                  (order.status === 'verified' && !order.credited_at) ||
+                  (order.status === 'rejected' && Boolean(order.proof_media_id) && Boolean(order.credited_at) && !order.reversed_at)) && (
                   <div className="flex flex-wrap items-center gap-2">
                     <OrderActions order={order} busy={busyId === order.id} onAct={act} size="mobile" />
                   </div>
@@ -1351,8 +1442,10 @@ function OrderActions({
     size === 'mobile'
       ? 'px-3 py-2 rounded-lg text-xs'
       : 'px-2.5 py-1.5 rounded-lg text-[11px]';
-  const showVerify = order.status === 'pending' || order.status === 'expired';
-  const showRetry = order.status === 'verified' && !order.credited_at;
+  const showVerify = order.status === 'pending' || order.status === 'expired' || order.status === 'provisional';
+  const showReject = order.status === 'pending' || order.status === 'provisional';
+  const showRetryReversal = order.status === 'rejected' && Boolean(order.proof_media_id) && Boolean(order.credited_at) && !order.reversed_at;
+  const showRetry = order.status === 'provisional' || (order.status === 'verified' && !order.credited_at);
   return (
     <div className={`inline-flex flex-wrap items-center gap-1.5 ${size === 'table' ? 'justify-end' : ''}`}>
       {showVerify && (
@@ -1364,7 +1457,7 @@ function OrderActions({
           >
             Verify
           </button>
-          {order.status === 'pending' && (
+          {showReject && (
             <button
               onClick={() => void onAct(order, 'reject')}
               disabled={busy}
@@ -1382,6 +1475,15 @@ function OrderActions({
           className={`${base} bg-amber-500/15 border border-amber-500/30 text-amber-200 font-semibold hover:bg-amber-500/25 disabled:opacity-50 transition`}
         >
           Retry credit
+        </button>
+      )}
+      {showRetryReversal && (
+        <button
+          onClick={() => void onAct(order, 'reject')}
+          disabled={busy}
+          className={`${base} bg-red-500/15 border border-red-500/30 text-red-200 font-semibold hover:bg-red-500/25 disabled:opacity-50 transition`}
+        >
+          Retry reversal
         </button>
       )}
       {busy && <Loader2 size={13} className="animate-spin text-white/50" />}

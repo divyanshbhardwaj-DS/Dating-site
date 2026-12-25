@@ -8,11 +8,15 @@ import { PlanModel } from '../models/Plan.js';
 import { PurchaseModel } from '../models/Purchase.js';
 import { SubscriptionModel } from '../models/Subscription.js';
 import { UserModel } from '../models/User.js';
+import { MediaModel } from '../models/Media.js';
+import { WalletModel } from '../models/Wallet.js';
 import { WalletTransactionModel } from '../models/WalletTransaction.js';
 import { emitToUser } from '../sockets/io.js';
+import { createNotification, notifyAdmin } from './notification.service.js';
+import { emailAdminPaymentProof, emailPaymentDecision, emailPaymentReversal } from './email.service.js';
+import { signMediaDownload } from './media.service.js';
 import { isObjectIdString } from '../utils/ids.js';
 import {
-  creditWallet,
   ensureCatalogSeeded,
   ensureWallet,
   recordTransaction,
@@ -24,8 +28,8 @@ import {
  *
  * There is no payment gateway: the user scans a QR code, pays with their UPI
  * app and submits the UTR. An admin verifies the credit against the bank
- * statement (optionally via CSV reconciliation) before any coins are credited.
- * A generated QR or a submitted UTR is never treated as proof of payment.
+ * statement (optionally via CSV reconciliation). Screenshot submission grants
+ * coins provisionally; an admin can confirm or reverse that credit.
  */
 
 /** Order lifetime. Pending orders past `expiresAt` are lazily marked expired. */
@@ -90,13 +94,14 @@ export async function expireStaleOrders(userId?: string): Promise<number> {
 
 export function serializePaymentOrder(
   order: any,
-  extra: { userEmail?: string | null } = {}
+  extra: { userEmail?: string | null; proofUrl?: string | null } = {}
 ) {
   const isPending = order.status === 'pending';
   return {
     id: String(order._id),
     user_id: String(order.userId),
     ...(extra.userEmail !== undefined ? { user_email: extra.userEmail } : {}),
+    ...(extra.proofUrl !== undefined ? { proof_url: extra.proofUrl } : {}),
     order_ref: order.orderRef,
     plan_id: order.planId,
     plan_name: order.planName,
@@ -107,11 +112,14 @@ export function serializePaymentOrder(
     status: order.status,
     utr: order.utr ?? null,
     utr_submitted_at: toIso(order.utrSubmittedAt),
+    proof_media_id: order.paymentProofMediaId ? String(order.paymentProofMediaId) : null,
+    proof_submitted_at: toIso(order.proofSubmittedAt),
     created_at: toIso(order.createdAt),
     expires_at: toIso(order.expiresAt),
     reviewed_at: toIso(order.reviewedAt),
     reject_reason: order.rejectReason ?? null,
     credited_at: toIso(order.creditedAt),
+    reversed_at: toIso(order.reversedAt),
     // Payment details are only exposed while the order can still be paid.
     upi_uri: isPending ? order.upiUri ?? null : null,
     qr_data_url: isPending ? order.qrDataUrl ?? null : null,
@@ -406,11 +414,105 @@ export async function submitUtr(
   return serializePaymentOrder(updated);
 }
 
+/** Attach a ready screenshot and provisionally credit the matching order. */
+export async function submitPaymentProof(
+  userId: string,
+  orderId: string,
+  mediaId: string,
+  rawUtr?: string
+) {
+  if (!isObjectIdString(mediaId)) {
+    throw new AppError(400, 'INVALID_PAYMENT_PROOF', 'Upload a valid payment screenshot first.');
+  }
+  const proof = await MediaModel.findOne({
+    _id: mediaId,
+    ownerId: userId,
+    scope: 'payment',
+    mediaType: 'image',
+    status: 'ready',
+  }).lean();
+  if (!proof) {
+    throw new AppError(400, 'PAYMENT_PROOF_NOT_READY', 'The payment screenshot upload is missing or not ready. Upload it again.');
+  }
+
+  const utr = rawUtr ? normalizeUtr(rawUtr) : '';
+  if (utr && !UTR_PATTERN.test(utr)) {
+    throw new AppError(400, 'INVALID_UTR', 'Enter a 10-30 character UTR / transaction reference.');
+  }
+  if (utr) {
+    const duplicate = await PaymentOrderModel.findOne({ utr, _id: { $ne: orderId } }).select('orderRef').lean();
+    if (duplicate) {
+      throw new AppError(409, 'DUPLICATE_UTR', `This UTR is already linked to payment order ${duplicate.orderRef}.`);
+    }
+  }
+
+  const now = new Date();
+  let order: any;
+  try {
+    order = await PaymentOrderModel.findOneAndUpdate(
+      { _id: orderId, userId, status: { $in: ['pending', 'expired'] }, paymentProofMediaId: null },
+      {
+        $set: {
+          status: 'provisional',
+          paymentProofMediaId: proof._id,
+          proofSubmittedAt: now,
+          ...(utr ? { utr, utrSubmittedAt: now } : {}),
+        },
+      },
+      { new: true }
+    );
+  } catch (err: any) {
+    if (err?.code === 11000) {
+      throw new AppError(409, 'DUPLICATE_UTR', 'This UTR is already linked to another payment order.');
+    }
+    throw err;
+  }
+  if (!order) {
+    const current = await PaymentOrderModel.findOne({ _id: orderId, userId }).lean();
+    if (!current) throw new AppError(404, 'ORDER_NOT_FOUND', 'Payment order not found.');
+    throw new AppError(409, 'ORDER_ALREADY_SUBMITTED', 'This order already has a payment screenshot or has been reviewed.');
+  }
+
+  const user = await UserModel.findById(userId).select('name email').lean();
+  const displayName = String(user?.name || 'Mingloo user');
+  const userEmail = String(user?.email || '');
+  const message = `${displayName} (${userEmail || userId}) submitted a screenshot for ${order.orderRef}; ${order.planName}, ${order.coins} coins, ${formatInr(Number(order.amountCents))}.`;
+  await Promise.allSettled([
+    notifyAdmin({ type: 'payment_submitted', title: 'Payment screenshot needs review', body: message, referenceId: String(order._id) }),
+    emailAdminPaymentProof({
+      userName: displayName,
+      userEmail,
+      orderRef: String(order.orderRef),
+      planName: String(order.planName),
+      amount: formatInr(Number(order.amountCents)),
+      coins: Number(order.coins),
+    }),
+  ]);
+
+  const plan = await PlanModel.findById(order.planId).lean();
+  const credit = await creditVerifiedOrder(order, plan, 'system:payment-proof', { provisional: true });
+  const fresh = await PaymentOrderModel.findById(order._id).lean();
+  if (credit.credited) emitCreditEvents(String(order.userId), credit, 'payment_provisional');
+
+  await createNotification({
+    recipientType: 'user',
+    recipientId: userId,
+    type: 'payment_provisional',
+    title: credit.credited || credit.alreadyCredited ? 'Provisional coins added' : 'Payment screenshot submitted',
+    body: credit.credited || credit.alreadyCredited
+      ? `${order.coins} coins were added provisionally. An admin will check your screenshot against the bank payment.`
+      : `Your screenshot for ${order.orderRef} was received. Provisional coin credit is processing; an admin will check the bank payment.`,
+    referenceId: String(order._id),
+  }).catch((error: any) => console.error('[NOTIFICATION] Could not persist payment notice:', error?.message || error));
+
+  return { order: serializePaymentOrder(fresh ?? order), credit };
+}
+
 // ---------------------------------------------------------------------------
 // Admin: order management
 // ---------------------------------------------------------------------------
 
-const ORDER_STATUSES = ['pending', 'verified', 'rejected', 'expired'] as const;
+const ORDER_STATUSES = ['pending', 'provisional', 'verified', 'rejected', 'expired'] as const;
 
 export async function adminListOrders(opts: { status?: string; page: number; limit: number }) {
   await expireStaleOrders();
@@ -438,10 +540,28 @@ export async function adminListOrders(opts: { status?: string; page: number; lim
     .lean();
   const emailById = new Map(users.map((user) => [String(user._id), String(user.email || '')]));
 
+  const serializedOrders = await Promise.all(orders.map(async (order) => {
+    let proofUrl: string | null = null;
+    if (order.paymentProofMediaId) {
+      const media = await MediaModel.findOne({ _id: order.paymentProofMediaId, status: 'ready', scope: 'payment' })
+        .select('objectKey mediaType originalFileName')
+        .lean();
+      if (media) {
+        try {
+          proofUrl = (await signMediaDownload(media as any)).url;
+        } catch {
+          proofUrl = null;
+        }
+      }
+    }
+    return serializePaymentOrder(order, {
+      userEmail: emailById.get(String(order.userId)) ?? null,
+      proofUrl,
+    });
+  }));
+
   return {
-    orders: orders.map((order) =>
-      serializePaymentOrder(order, { userEmail: emailById.get(String(order.userId)) ?? null })
-    ),
+    orders: serializedOrders,
     pagination: {
       page,
       limit,
@@ -480,7 +600,7 @@ async function performCredit(
   order: PaymentOrder | PaymentOrderDocument,
   plan: any,
   adminId: string,
-  opts: { claim: boolean },
+  opts: { claim: boolean; provisional?: boolean },
   session?: ClientSession
 ): Promise<CreditOutcome> {
   const userId = String(order.userId);
@@ -500,19 +620,29 @@ async function performCredit(
     }
   }
 
-  const wallet = await creditWallet(userId, coins, session);
+  await ensureWallet(userId);
+  let wallet = await WalletModel.findOneAndUpdate(
+    { userId: order.userId, paymentCreditRefs: { $ne: order.orderRef } },
+    { $inc: { balance: coins }, $addToSet: { paymentCreditRefs: order.orderRef } },
+    { new: true, ...(session ? { session } : {}) }
+  ).exec();
+  if (!wallet) {
+    wallet = await WalletModel.findOne({ userId: order.userId }).session(session || null).exec();
+  }
 
-  await PurchaseModel.create(
-    [
-      {
+  await PurchaseModel.findOneAndUpdate(
+    { paymentOrderRef: order.orderRef },
+    {
+      $set: { status: opts.provisional ? 'pending' : 'paid' },
+      $setOnInsert: {
         userId: order.userId,
         planId: order.planId,
         coins,
         amountCents: Number(order.amountCents),
-        status: 'paid',
+        paymentOrderRef: order.orderRef,
       },
-    ],
-    session ? { session } : {}
+    },
+    { upsert: true, new: true, setDefaultsOnInsert: true, ...(session ? { session } : {}) }
   );
 
   await recordTransaction(
@@ -527,29 +657,35 @@ async function performCredit(
   );
 
   let subscription: Record<string, unknown> | null = null;
-  if (order.interval !== 'one_time') {
-    const periodMs = order.interval === 'weekly' ? 7 * 86_400_000 : 30 * 86_400_000;
-    await SubscriptionModel.updateMany(
-      { userId, status: 'active' },
-      { $set: { status: 'cancelled' } },
-      session ? { session } : undefined
-    );
-    const created = await SubscriptionModel.create(
-      [
-        {
+  if (!opts.provisional && order.interval !== 'one_time') {
+    let sub: any = await SubscriptionModel.findOne({ paymentOrderRef: order.orderRef }).session(session || null).lean();
+    if (!sub) {
+      const periodMs = order.interval === 'weekly' ? 7 * 86_400_000 : 30 * 86_400_000;
+      await SubscriptionModel.updateMany(
+        { userId, status: 'active' },
+        { $set: { status: 'cancelled' } },
+        session ? { session } : undefined
+      );
+      try {
+        const created = await SubscriptionModel.create([{
           userId,
           planId: order.planId,
+          paymentOrderRef: order.orderRef,
           status: 'active',
           startedAt: now,
           currentPeriodEnd: new Date(now.getTime() + periodMs),
-        },
-      ],
-      session ? { session } : {}
-    );
-    const sub = created[0];
-    subscription = plan
-      ? serializeSubscription(sub.toObject(), plan)
-      : serializeSubscription(sub.toObject());
+        }], session ? { session } : {});
+        sub = created[0]?.toObject() ?? null;
+      } catch (error: any) {
+        if (error?.code !== 11000) throw error;
+        sub = await SubscriptionModel.findOne({ paymentOrderRef: order.orderRef }).session(session || null);
+      }
+    }
+    subscription = sub
+      ? plan
+        ? serializeSubscription(sub.toObject(), plan)
+        : serializeSubscription(sub.toObject())
+      : null;
   }
 
   return { credited: true, alreadyCredited: false, wallet, subscription };
@@ -566,7 +702,8 @@ async function performCredit(
 async function creditVerifiedOrder(
   order: PaymentOrder | PaymentOrderDocument,
   plan: any,
-  adminId: string
+  adminId: string,
+  opts: { provisional?: boolean } = {}
 ): Promise<CreditOutcome> {
   // A wallet transaction with this order reference marks a completed credit.
   const existingTx = await WalletTransactionModel.findOne({
@@ -586,7 +723,7 @@ async function creditVerifiedOrder(
     try {
       let outcome: CreditOutcome | null = null;
       await session.withTransaction(async () => {
-        outcome = await performCredit(order, plan, adminId, { claim: true }, session);
+        outcome = await performCredit(order, plan, adminId, { claim: true, provisional: opts.provisional }, session);
       });
       if (outcome) return outcome;
       return { credited: false, alreadyCredited: false, creditInFlight: true };
@@ -596,8 +733,52 @@ async function creditVerifiedOrder(
   } catch (err) {
     if (!isNoTransactionSupport(err)) throw err;
     // Local standalone MongoDB: fall back to the sequential atomic writes.
-    return performCredit(order, plan, adminId, { claim: true });
+    return performCredit(order, plan, adminId, { claim: true, provisional: opts.provisional });
   }
+}
+
+/** Confirm the purchase record and activate its plan after bank reconciliation. */
+async function finalizeVerifiedPurchase(order: any, plan: any): Promise<Record<string, unknown> | null> {
+  await PurchaseModel.findOneAndUpdate(
+    { paymentOrderRef: order.orderRef },
+    {
+      $set: { status: 'paid' },
+      $setOnInsert: {
+        userId: order.userId,
+        planId: order.planId,
+        coins: Number(order.coins),
+        amountCents: Number(order.amountCents),
+        paymentOrderRef: order.orderRef,
+      },
+    },
+    { upsert: true, new: true, setDefaultsOnInsert: true }
+  );
+
+  if (order.interval === 'one_time') return null;
+  let subscription: any = await SubscriptionModel.findOne({ paymentOrderRef: order.orderRef }).lean();
+  if (!subscription) {
+    const now = new Date();
+    const periodMs = order.interval === 'weekly' ? 7 * 86_400_000 : 30 * 86_400_000;
+    await SubscriptionModel.updateMany(
+      { userId: order.userId, status: 'active' },
+      { $set: { status: 'cancelled' } }
+    );
+    try {
+      const created = await SubscriptionModel.create([{
+        userId: order.userId,
+        planId: order.planId,
+        paymentOrderRef: order.orderRef,
+        status: 'active',
+        startedAt: now,
+        currentPeriodEnd: new Date(now.getTime() + periodMs),
+      }]);
+      subscription = created[0]?.toObject() ?? null;
+    } catch (error: any) {
+      if (error?.code !== 11000) throw error;
+      subscription = await SubscriptionModel.findOne({ paymentOrderRef: order.orderRef }).lean();
+    }
+  }
+  return subscription ? serializeSubscription(subscription, plan || undefined) : null;
 }
 
 /**
@@ -609,7 +790,7 @@ export async function adminVerifyOrder(orderId: string, adminId: string) {
   await expireStaleOrders();
 
   let order = await PaymentOrderModel.findOneAndUpdate(
-    { _id: orderId, status: { $in: ['pending', 'expired'] } },
+    { _id: orderId, status: { $in: ['pending', 'expired', 'provisional'] } },
     {
       $set: {
         status: 'verified',
@@ -620,6 +801,7 @@ export async function adminVerifyOrder(orderId: string, adminId: string) {
     },
     { new: true }
   );
+  const didTransition = Boolean(order);
 
   if (!order) {
     const existing = await PaymentOrderModel.findById(orderId).lean();
@@ -630,7 +812,7 @@ export async function adminVerifyOrder(orderId: string, adminId: string) {
       throw new AppError(
         409,
         'ORDER_NOT_VERIFIABLE',
-        `Only pending or expired orders with a confirmed bank credit can be verified (current status: ${existing.status}).`
+        `Only pending, expired or provisional orders with a confirmed bank credit can be verified (current status: ${existing.status}).`
       );
     }
     order = existing as PaymentOrderDocument;
@@ -638,56 +820,131 @@ export async function adminVerifyOrder(orderId: string, adminId: string) {
 
   const plan = await PlanModel.findById(order.planId).lean();
   const credit = await creditVerifiedOrder(order, plan, adminId);
+  const subscription = credit.creditInFlight ? null : await finalizeVerifiedPurchase(order, plan);
+  if (subscription) credit.subscription = subscription;
   const fresh = await PaymentOrderModel.findById(order._id).lean();
 
-  if (credit.credited) emitCreditEvents(String(order.userId), credit);
+  if (credit.credited) emitCreditEvents(String(order.userId), credit, 'payment_verified');
+  else if (subscription) emitToUser(String(order.userId), 'subscription:updated', { subscription });
+
+  emitToUser(String(order.userId), 'payment:order_updated', { orderId: String(order._id), status: 'verified' });
+  const user = await UserModel.findById(order.userId).select('name email').lean();
+  if (didTransition) await Promise.allSettled([
+    createNotification({
+      recipientType: 'user',
+      recipientId: String(order.userId),
+      type: 'payment_verified',
+      title: 'Payment verified',
+      body: `Your payment for ${order.orderRef} was verified. Your ${order.coins} coins are confirmed.`,
+      referenceId: String(order._id),
+    }),
+    user?.email
+      ? emailPaymentDecision({ to: String(user.email), userName: String(user.name || 'there'), orderRef: String(order.orderRef), status: 'verified' })
+      : Promise.resolve(false),
+  ]);
 
   return { order: serializePaymentOrder(fresh ?? order), credit };
 }
 
 /** Push a completed credit to the buyer's open tabs (wallet, subscription, order list). */
-function emitCreditEvents(userId: string, credit: CreditOutcome): void {
+function emitCreditEvents(userId: string, credit: CreditOutcome, reason = 'payment_verified'): void {
   emitToUser(userId, 'wallet:updated', {
     balance: credit.wallet?.balance ?? 0,
-    reason: 'payment_verified',
+    reason,
   });
   if (credit.subscription) {
     emitToUser(userId, 'subscription:updated', { subscription: credit.subscription });
   }
 }
 
-/** Reject a pending order, keeping the submitted UTR for audit. */
+/** Reject a pending order or reverse a provisional screenshot credit. */
 export async function adminRejectOrder(orderId: string, adminId: string, reason: string) {
-  const cleanReason = String(reason || '').trim().slice(0, 300) || 'Rejected by admin.';
+  const existing = await PaymentOrderModel.findById(orderId).lean();
+  if (!existing) throw new AppError(404, 'ORDER_NOT_FOUND', 'Payment order not found.');
+  const reversalRecovery = existing.status === 'rejected' && Boolean(existing.paymentProofMediaId) && !existing.reversedAt;
+  const provisional = existing.status === 'provisional' || reversalRecovery;
+  const cleanReason = String(reason || '').trim().slice(0, 300) || String(existing.rejectReason || '').trim() || 'Rejected by admin.';
+  if (existing.status !== 'pending' && existing.status !== 'provisional' && !reversalRecovery) {
+    throw new AppError(409, 'ORDER_NOT_REJECTABLE', `Only pending or provisional orders can be rejected (current status: ${existing.status}).`);
+  }
+  if (provisional) {
+    const provisionalTx = await WalletTransactionModel.findOne({ referenceId: existing.orderRef, kind: 'topup' }).select('_id').lean();
+    if (!provisionalTx) {
+      throw new AppError(409, 'CREDIT_IN_PROGRESS', 'This provisional credit is still processing. Wait a moment and refresh before rejecting it.');
+    }
+  }
 
-  const order = await PaymentOrderModel.findOneAndUpdate(
-    { _id: orderId, status: 'pending' },
-    [
+  let order: any = existing;
+  if (!reversalRecovery) {
+    order = await PaymentOrderModel.findOneAndUpdate(
+      { _id: orderId, status: existing.status },
       {
         $set: {
           status: 'rejected',
           reviewedAt: new Date(),
           reviewedBy: adminId,
           rejectReason: cleanReason,
-          rejectedUtr: '$utr',
+          rejectedUtr: existing.utr,
           utr: null,
         },
       },
-    ],
-    { new: true, updatePipeline: true }
-  );
-
-  if (!order) {
-    const existing = await PaymentOrderModel.findById(orderId).lean();
-    if (!existing) {
-      throw new AppError(404, 'ORDER_NOT_FOUND', 'Payment order not found.');
-    }
-    throw new AppError(
-      409,
-      'ORDER_NOT_REJECTABLE',
-      `Only pending orders can be rejected (current status: ${existing.status}).`
+      { new: true }
     );
+    if (!order) throw new AppError(409, 'ORDER_NOT_REJECTABLE', 'This order has already been reviewed. Refresh the payment queue.');
   }
+
+  let balance: number | null = null;
+  if (provisional) {
+    await ensureWallet(String(order.userId));
+    const applied = await WalletModel.findOneAndUpdate(
+      { userId: order.userId, paymentReversalRefs: { $ne: order.orderRef } },
+      { $inc: { balance: -Number(order.coins) }, $addToSet: { paymentReversalRefs: order.orderRef } },
+      { new: true }
+    ).lean();
+    const currentWallet = applied || await WalletModel.findOne({ userId: order.userId }).lean();
+    balance = Number(currentWallet?.balance ?? 0);
+    await WalletTransactionModel.findOneAndUpdate(
+      { kind: 'payment_reversal', referenceId: order.orderRef },
+      {
+        $setOnInsert: {
+          userId: order.userId,
+          amount: -Number(order.coins),
+          kind: 'payment_reversal',
+          referenceId: order.orderRef,
+          description: `${order.planName} — provisional payment credit reversed: ${cleanReason}`,
+        },
+      },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
+    await Promise.all([
+      PurchaseModel.updateOne({ paymentOrderRef: order.orderRef }, { $set: { status: 'failed' } }),
+      SubscriptionModel.updateMany(
+        { paymentOrderRef: order.orderRef, status: 'active' },
+        { $set: { status: 'cancelled' } }
+      ),
+    ]);
+    order = await PaymentOrderModel.findOneAndUpdate(
+      { _id: order._id, status: 'rejected', reversedAt: null },
+      { $set: { reversedAt: new Date() } },
+      { new: true }
+    ) || await PaymentOrderModel.findById(order._id).lean();
+    emitToUser(String(order.userId), 'wallet:updated', { balance, reason: 'payment_reversed' });
+  }
+  emitToUser(String(order.userId), 'payment:order_updated', { orderId: String(order._id), status: 'rejected' });
+
+  const user = await UserModel.findById(order.userId).select('name email').lean();
+  const title = provisional ? 'Provisional coins reversed' : 'Payment order rejected';
+  const body = provisional
+    ? `${order.coins} provisional coins for ${order.orderRef} were removed. Reason: ${cleanReason}`
+    : `Payment order ${order.orderRef} was rejected. Reason: ${cleanReason}`;
+  await Promise.allSettled([
+    createNotification({ recipientType: 'user', recipientId: String(order.userId), type: provisional ? 'payment_reversed' : 'payment_rejected', title, body, referenceId: String(order._id) }),
+    user?.email
+      ? provisional
+        ? emailPaymentReversal({ to: String(user.email), userName: String(user.name || 'there'), orderRef: String(order.orderRef), amount: formatInr(Number(order.amountCents)), coins: Number(order.coins), reason: cleanReason })
+        : emailPaymentDecision({ to: String(user.email), userName: String(user.name || 'there'), orderRef: String(order.orderRef), status: 'rejected', reason: cleanReason })
+      : Promise.resolve(false),
+  ]);
 
   return serializePaymentOrder(order);
 }
@@ -701,8 +958,8 @@ export async function adminRetryCredit(orderId: string, adminId: string) {
   if (!order) {
     throw new AppError(404, 'ORDER_NOT_FOUND', 'Payment order not found.');
   }
-  if (order.status !== 'verified') {
-    throw new AppError(409, 'ORDER_NOT_VERIFIED', 'Only verified orders can be checked for crediting.');
+  if (order.status !== 'verified' && order.status !== 'provisional') {
+    throw new AppError(409, 'ORDER_NOT_VERIFIED', 'Only verified or provisional orders can be checked for crediting.');
   }
 
   const existingTx = await WalletTransactionModel.findOne({
@@ -717,7 +974,12 @@ export async function adminRetryCredit(orderId: string, adminId: string) {
 
   if (!order.creditedAt) {
     // Claim never taken — run the normal verify path.
-    return adminVerifyOrder(orderId, adminId);
+    if (order.status === 'verified') return adminVerifyOrder(orderId, adminId);
+    const plan = await PlanModel.findById(order.planId).lean();
+    const credit = await creditVerifiedOrder(order, plan, adminId, { provisional: true });
+    const fresh = await PaymentOrderModel.findById(order._id).lean();
+    if (credit.credited) emitCreditEvents(String(order.userId), credit, 'payment_provisional');
+    return { order: serializePaymentOrder(fresh ?? order), credit };
   }
 
   // Grace period so a live credit in progress is never raced by a retry.
@@ -734,7 +996,7 @@ export async function adminRetryCredit(orderId: string, adminId: string) {
   const claimed = await PaymentOrderModel.findOneAndUpdate(
     {
       _id: order._id,
-      status: 'verified',
+      status: order.status,
       $or: [{ retryClaimedAt: null }, { retryClaimedAt: { $lt: cutoff } }],
     },
     { $set: { retryClaimedAt: new Date(), retryClaimedBy: adminId } },
@@ -744,9 +1006,9 @@ export async function adminRetryCredit(orderId: string, adminId: string) {
     throw new AppError(409, 'CREDIT_IN_PROGRESS', 'A credit retry for this order is already running.');
   }
 
-  const credit = await performCredit(order, plan, adminId, { claim: false });
+  const credit = await performCredit(order, plan, adminId, { claim: false, provisional: order.status === 'provisional' });
   const fresh = await PaymentOrderModel.findById(order._id).lean();
-  if (credit.credited) emitCreditEvents(String(order.userId), credit);
+  if (credit.credited) emitCreditEvents(String(order.userId), credit, order.status === 'provisional' ? 'payment_provisional' : 'payment_verified');
   return { order: serializePaymentOrder(fresh ?? order), credit };
 }
 

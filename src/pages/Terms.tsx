@@ -97,11 +97,11 @@ export default function Terms() {
           paragraphs: [
             'Purchases are paid manually with UPI. When you choose a coin pack, ' +
               SITE_NAME +
-              ' creates a payment order with a unique reference and shows a QR code (and UPI ID) for our designated collection account. You complete the payment yourself in your own UPI app and then submit the UTR / transaction reference shown by your payment app.',
+              ' creates a payment order with a unique reference and shows a QR code (and UPI ID) for our designated collection account. You complete the payment yourself in your own UPI app, then upload a screenshot of the completed payment. You may also submit the UTR / transaction reference.',
             SITE_NAME +
               ' does not process card payments and does not use a payment gateway: we never collect or store your card number, UPI PIN, bank account or UPI credentials — the payment happens entirely between you and your UPI app / bank.',
-            'A generated QR code, a payment screenshot or a submitted UTR is not treated as proof of payment. Coins are credited only after our team matches the payment against our bank statement. Pending orders are not credited, and a rejected or expired order credits nothing.',
-            'After a payment is verified, the purchased coins are credited to your wallet, the plan is activated for its billing period, and the entry appears in your in-app transaction history.',
+            'After you submit a payment screenshot, the purchased coins are credited provisionally while our team checks the payment against our bank statement. A screenshot or UTR alone does not confirm that money reached us. If the payment is not found, we may reject the order and reverse the provisional coins; your wallet can show a negative balance if you already spent them. You will receive an in-app notice and an email when the order is rejected.',
+            'When a payment is confirmed, the provisional coin credit is confirmed and any plan is activated for its billing period. The decision appears in your in-app transaction history and notifications.',
             'Weekly and monthly plans do not renew or charge automatically: each new billing period starts only after you pay again for that plan and the payment is verified. You can cancel an active plan at any time from your Wallet, which stops the plan; coins already credited for a period are not removed when you cancel.',
             'You are responsible for paying the exact amount shown for your order. We may change plan prices for future purchases; the price shown on your payment order is the price you pay.',
           ],

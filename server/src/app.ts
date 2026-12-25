@@ -17,6 +17,7 @@ import postsRoutes from './routes/posts.routes.js';
 import walletRoutes from './routes/wallet.routes.js';
 import paymentRoutes from './routes/payment.routes.js';
 import adminRoutes from './routes/admin.routes.js';
+import notificationRoutes from './routes/notification.routes.js';
 
 export function createApp() {
   const app = express();
@@ -69,6 +70,7 @@ export function createApp() {
   app.use('/api/posts', postsRoutes);
   app.use('/api/wallet', walletRoutes);
   app.use('/api/payments', paymentLimiter, paymentRoutes);
+  app.use('/api/notifications', notificationRoutes);
   app.use('/api/admin', paymentLimiter, adminRoutes);
 
   app.use(notFoundHandler);

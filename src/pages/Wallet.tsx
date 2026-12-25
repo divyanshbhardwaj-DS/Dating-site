@@ -29,6 +29,7 @@ import UpiPaymentModal from '../components/payment/UpiPaymentModal';
 
 const STATUS_STYLES: Record<string, string> = {
   pending: 'bg-amber-400/10 border-amber-400/30 text-amber-200',
+  provisional: 'bg-violet-400/10 border-violet-400/30 text-violet-200',
   verified: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200',
   rejected: 'bg-red-500/10 border-red-500/30 text-red-200',
   expired: 'bg-white/5 border-white/15 text-white/50',
@@ -36,6 +37,7 @@ const STATUS_STYLES: Record<string, string> = {
 
 const STATUS_LABELS: Record<string, string> = {
   pending: 'Pending',
+  provisional: 'Needs payment review',
   verified: 'Verified',
   rejected: 'Rejected',
   expired: 'Expired',
@@ -106,7 +108,11 @@ export default function Wallet() {
 
   useEffect(() => {
     return addRealtimeListener((event) => {
-      if (event.type === 'wallet:updated' || event.type === 'subscription:updated') {
+      if (
+        event.type === 'wallet:updated' ||
+        event.type === 'subscription:updated' ||
+        event.type === 'payment:order_updated'
+      ) {
         void loadWallet();
         void loadOrders();
       }
@@ -140,7 +146,10 @@ export default function Wallet() {
     setActiveOrder(order);
     setOrders((prev) => prev.map((item) => (item.id === order.id ? order : item)));
     if (order.status === 'verified') {
-      setSuccess(`${formatCoins(order.coins)} coins were credited to your wallet.`);
+      setSuccess(`${formatCoins(order.coins)} coins were credited after payment verification.`);
+      void loadWallet();
+    } else if (order.status === 'provisional') {
+      setSuccess(`${formatCoins(order.coins)} coins were added provisionally. An admin will check the screenshot.`);
       void loadWallet();
     }
   }
@@ -247,7 +256,7 @@ export default function Wallet() {
 
         <PlanGroup
           title="Top-up packs"
-          subtitle="One-time coin packs, credited after payment verification."
+          subtitle="Upload a payment screenshot to receive coins while admin checks the bank payment."
           icon={<Coins size={15} className="text-amber-300" />}
           plans={grouped.one_time}
           purchasingId={placingOrder}
@@ -286,7 +295,7 @@ export default function Wallet() {
           Payment history
         </h2>
         <p className="text-xs text-white/45 mb-4">
-          Coins are added only after an admin confirms the payment in our bank statement.
+          Uploading a screenshot adds coins provisionally. If the payment cannot be matched, the admin can reverse those coins and you’ll get an email and site notification.
         </p>
         {orders.length === 0 ? (
           <p className="text-sm text-white/45">No payment orders yet.</p>
@@ -309,7 +318,11 @@ export default function Wallet() {
                   </div>
                   <p className="mt-0.5 text-xs text-white/40 break-words">
                     {formatDateTime(order.created_at)}
-                    {order.utr ? ` · UTR ${order.utr}` : ' · UTR not submitted'}
+                    {order.utr
+                      ? ` · UTR ${order.utr}`
+                      : order.proof_submitted_at
+                        ? ' · Screenshot submitted'
+                        : ' · Screenshot not submitted'}
                     {order.reject_reason ? ` · ${order.reject_reason}` : ''}
                   </p>
                   <div className="mt-2 flex flex-wrap items-center gap-2">

@@ -4,6 +4,7 @@ import { ChatModel } from '../models/Chat.js';
 import { MediaModel } from '../models/Media.js';
 import { MessageModel, type MessageTypeValue } from '../models/Message.js';
 import { UserModel } from '../models/User.js';
+import { createNotification, markChatNotificationsRead } from './notification.service.js';
 import { emitToChat, emitToUser, syncChatRoomMembership } from '../sockets/io.js';
 import { isObjectIdString } from '../utils/ids.js';
 import { signMediaDownload } from './media.service.js';
@@ -146,18 +147,31 @@ async function broadcastNewMessage(chat: ChatRecord, serializedMessage: any) {
   const ids = participantIds(chat);
   await syncChatRoomMembership(chatId, ids);
 
+  for (const participantId of ids) {
+    if (participantId === serializedMessage.sender_id) continue;
+    const sender = await UserModel.findById(serializedMessage.sender_id).select('name').lean();
+    const senderName = String(sender?.name || 'Someone');
+    const body = serializedMessage.type === 'text'
+      ? String(serializedMessage.content || 'Sent you a message').slice(0, 450)
+      : serializedMessage.type === 'gift'
+        ? `Sent you ${serializedMessage.gift_name || 'a gift'}`
+        : `Sent you ${serializedMessage.type === 'file' ? 'an attachment' : `a ${serializedMessage.type}`}`;
+    await createNotification({
+      recipientType: 'user',
+      recipientId: participantId,
+      type: 'chat_message',
+      title: `New message from ${senderName}`,
+      body,
+      referenceId: chatId,
+    }).catch((error: any) => {
+      console.error('[NOTIFICATION] Could not persist chat notification:', error?.message || error);
+    });
+  }
+
   emitToChat(chatId, 'message:new', {
     conversationId: chatId,
     message: serializedMessage,
   });
-
-  for (const participantId of ids) {
-    if (participantId === serializedMessage.sender_id) continue;
-    emitToUser(participantId, 'notification:new', {
-      conversationId: chatId,
-      message: serializedMessage,
-    });
-  }
 }
 
 export async function getMessagesForChat(chatId: string, userId: string) {
@@ -332,6 +346,7 @@ export async function markMessagesRead(input: {
   });
 
   const chatId = String(chat._id);
+  await markChatNotificationsRead(input.userId, chatId).catch(() => {});
   const readAt = new Date().toISOString();
   await syncChatRoomMembership(chatId, participantIds(chat));
   emitToChat(chatId, 'message:read', {

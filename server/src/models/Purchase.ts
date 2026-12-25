@@ -6,6 +6,7 @@ const purchaseSchema = new Schema(
     planId: { type: String, ref: 'Plan', required: true },
     coins: { type: Number, required: true },
     amountCents: { type: Number, required: true },
+    paymentOrderRef: { type: String, default: null },
     status: { type: String, enum: ['paid', 'pending', 'failed'], default: 'paid' },
   },
   {
@@ -15,6 +16,10 @@ const purchaseSchema = new Schema(
 );
 
 purchaseSchema.index({ userId: 1, createdAt: -1 });
+purchaseSchema.index(
+  { paymentOrderRef: 1 },
+  { unique: true, partialFilterExpression: { paymentOrderRef: { $type: 'string' } } }
+);
 
 export type Purchase = InferSchemaType<typeof purchaseSchema>;
 export type PurchaseDocument = HydratedDocument<Purchase>;

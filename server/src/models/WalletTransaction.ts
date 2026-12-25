@@ -7,7 +7,7 @@ const walletTransactionSchema = new Schema(
     kind: {
       type: String,
       required: true,
-      enum: ['signup_bonus', 'topup', 'subscription', 'gift_sent', 'gift_received', 'refund'],
+      enum: ['signup_bonus', 'topup', 'subscription', 'gift_sent', 'gift_received', 'refund', 'payment_reversal'],
     },
     referenceId: { type: String, default: null },
     description: { type: String, default: null },
@@ -19,6 +19,10 @@ const walletTransactionSchema = new Schema(
 );
 
 walletTransactionSchema.index({ userId: 1, createdAt: -1 });
+walletTransactionSchema.index(
+  { kind: 1, referenceId: 1 },
+  { unique: true, partialFilterExpression: { kind: 'payment_reversal', referenceId: { $type: 'string' } } }
+);
 
 export type WalletTransaction = InferSchemaType<typeof walletTransactionSchema>;
 export type WalletTransactionDocument = HydratedDocument<WalletTransaction>;

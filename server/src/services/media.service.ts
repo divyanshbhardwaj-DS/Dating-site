@@ -4,6 +4,7 @@ import { ChatModel } from '../models/Chat.js';
 import { MediaModel, type MediaScopeValue, type MediaTypeValue } from '../models/Media.js';
 import { PostModel } from '../models/Post.js';
 import { UserModel } from '../models/User.js';
+import { PaymentOrderModel } from '../models/PaymentOrder.js';
 import {
   FREE_TIER_STORAGE_BYTES,
   USER_STORAGE_LIMIT_BYTES,
@@ -460,6 +461,12 @@ export async function deleteMediaForUser(
     const attached = await PostModel.exists({ mediaIds: media._id });
     if (attached) {
       throw new AppError(409, 'MEDIA_IN_USE', 'Delete the post that uses this media instead.');
+    }
+  }
+  if (media.scope === 'payment') {
+    const attached = await PaymentOrderModel.exists({ paymentProofMediaId: media._id });
+    if (attached) {
+      throw new AppError(409, 'MEDIA_IN_USE', 'This screenshot is attached to a payment order and cannot be deleted.');
     }
   }
 

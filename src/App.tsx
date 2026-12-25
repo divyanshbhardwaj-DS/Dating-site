@@ -1,6 +1,7 @@
-import React, { Suspense, lazy } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
-import { Coins, Compass, Gift, LogOut, MessageCircle, ShieldCheck, Wallet, X } from 'lucide-react';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, Link, useLocation, useNavigate } from 'react-router-dom';
+import { Bell, Coins, Compass, Gift, LogOut, MessageCircle, ShieldCheck, Wallet, X } from 'lucide-react';
+import { ApiClient, type SiteNotification } from './api/client';
 import { useAuth } from './auth/useAuth';
 import RequireAuth from './auth/RequireAuth';
 import GuestRoute from './auth/GuestRoute';
@@ -10,6 +11,7 @@ import PublicLayout from './components/PublicLayout';
 import SiteFooter from './components/SiteFooter';
 import ThemeToggle from './components/ThemeToggle';
 import { formatCoins } from './lib/format';
+import { addRealtimeListener } from './lib/realtime';
 
 const Landing = lazy(() => import('./pages/Landing'));
 const Login = lazy(() => import('./pages/Login'));
@@ -137,6 +139,8 @@ function AppShell({ children }: { children: React.ReactNode }) {
 
           <ThemeToggle />
 
+          <NotificationBell />
+
           <button
             onClick={() => void logout()}
             className="p-2 rounded-xl text-white/45 hover:text-white hover:bg-white/10 transition shrink-0"
@@ -161,6 +165,95 @@ function AppShell({ children }: { children: React.ReactNode }) {
       <main className="flex-1 min-h-0 w-full min-w-0 overflow-y-auto">{children}</main>
 
       <SiteFooter compact />
+    </div>
+  );
+}
+
+function NotificationBell() {
+  const navigate = useNavigate();
+  const [items, setItems] = useState<SiteNotification[]>([]);
+  const [open, setOpen] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const response = await ApiClient.listNotifications();
+      setItems(response.notifications);
+    } catch {
+      // Notification history is optional and should never block the page shell.
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+    const timer = window.setInterval(() => void load(), 60_000);
+    const remove = addRealtimeListener((event) => {
+      if (event.type === 'notification:new' && event.payload?.notification) {
+        const notification = event.payload.notification as SiteNotification;
+        setItems((previous) => [notification, ...previous.filter((item) => item.id !== notification.id)].slice(0, 100));
+      } else if (event.type === 'notification:chat_read' && event.payload?.referenceId) {
+        const chatId = String(event.payload.referenceId);
+        setItems((previous) => previous.map((item) => item.type === 'chat_message' && item.reference_id === chatId
+          ? { ...item, read_at: new Date().toISOString() }
+          : item));
+      }
+    });
+    return () => {
+      window.clearInterval(timer);
+      remove();
+    };
+  }, [load]);
+
+  async function openNotification(item: SiteNotification) {
+    if (!item.read_at) {
+      setItems((previous) => previous.map((entry) => entry.id === item.id ? { ...entry, read_at: new Date().toISOString() } : entry));
+      void ApiClient.markNotificationRead(item.id).catch(() => {});
+    }
+    setOpen(false);
+    if (item.type === 'chat_message' && item.reference_id) navigate(`/chat/${item.reference_id}`);
+    else if (item.reference_id) navigate('/wallet');
+  }
+
+  const unread = items.filter((item) => !item.read_at).length;
+  return (
+    <div className="relative shrink-0">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        className="relative p-2 rounded-xl text-white/55 hover:text-white hover:bg-white/10 transition"
+        title="Notifications"
+        aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`}
+        aria-expanded={open}
+      >
+        <Bell size={16} />
+        {unread > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-primary text-[9px] leading-4 text-center font-bold text-white">{unread > 99 ? '99+' : unread}</span>}
+      </button>
+      {open && (
+        <div className="absolute z-[90] right-0 top-full mt-2 w-[min(22rem,calc(100vw-1rem))] max-h-[min(70vh,28rem)] overflow-y-auto rounded-2xl border border-white/10 bg-[#17121d] shadow-2xl">
+          <div className="sticky top-0 z-10 flex items-center justify-between px-4 py-3 border-b border-white/10 bg-[#17121d]">
+            <p className="font-display font-bold text-sm">Notifications</p>
+            <button type="button" onClick={() => setOpen(false)} className="p-1 rounded-lg text-white/40 hover:text-white" aria-label="Close notifications"><X size={14} /></button>
+          </div>
+          {items.length === 0 ? (
+            <p className="px-4 py-7 text-center text-xs text-white/45">You’re all caught up.</p>
+          ) : items.slice(0, 40).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => void openNotification(item)}
+              className={`w-full text-left px-4 py-3 border-b border-white/5 hover:bg-white/[0.04] transition ${item.read_at ? 'opacity-65' : 'bg-primary/[0.06]'}`}
+            >
+              <span className="flex items-start gap-2">
+                {!item.read_at && <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-primary shrink-0" />}
+                <span className="min-w-0 flex-1">
+                  <span className="block text-xs font-semibold text-white/90">{item.title}</span>
+                  <span className="mt-1 block text-[11px] leading-relaxed text-white/55 break-words">{item.body}</span>
+                  <span className="mt-1.5 block text-[10px] text-white/35">{new Date(item.created_at).toLocaleString()}</span>
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

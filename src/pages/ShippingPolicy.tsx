@@ -24,7 +24,7 @@ export default function ShippingPolicy() {
             'A successful purchase is delivered as follows:',
           ],
           bullets: [
-            'Virtual coins are credited to your Mingloo wallet after your UPI payment has been received and verified against our bank statement. The credit appears in your wallet balance and in your coin transaction history.',
+            'After you upload a payment screenshot, virtual coins are credited provisionally to your Mingloo wallet while we check the UPI payment against our bank statement. Once verified, the credit is confirmed. If the payment cannot be found, the order may be rejected and the provisional coins reversed.',
             'Weekly and monthly plans are activated after successful payment verification, and the plan’s coins are credited to your wallet for the current billing period.',
             'Digital features linked to a plan become available in your account as soon as the purchase is verified.',
             'Sending a gift with coins is delivered instantly to the recipient in the chat.',
@@ -33,14 +33,14 @@ export default function ShippingPolicy() {
         {
           heading: '3. Delivery after payment verification',
           paragraphs: [
-            'Coin packs and plans are only delivered once the payment is confirmed against our bank statement. Delivery normally follows shortly after verification, and your Wallet shows the updated balance and the transaction entry. A QR code, screenshot or submitted UTR alone is not treated as proof of payment, so an order can stay pending until the payment is matched.',
+            'Uploading a screenshot credits coins provisionally so they appear right away. An admin later checks the payment against the bank statement and confirms or rejects the order. A screenshot or UTR alone does not confirm that money reached us. If an order is rejected, provisional coins are removed and you receive an in-app notification and an email.',
             'We do not ship any physical item, so no shipping address is required for any purchase.',
           ],
         },
         {
           heading: '4. Failed or pending transactions',
           paragraphs: [
-            'A payment that fails, is declined, is cancelled or remains pending is not treated as a successful purchase. No coins are credited and no plan is activated for such transactions.',
+            'A payment that fails, is declined, is cancelled or cannot be matched is not treated as a successful purchase. If coins were credited provisionally after a screenshot upload, those coins are reversed when the order is rejected and no plan is activated.',
             'If your bank shows a deduction for a payment that did not complete, the amount is reversed by your bank or your UPI app according to their own timelines, which are outside our control.',
           ],
         },

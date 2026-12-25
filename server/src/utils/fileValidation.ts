@@ -7,10 +7,10 @@ import {
   maxFileSizeLabel,
 } from '../config/limits.js';
 
-export type MediaScope = 'profile' | 'gallery' | 'cover' | 'post' | 'chat';
+export type MediaScope = 'profile' | 'gallery' | 'cover' | 'post' | 'chat' | 'payment';
 export type MediaCategory = 'image' | 'video' | 'audio' | 'voice' | 'document';
 
-export const MEDIA_SCOPES: MediaScope[] = ['profile', 'gallery', 'cover', 'post', 'chat'];
+export const MEDIA_SCOPES: MediaScope[] = ['profile', 'gallery', 'cover', 'post', 'chat', 'payment'];
 export const MEDIA_CATEGORIES: MediaCategory[] = ['image', 'video', 'audio', 'voice', 'document'];
 
 const SCOPE_CATEGORIES: Record<MediaScope, MediaCategory[]> = {
@@ -19,6 +19,7 @@ const SCOPE_CATEGORIES: Record<MediaScope, MediaCategory[]> = {
   cover: ['image'],
   post: ['image', 'video'],
   chat: ['image', 'video', 'audio', 'voice', 'document'],
+  payment: ['image'],
 };
 
 /**
@@ -118,6 +119,7 @@ export function maxBytesForUpload(scope: MediaScope, category: MediaCategory): n
   if (scope === 'profile' || scope === 'cover') {
     return category === 'image' ? PROFILE_IMAGE_MAX_BYTES : 0;
   }
+  if (scope === 'payment') return PROFILE_IMAGE_MAX_BYTES;
   if ((scope === 'gallery' || scope === 'post') && category === 'image') {
     return GALLERY_IMAGE_MAX_BYTES;
   }
@@ -136,7 +138,7 @@ export function validateMediaUpload(input: {
   size: unknown;
 }): ValidatedUpload {
   if (!isValidScope(input.scope)) {
-    throw new AppError(400, 'INVALID_SCOPE', 'scope must be one of: profile, gallery, cover, post, chat.');
+    throw new AppError(400, 'INVALID_SCOPE', 'scope must be one of: profile, gallery, cover, post, chat, payment.');
   }
   const scope = input.scope;
 

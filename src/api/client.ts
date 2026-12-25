@@ -89,9 +89,9 @@ export interface ActiveSubscription {
   plan_interval?: string;
 }
 
-export type PaymentOrderStatus = 'pending' | 'verified' | 'rejected' | 'expired';
+export type PaymentOrderStatus = 'pending' | 'provisional' | 'verified' | 'rejected' | 'expired';
 
-/** A manual UPI QR payment order. Coins are credited only after admin verification. */
+/** A manual UPI payment order with a provisional screenshot credit pending review. */
 export interface PaymentOrder {
   id: string;
   user_id: string;
@@ -106,11 +106,15 @@ export interface PaymentOrder {
   status: PaymentOrderStatus;
   utr: string | null;
   utr_submitted_at: string | null;
+  proof_media_id?: string | null;
+  proof_submitted_at?: string | null;
+  proof_url?: string | null;
   created_at: string;
   expires_at: string;
   reviewed_at: string | null;
   reject_reason: string | null;
   credited_at: string | null;
+  reversed_at?: string | null;
   upi_uri: string | null;
   qr_data_url: string | null;
   upi_vpa: string | null;
@@ -203,7 +207,7 @@ export interface ChatMessage {
   created_at: string;
 }
 
-export type MediaScope = 'profile' | 'gallery' | 'cover' | 'post' | 'chat';
+export type MediaScope = 'profile' | 'gallery' | 'cover' | 'post' | 'chat' | 'payment';
 export type MediaCategory = 'image' | 'video' | 'audio' | 'voice' | 'document';
 
 export interface MediaInfo {
@@ -323,6 +327,16 @@ export interface ConversationSummary {
   other: PublicUser;
   last_message: ChatMessage | null;
   last_message_at: string;
+  created_at: string;
+}
+
+export interface SiteNotification {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  reference_id: string | null;
+  read_at: string | null;
   created_at: string;
 }
 
@@ -674,6 +688,21 @@ export const ApiClient = {
     });
   },
 
+  submitPaymentProof(orderId: string, mediaId: string, utr?: string) {
+    return request<{ order: PaymentOrder; credit: CreditOutcome }>(`/payments/orders/${orderId}/proof`, {
+      method: 'POST',
+      body: JSON.stringify({ mediaId, ...(utr ? { utr } : {}) }),
+    });
+  },
+
+  listNotifications() {
+    return request<{ notifications: SiteNotification[] }>('/notifications');
+  },
+
+  markNotificationRead(notificationId: string) {
+    return request<{ notification: SiteNotification }>(`/notifications/${notificationId}/read`, { method: 'POST' });
+  },
+
   // --- Admin panel login + admin-only endpoints (separate admin session) ---
 
   adminLogin(adminId: string, password: string) {
@@ -694,6 +723,17 @@ export const ApiClient = {
       `/admin/users${query ? `?${query}` : ''}`,
       { auth: 'admin' }
     );
+  },
+
+  adminListNotifications() {
+    return request<{ notifications: SiteNotification[] }>('/admin/notifications', { auth: 'admin' });
+  },
+
+  adminMarkNotificationRead(notificationId: string) {
+    return request<{ notification: SiteNotification }>(`/admin/notifications/${notificationId}/read`, {
+      method: 'POST',
+      auth: 'admin',
+    });
   },
 
   adminDeleteUser(userId: string) {

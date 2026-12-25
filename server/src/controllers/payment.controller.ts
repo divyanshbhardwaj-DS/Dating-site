@@ -11,6 +11,7 @@ import {
   listUserOrders,
   serializePaymentOrder,
   submitUtr,
+  submitPaymentProof,
   upsertUpiConfig,
 } from '../services/payment.service.js';
 
@@ -42,6 +43,16 @@ export async function postUtr(req: Request, res: Response): Promise<void> {
     String(req.body.utr || '')
   );
   res.json({ order });
+}
+
+export async function postPaymentProof(req: Request, res: Response): Promise<void> {
+  const result = await submitPaymentProof(
+    req.user!.id,
+    String(req.params.orderId || ''),
+    String(req.body.mediaId || ''),
+    req.body.utr ? String(req.body.utr) : undefined
+  );
+  res.json(result);
 }
 
 // ---------------------------------------------------------------------------

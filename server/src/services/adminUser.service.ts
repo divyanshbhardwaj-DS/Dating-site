@@ -5,6 +5,7 @@ import { ChatModel } from '../models/Chat.js';
 import { CommentModel } from '../models/Comment.js';
 import { FollowModel } from '../models/Follow.js';
 import { MediaModel } from '../models/Media.js';
+import { NotificationModel } from '../models/Notification.js';
 import { MessageModel } from '../models/Message.js';
 import { PaymentOrderModel } from '../models/PaymentOrder.js';
 import { PostLikeModel } from '../models/PostLike.js';
@@ -173,12 +174,14 @@ export async function adminDeleteUser(userIdRaw: string): Promise<DeleteUserResu
     throw new AppError(404, 'USER_NOT_FOUND', 'User not found.');
   }
 
-  const [chats, posts] = await Promise.all([
+  const [chats, posts, paymentOrders] = await Promise.all([
     ChatModel.find({ participants: userId }).select('_id').lean(),
     PostModel.find({ userId }).select('_id mediaIds').lean(),
+    PaymentOrderModel.find({ userId }).select('_id').lean(),
   ]);
   const chatIds = chats.map((chat: any) => new Types.ObjectId(String(chat._id)));
   const postIds = posts.map((post: any) => new Types.ObjectId(String(post._id)));
+  const paymentOrderIds = paymentOrders.map((order: any) => String(order._id));
   const postMediaIds = Array.from(
     new Set(
       posts.flatMap((post: any) =>
@@ -199,6 +202,13 @@ export async function adminDeleteUser(userIdRaw: string): Promise<DeleteUserResu
   const objectKeys = Array.from(
     new Set(mediaDocs.map((media: any) => String(media.objectKey || '')).filter(Boolean))
   );
+  const notificationFilter: Record<string, any> = {
+    $or: [
+      { recipientType: 'user', recipientId: String(userId) },
+      ...(chatIds.length ? [{ recipientType: 'user', type: 'chat_message', referenceId: { $in: chatIds.map(String) } }] : []),
+      ...(paymentOrderIds.length ? [{ recipientType: 'admin', referenceId: { $in: paymentOrderIds } }] : []),
+    ],
+  };
 
   // Remove storage objects first. If Storage is unavailable the whole delete
   // aborts before any database row is removed, so the admin can safely retry.
@@ -230,6 +240,7 @@ export async function adminDeleteUser(userIdRaw: string): Promise<DeleteUserResu
         $or: [{ _id: { $in: chatIds } }, { participants: userId }],
       }),
       MediaModel.deleteMany({ $or: mediaClauses }),
+      NotificationModel.deleteMany(notificationFilter),
     ]);
 
   // Safety net in case a message in another chat carried this user's read receipt.

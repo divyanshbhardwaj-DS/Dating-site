@@ -3,10 +3,9 @@ import { Schema, model, type HydratedDocument, type InferSchemaType } from 'mong
 /**
  * A manual UPI payment order for a coin package.
  *
- * Lifecycle: pending -> verified | rejected | expired.
- * Coins are credited only after an admin confirms the bank credit, and the
- * `creditedAt` field (guarded by a partial unique index on `utr`) is the
- * atomic exactly-once marker for wallet crediting.
+ * Lifecycle: pending -> provisional -> verified | rejected, with expired
+ * orders still accepting late payment proof. Screenshot submission grants a
+ * provisional credit that an admin can confirm or reverse after reconciliation.
  */
 const paymentOrderSchema = new Schema(
   {
@@ -22,12 +21,14 @@ const paymentOrderSchema = new Schema(
     orderRef: { type: String, required: true, unique: true },
     status: {
       type: String,
-      enum: ['pending', 'verified', 'rejected', 'expired'],
+      enum: ['pending', 'provisional', 'verified', 'rejected', 'expired'],
       default: 'pending',
     },
     /** UTR / transaction reference submitted by the user. Not proof of payment. */
     utr: { type: String, default: null, maxlength: 64 },
     utrSubmittedAt: { type: Date, default: null },
+    paymentProofMediaId: { type: Schema.Types.ObjectId, ref: 'Media', default: null },
+    proofSubmittedAt: { type: Date, default: null },
     /** Audit copy of the UTR kept after a rejection (clearing `utr` frees its unique index). */
     rejectedUtr: { type: String, default: null, maxlength: 64 },
     upiUri: { type: String, default: null },
@@ -39,6 +40,7 @@ const paymentOrderSchema = new Schema(
     /** Admin panel ID from the server env (ADMIN_ID), not a user account. */
     reviewedBy: { type: String, default: null },
     rejectReason: { type: String, default: null, maxlength: 300 },
+    reversedAt: { type: Date, default: null },
     /** Set atomically (null -> date) before crediting: exactly-once gate. */
     creditedAt: { type: Date, default: null },
     creditedBy: { type: String, default: null },

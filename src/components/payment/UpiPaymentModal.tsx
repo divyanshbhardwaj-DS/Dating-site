@@ -11,7 +11,7 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
-import { ApiClient, ApiError, type PaymentOrder } from '../../api/client';
+import { ApiClient, ApiError, uploadFileDirect, type PaymentOrder } from '../../api/client';
 import { formatCoins, formatDateTime, formatPrice } from '../../lib/format';
 
 interface UpiPaymentModalProps {
@@ -46,9 +46,11 @@ export default function UpiPaymentModal({ order, onClose, onOrderChange, onSubmi
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [checking, setChecking] = useState(false);
+  const [proofFile, setProofFile] = useState<File | null>(null);
+  const [uploadProgress, setUploadProgress] = useState(0);
 
   const isPending = order.status === 'pending';
-  const awaitingVerification = isPending && Boolean(order.utr);
+  const canSubmitProof = isPending || order.status === 'expired';
   const countdown = useCountdown(order.expires_at, isPending);
   const cleanedUtr = utr.replace(/\s+/g, '').toUpperCase();
 
@@ -87,30 +89,47 @@ export default function UpiPaymentModal({ order, onClose, onOrderChange, onSubmi
     }
   }
 
-  async function handleSubmitUtr(event: React.FormEvent) {
+  async function handleSubmitProof(event: React.FormEvent) {
     event.preventDefault();
-    if (submitting) return;
+    if (submitting || !proofFile) {
+      if (!proofFile) setError('Upload the screenshot from your UPI app to continue.');
+      return;
+    }
     setError(null);
-    if (cleanedUtr.length < 10) {
-      setError('Enter the full UTR / transaction reference from your payment app.');
+    if (!proofFile.type.startsWith('image/')) {
+      setError('Choose an image screenshot (PNG, JPG or WebP).');
+      return;
+    }
+    if (cleanedUtr && !/^[A-Z0-9]{10,30}$/.test(cleanedUtr)) {
+      setError('Enter a 10-30 character UTR / transaction reference, or leave it blank.');
       return;
     }
     setSubmitting(true);
+    setUploadProgress(0);
     try {
-      const res = await ApiClient.submitPaymentUtr(order.id, cleanedUtr);
+      const uploaded = await uploadFileDirect(
+        {
+          scope: 'payment',
+          category: 'image',
+          fileName: proofFile.name,
+          contentType: proofFile.type,
+          size: proofFile.size,
+        },
+        proofFile,
+        undefined,
+        setUploadProgress
+      );
+      const res = await ApiClient.submitPaymentProof(order.id, uploaded.media.id, cleanedUtr || undefined);
       onOrderChange(res.order);
       onSubmitted?.();
+      setProofFile(null);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not submit the UTR. Try again.');
+      setError(err instanceof ApiError ? err.message : 'Could not upload the payment screenshot. Try again.');
     } finally {
       setSubmitting(false);
+      setUploadProgress(0);
     }
   }
-
-  // Allow fixing a typo while the order is still pending: once an admin
-  // verifies or rejects it the backend locks the order.
-  const sameUtrAsSubmitted = Boolean(order.utr) && cleanedUtr === order.utr;
-  const submitDisabled = submitting || (awaitingVerification && sameUtrAsSubmitted);
 
   const amountLabel = formatPrice(order.amount_cents, order.currency);
 
@@ -157,11 +176,19 @@ export default function UpiPaymentModal({ order, onClose, onOrderChange, onSubmi
             </span>
           </div>
         )}
+        {order.status === 'provisional' && (
+          <div className="mt-4 px-4 py-3 rounded-xl bg-violet-500/10 border border-violet-400/30 text-sm text-violet-100 flex items-start gap-2">
+            <ShieldCheck size={16} className="mt-0.5 shrink-0" />
+            <span>
+              {formatCoins(order.coins)} coins are in your wallet provisionally. An admin is checking your screenshot against the bank payment. If no matching payment is found, these coins may be reversed.
+            </span>
+          </div>
+        )}
         {order.status === 'rejected' && (
           <div className="mt-4 px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/30 text-sm text-red-200 flex items-start gap-2">
             <AlertTriangle size={16} className="mt-0.5 shrink-0" />
             <span>
-              This order was rejected{order.reject_reason ? `: ${order.reject_reason}` : '.'} No coins were credited.
+              This order was rejected{order.reject_reason ? `: ${order.reject_reason}` : '.'}{order.reversed_at ? ` The provisional ${formatCoins(order.coins)}-coin credit was reversed.` : ' No coins were credited.'}
               Create a new order to pay again.
             </span>
           </div>
@@ -170,16 +197,15 @@ export default function UpiPaymentModal({ order, onClose, onOrderChange, onSubmi
           <div className="mt-4 px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-sm text-amber-200 flex items-start gap-2">
             <Clock size={16} className="mt-0.5 shrink-0" />
             <span>
-              This payment order expired. If you already paid this amount, contact support with your UTR — otherwise
-              create a new order.
+              This order expired. If you already paid, upload the payment screenshot below for a late review.
             </span>
           </div>
         )}
 
-        {isPending && (
+        {canSubmitProof && (
           <>
             {/* Amount + QR */}
-            <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-3.5 sm:p-4">
+            {isPending && <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-3.5 sm:p-4">
               <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
                 <div className="min-w-0">
                   <p className="text-xs uppercase tracking-[0.18em] text-white/45">Pay exactly</p>
@@ -193,7 +219,7 @@ export default function UpiPaymentModal({ order, onClose, onOrderChange, onSubmi
                   {countdown.remaining > 0 ? (
                     <p className="mt-1 text-xs text-amber-300/90">Expires in {countdown.label}</p>
                   ) : (
-                    <p className="mt-1 text-xs text-red-300">Expiring…</p>
+                    <p className="mt-1 text-xs text-red-300">{isPending ? 'Expiring…' : 'Order expired'}</p>
                   )}
                 </div>
               </div>
@@ -238,26 +264,23 @@ export default function UpiPaymentModal({ order, onClose, onOrderChange, onSubmi
                   )}
                 </div>
               </div>
-            </div>
+            </div>}
 
             {/* Instructions */}
-            <ol className="mt-4 space-y-2 text-sm text-white/60 list-decimal list-inside">
+            {isPending && <ol className="mt-4 space-y-2 text-sm text-white/60 list-decimal list-inside">
               <li>Open any UPI app and scan the QR (or use the UPI ID above).</li>
               <li>
                 Pay the <span className="text-white font-semibold">{amountLabel}</span> exactly — no more, no less.
               </li>
-              <li>Copy the UTR / transaction reference (12 digits) shown after payment.</li>
-              <li>Paste it below and submit. Your order stays pending until an admin confirms the bank credit.</li>
-            </ol>
+              <li>After payment, upload its screenshot below. Adding a UTR is optional.</li>
+            </ol>}
 
-            <div className="mt-4 px-4 py-3 rounded-xl bg-white/[0.04] border border-white/10 text-xs text-white/55 flex items-start gap-2">
+            {isPending && <div className="mt-4 px-4 py-3 rounded-xl bg-white/[0.04] border border-white/10 text-xs text-white/55 flex items-start gap-2">
               <ShieldCheck size={15} className="mt-0.5 shrink-0 text-primary" />
               <span>
-                A QR code, screenshot or UTR is <span className="text-white/80 font-medium">not proof of payment</span>.
-                Coins are credited only after the payment is matched against our bank statement by an admin — usually
-                within a few hours. Never send money to any other account.
+                Screenshot upload adds your coins provisionally. Admin checks the bank entry later and may reverse the coins if the payment is not received. Never send money to any other account.
               </span>
-            </div>
+            </div>}
 
             {error && (
               <div className="mt-3 px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/30 text-sm text-red-200">
@@ -265,10 +288,23 @@ export default function UpiPaymentModal({ order, onClose, onOrderChange, onSubmi
               </div>
             )}
 
-            {/* UTR form */}
-            <form onSubmit={handleSubmitUtr} className="mt-4">
-              <label htmlFor="utr-input" className="text-xs uppercase tracking-[0.18em] text-white/45">
-                UTR / transaction reference
+            {/* Payment screenshot upload */}
+            <form onSubmit={handleSubmitProof} className="mt-4">
+              <label htmlFor="payment-proof" className="text-xs uppercase tracking-[0.18em] text-white/45">
+                Payment screenshot <span className="text-primary">required</span>
+              </label>
+              <input
+                id="payment-proof"
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif,image/heic,image/heif,image/avif"
+                onChange={(event) => setProofFile(event.target.files?.[0] || null)}
+                disabled={submitting}
+                className="mt-2 block w-full rounded-xl bg-black/30 border border-white/12 px-3 py-2.5 text-xs text-white/70 file:mr-3 file:rounded-lg file:border-0 file:bg-primary/20 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
+              />
+              {proofFile && <p className="mt-1 text-[11px] text-white/45 truncate">{proofFile.name} · {(proofFile.size / (1024 * 1024)).toFixed(1)} MB</p>}
+              {submitting && <p className="mt-2 text-xs text-white/55">Uploading screenshot {uploadProgress}%…</p>}
+              <label htmlFor="utr-input" className="mt-4 block text-xs uppercase tracking-[0.18em] text-white/45">
+                UTR / transaction reference <span className="normal-case tracking-normal">(optional)</span>
               </label>
               <input
                 id="utr-input"
@@ -282,15 +318,11 @@ export default function UpiPaymentModal({ order, onClose, onOrderChange, onSubmi
               <div className="mt-3 flex items-center gap-2">
                 <button
                   type="submit"
-                  disabled={submitDisabled}
+                  disabled={submitting || !proofFile}
                   className="min-w-0 flex-1 inline-flex items-center justify-center gap-2 px-3 sm:px-4 py-3 rounded-xl bg-gradient-to-r from-primary to-accent text-sm font-semibold shadow-lg shadow-primary/20 hover:opacity-95 disabled:opacity-50 transition"
                 >
                   {submitting && <Loader2 size={15} className="animate-spin" />}
-                  {awaitingVerification
-                    ? sameUtrAsSubmitted
-                      ? 'UTR submitted'
-                      : 'Update UTR'
-                    : 'Submit UTR'}
+                  {submitting ? 'Uploading and adding coins…' : 'Upload proof and add coins'}
                 </button>
                 <button
                   type="button"
@@ -304,12 +336,6 @@ export default function UpiPaymentModal({ order, onClose, onOrderChange, onSubmi
               </div>
             </form>
 
-            {awaitingVerification && (
-              <p className="mt-3 flex items-start gap-2 text-sm text-amber-200/90 break-words">
-                <Loader2 size={14} className="animate-spin shrink-0 mt-0.5" />
-                <span className="min-w-0">UTR {order.utr} received — awaiting verification against the bank statement.</span>
-              </p>
-            )}
           </>
         )}
 
