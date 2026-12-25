@@ -217,8 +217,7 @@ export default function Home() {
             People <span className="gradient-text">near you</span>
           </h1>
           <p className="mt-2 max-w-xl text-sm text-white/55">
-            Swipe through Mingloo profiles within 10 km. Distances are simulated for now, so
-            everyone appears nearby.
+            Swipe through Mingloo profiles within 10 km.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -411,9 +410,6 @@ export default function Home() {
                               </>
                             )}
                           </div>
-                          <p className="mt-2 text-xs text-white/50">
-                            Demo distance · not based on GPS yet
-                          </p>
                         </div>
                       </article>
                     );
@@ -545,10 +541,6 @@ export default function Home() {
               <li className="flex gap-2.5">
                 <UserRound size={15} className="mt-0.5 shrink-0 text-primary" />
                 Open any profile to see details and start a chat.
-              </li>
-              <li className="flex gap-2.5">
-                <MapPin size={15} className="mt-0.5 shrink-0 text-emerald-300" />
-                Distances are simulated within 10 km until location support is added.
               </li>
             </ul>
           </div>

@@ -728,15 +728,9 @@ export default function Profile() {
                     Member since {since}
                   </span>
                 )}
-                <span
-                  className="inline-flex items-center gap-1.5 text-white/50"
-                  title="Simulated distance — Mingloo does not use GPS yet."
-                >
+                <span className="inline-flex items-center gap-1.5 text-white/50">
                   <Compass size={15} className="text-primary/80" />
                   {formatDistance(distance)}
-                  <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] uppercase tracking-wider text-white/40">
-                    simulated
-                  </span>
                 </span>
               </div>
 
