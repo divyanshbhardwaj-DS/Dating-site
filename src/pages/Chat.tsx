@@ -555,21 +555,6 @@ export default function Chat() {
                   <MessageCircle size={18} className="text-primary" />
                   Chats
                 </h2>
-                <span
-                  className={`flex items-center gap-1.5 text-[11px] px-2 py-1 rounded-full border ${
-                    connected
-                      ? 'border-emerald-400/30 text-emerald-300 bg-emerald-400/10'
-                      : 'border-white/10 text-white/40 bg-white/5'
-                  }`}
-                  title={connected ? 'Realtime connected' : 'Reconnecting to realtime'}
-                >
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      connected ? 'bg-emerald-400' : 'bg-white/30 animate-pulse'
-                    }`}
-                  />
-                  {connected ? 'Live' : 'Connecting'}
-                </span>
               </div>
 
               <div className="relative">
