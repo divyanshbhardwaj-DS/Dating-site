@@ -142,6 +142,47 @@ export interface ReconcileRowResult {
   message: string;
 }
 
+/** Sanitized member row returned by GET /admin/users. */
+export interface AdminUserSummary {
+  id: string;
+  email: string;
+  display_name: string;
+  username: string | null;
+  gender: 'male' | 'female' | 'other' | null;
+  verified: boolean;
+  onboarded: boolean;
+  role: string;
+  created_at: string | null;
+  last_login_at: string | null;
+  wallet_balance: number;
+  posts_count: number;
+  media_count: number;
+}
+
+export interface DeleteUserResult {
+  deleted_user: {
+    id: string;
+    email: string;
+    display_name: string;
+    username: string | null;
+  };
+  deleted: {
+    media_objects: number;
+    media: number;
+    posts: number;
+    comments: number;
+    post_likes: number;
+    follows: number;
+    chats: number;
+    messages: number;
+    wallet: number;
+    wallet_transactions: number;
+    subscriptions: number;
+    purchases: number;
+    payment_orders: number;
+  };
+}
+
 export interface ChatMessage {
   id: string;
   conversation_id: string;
@@ -640,6 +681,25 @@ export const ApiClient = {
       method: 'POST',
       body: JSON.stringify({ adminId, password }),
       auth: 'none',
+    });
+  },
+
+  adminListUsers(opts: { search?: string; page?: number; limit?: number } = {}) {
+    const params = new URLSearchParams();
+    if (opts.search?.trim()) params.set('search', opts.search.trim());
+    if (opts.page) params.set('page', String(opts.page));
+    if (opts.limit) params.set('limit', String(opts.limit));
+    const query = params.toString();
+    return request<{ users: AdminUserSummary[]; pagination: PaginationMeta }>(
+      `/admin/users${query ? `?${query}` : ''}`,
+      { auth: 'admin' }
+    );
+  },
+
+  adminDeleteUser(userId: string) {
+    return request<DeleteUserResult>(`/admin/users/${encodeURIComponent(userId)}`, {
+      method: 'DELETE',
+      auth: 'admin',
     });
   },
 

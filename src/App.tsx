@@ -103,8 +103,8 @@ function AppShell({ children }: { children: React.ReactNode }) {
               className={`flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl text-sm transition ${
                 onAdmin ? 'bg-primary/20 text-white' : 'text-white/55 hover:text-white hover:bg-white/5'
               }`}
-              title="Payments admin"
-              aria-label="Payments admin"
+              title="Admin panel"
+              aria-label="Admin panel"
             >
               <ShieldCheck size={15} className="shrink-0" />
               <span className="hidden sm:inline">Admin</span>

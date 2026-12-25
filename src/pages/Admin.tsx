@@ -11,10 +11,14 @@ import {
   LogOut,
   RefreshCw,
   Save,
+  Search,
   ShieldCheck,
   Sparkles,
+  Trash2,
   Upload,
+  Users,
   Wallet as WalletIcon,
+  X,
   XCircle,
 } from 'lucide-react';
 import {
@@ -23,6 +27,8 @@ import {
   clearAdminToken,
   getAdminToken,
   setAdminToken,
+  type AdminUserSummary,
+  type DeleteUserResult,
   type PaymentOrder,
   type PaymentOrderStatus,
   type UpiAdminConfig,
@@ -118,12 +124,13 @@ export default function Admin() {
       <main className="relative z-10 flex-1 min-w-0">
         <div className="max-w-6xl mx-auto px-3 sm:px-4 py-5 sm:py-6 space-y-4 sm:space-y-6">
           <header>
-            <h1 className="font-display text-2xl font-extrabold gradient-text">Payments admin</h1>
+            <h1 className="font-display text-2xl font-extrabold gradient-text">Admin panel</h1>
             <p className="mt-1 text-sm text-white/50">
-              Configure the UPI collection account, reconcile bank statements and credit coins manually.
+              Manage member accounts, UPI collection, reconciliation and manual payment verification.
             </p>
           </header>
 
+          <UsersPanel />
           <UpiConfigPanel />
           <ReconcilePanel />
           <OrdersPanel />
@@ -250,6 +257,443 @@ function AdminLogin({ onSuccess }: { onSuccess: (token: string) => void }) {
       </main>
 
       <SiteFooter />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Member accounts (search + full cascade delete)
+// ---------------------------------------------------------------------------
+
+function UsersPanel() {
+  const [users, setUsers] = useState<AdminUserSummary[]>([]);
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalUsers, setTotalUsers] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [target, setTarget] = useState<AdminUserSummary | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await ApiClient.adminListUsers({ search, page, limit: 20 });
+      setUsers(res.users);
+      setTotalPages(res.pagination.totalPages);
+      setTotalUsers(res.pagination.total);
+    } catch (err) {
+      setMessage({
+        kind: 'err',
+        text: err instanceof ApiError ? err.message : 'Could not load member accounts.',
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [search, page]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  function applySearch(raw: string) {
+    const next = raw.trim();
+    setMessage(null);
+    if (next === search && page === 1) {
+      void load();
+      return;
+    }
+    setSearch(next);
+    setPage(1);
+  }
+
+  function handleSearch(event: React.FormEvent) {
+    event.preventDefault();
+    applySearch(searchInput);
+  }
+
+  function handleDeleted(result: DeleteUserResult) {
+    const removed = result.deleted;
+    const label =
+      result.deleted_user.display_name || result.deleted_user.email || result.deleted_user.id;
+    setTarget(null);
+    setMessage({
+      kind: 'ok',
+      text: `Permanently deleted ${label} — removed ${removed.media_objects} media objects, ${removed.posts} posts, ${removed.chats} chats and ${removed.messages} messages, plus wallet, subscription and payment records.`,
+    });
+    if (users.length <= 1 && page > 1) {
+      setPage((value) => Math.max(1, value - 1));
+    } else {
+      void load();
+    }
+  }
+
+  return (
+    <section className="glass-panel p-4 sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="font-display text-xl font-bold flex items-center gap-2">
+            <Users size={17} className="text-primary shrink-0" />
+            Member accounts
+          </h2>
+          <p className="mt-1 text-xs text-white/45">
+            Search any account and permanently delete it with everything related to it.
+          </p>
+        </div>
+        <button
+          onClick={() => void load()}
+          className="p-2 rounded-xl text-white/45 hover:text-white hover:bg-white/10 transition"
+          title="Refresh members"
+          aria-label="Refresh members"
+        >
+          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+        </button>
+      </div>
+
+      <form onSubmit={handleSearch} className="mt-4 flex flex-wrap items-center gap-2">
+        <div className="relative flex-1 min-w-[200px]">
+          <Search
+            size={14}
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-white/35 pointer-events-none"
+          />
+          <input
+            value={searchInput}
+            onChange={(event) => setSearchInput(event.target.value)}
+            placeholder="Search name, username, email or user ID"
+            aria-label="Search member accounts"
+            autoComplete="off"
+            className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-black/30 border border-white/12 text-sm text-white placeholder:text-white/30 focus:border-primary/60 focus:outline-none"
+          />
+        </div>
+        <button
+          type="submit"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-primary to-accent text-xs font-semibold shadow-lg shadow-primary/20 hover:opacity-95 transition"
+        >
+          <Search size={14} />
+          Search
+        </button>
+        {(search || searchInput) && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearchInput('');
+              applySearch('');
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-white/15 text-xs text-white/65 hover:text-white hover:border-white/30 transition"
+          >
+            <X size={13} />
+            Clear
+          </button>
+        )}
+        <span className="text-[11px] text-white/40">
+          {totalUsers} member{totalUsers === 1 ? '' : 's'}
+        </span>
+      </form>
+
+      {message && (
+        <div
+          className={`mt-4 px-4 py-3 rounded-xl text-sm flex items-start gap-2 ${
+            message.kind === 'ok'
+              ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-200'
+              : 'bg-red-500/10 border border-red-500/30 text-red-200'
+          }`}
+        >
+          {message.kind === 'ok' ? (
+            <CheckCircle2 size={15} className="mt-0.5 shrink-0" />
+          ) : (
+            <AlertTriangle size={15} className="mt-0.5 shrink-0" />
+          )}
+          <span>{message.text}</span>
+        </div>
+      )}
+
+      <div className="mt-4 hidden lg:block overflow-x-auto">
+        <table className="w-full text-sm min-w-[760px]">
+          <thead>
+            <tr className="text-left text-[11px] uppercase tracking-[0.16em] text-white/40 border-b border-white/10">
+              <th className="py-2 pr-3 font-normal">Member</th>
+              <th className="py-2 pr-3 font-normal">Email</th>
+              <th className="py-2 pr-3 font-normal">Coins</th>
+              <th className="py-2 pr-3 font-normal">Content</th>
+              <th className="py-2 pr-3 font-normal">Joined</th>
+              <th className="py-2 pr-3 font-normal text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-white/5">
+            {loading ? (
+              <tr>
+                <td colSpan={6} className="py-8 text-center text-white/40">
+                  Loading…
+                </td>
+              </tr>
+            ) : users.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="py-8 text-center text-white/40">
+                  {search ? 'No members match this search.' : 'No members found.'}
+                </td>
+              </tr>
+            ) : (
+              users.map((user) => (
+                <tr key={user.id} className="align-top">
+                  <td className="py-3 pr-3">
+                    <p className="font-medium text-white/85 max-w-[190px] truncate">
+                      {user.display_name || 'Unnamed member'}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-white/40 max-w-[190px] truncate">
+                      {user.username ? `@${user.username}` : 'No username'}
+                      {user.verified ? ' · Verified' : ''}
+                      {!user.onboarded ? ' · Onboarding' : ''}
+                    </p>
+                  </td>
+                  <td className="py-3 pr-3 text-xs text-white/65 max-w-[220px] truncate" title={user.email}>
+                    {user.email || '—'}
+                  </td>
+                  <td className="py-3 pr-3 text-xs font-semibold tabular-nums whitespace-nowrap">
+                    {formatCoins(user.wallet_balance)}
+                  </td>
+                  <td className="py-3 pr-3 text-[11px] text-white/50 whitespace-nowrap">
+                    {user.posts_count} post{user.posts_count === 1 ? '' : 's'} · {user.media_count} media
+                  </td>
+                  <td className="py-3 pr-3 text-[11px] text-white/45 whitespace-nowrap">
+                    {user.created_at ? formatDateTime(user.created_at) : '—'}
+                  </td>
+                  <td className="py-3 pr-3 text-right">
+                    <button
+                      type="button"
+                      onClick={() => setTarget(user)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] bg-red-500/10 border border-red-500/30 text-red-200 font-semibold hover:bg-red-500/20 transition"
+                    >
+                      <Trash2 size={12} />
+                      Delete
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Mobile / tablet cards */}
+      <div className="mt-4 lg:hidden">
+        {loading ? (
+          <div className="rounded-2xl border border-white/10 bg-white/[0.03] py-8 text-center text-sm text-white/40">
+            Loading…
+          </div>
+        ) : users.length === 0 ? (
+          <div className="rounded-2xl border border-white/10 bg-white/[0.03] py-8 text-center text-sm text-white/40">
+            {search ? 'No members match this search.' : 'No members found.'}
+          </div>
+        ) : (
+          <ul className="space-y-3">
+            {users.map((user) => (
+              <li key={user.id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-3.5 space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-medium text-sm text-white/85 break-words">
+                      {user.display_name || 'Unnamed member'}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-white/40 break-all">
+                      {user.username ? `@${user.username}` : 'No username'}
+                      {user.verified ? ' · Verified' : ''}
+                      {!user.onboarded ? ' · Onboarding' : ''}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTarget(user)}
+                    className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs bg-red-500/10 border border-red-500/30 text-red-200 font-semibold hover:bg-red-500/20 transition"
+                  >
+                    <Trash2 size={12} />
+                    Delete
+                  </button>
+                </div>
+
+                <div className="rounded-xl border border-white/5 bg-black/20 px-3 py-2">
+                  <p className="text-[10px] uppercase tracking-[0.16em] text-white/35">Email</p>
+                  <p className="mt-0.5 text-xs text-white/70 break-all">{user.email || '—'}</p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-white/50">
+                  <span className="font-semibold text-white/75 tabular-nums">
+                    {formatCoins(user.wallet_balance)} coins
+                  </span>
+                  <span>{user.posts_count} posts</span>
+                  <span>{user.media_count} media</span>
+                  <span>{user.created_at ? formatDateTime(user.created_at) : '—'}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {totalPages > 1 && (
+        <div className="mt-4 flex items-center justify-center gap-3 text-xs">
+          <button
+            onClick={() => setPage((value) => Math.max(1, value - 1))}
+            disabled={page <= 1}
+            className="px-3 py-1.5 rounded-xl border border-white/15 text-white/70 disabled:opacity-40 hover:border-primary/50 transition"
+          >
+            Previous
+          </button>
+          <span className="text-white/45">
+            Page {page} of {totalPages}
+          </span>
+          <button
+            onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
+            disabled={page >= totalPages}
+            className="px-3 py-1.5 rounded-xl border border-white/15 text-white/70 disabled:opacity-40 hover:border-primary/50 transition"
+          >
+            Next
+          </button>
+        </div>
+      )}
+
+      {target && (
+        <DeleteUserDialog
+          user={target}
+          onClose={() => setTarget(null)}
+          onDeleted={handleDeleted}
+        />
+      )}
+    </section>
+  );
+}
+
+function DeleteUserDialog({
+  user,
+  onClose,
+  onDeleted,
+}: {
+  user: AdminUserSummary;
+  onClose: () => void;
+  onDeleted: (result: DeleteUserResult) => void;
+}) {
+  const [confirmText, setConfirmText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !busy) onClose();
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [busy, onClose]);
+
+  async function handleDelete(event: React.FormEvent) {
+    event.preventDefault();
+    if (busy || confirmText !== 'DELETE') return;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await ApiClient.adminDeleteUser(user.id);
+      onDeleted(result);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not delete the account.');
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4 py-5 sm:py-6 overflow-y-auto"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="delete-user-title"
+    >
+      <form onSubmit={handleDelete} className="glass-panel w-full max-w-lg p-5 sm:p-6 my-auto">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-red-500/15 border border-red-500/30 flex items-center justify-center shrink-0">
+              <AlertTriangle size={18} className="text-red-300" />
+            </div>
+            <div className="min-w-0">
+              <h3 id="delete-user-title" className="font-display text-lg font-bold text-white">
+                Delete member account?
+              </h3>
+              <p className="mt-1 text-xs text-white/50 break-words">
+                {user.display_name || 'Unnamed member'}
+                {user.username ? ` (@${user.username})` : ''} · {user.email || user.id}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={busy}
+            aria-label="Close delete dialog"
+            className="p-1.5 rounded-lg text-white/45 hover:text-white hover:bg-white/10 disabled:opacity-40 transition"
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        <div className="mt-4 rounded-xl border border-red-500/25 bg-red-500/[0.07] px-3.5 py-3 text-xs text-red-100/85 leading-relaxed">
+          This permanently deletes the account and everything related to it: profile, uploaded media, posts,
+          comments, likes, follows, chats and messages, wallet balance, transactions, subscriptions, purchases
+          and payment orders. This cannot be undone.
+        </div>
+
+        <div className="mt-3 grid grid-cols-3 gap-2 text-[11px]">
+          <div className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2">
+            <p className="text-white/40">Posts</p>
+            <p className="mt-0.5 text-sm font-semibold text-white/80 tabular-nums">{user.posts_count}</p>
+          </div>
+          <div className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2">
+            <p className="text-white/40">Media</p>
+            <p className="mt-0.5 text-sm font-semibold text-white/80 tabular-nums">{user.media_count}</p>
+          </div>
+          <div className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2">
+            <p className="text-white/40">Coins</p>
+            <p className="mt-0.5 text-sm font-semibold text-white/80 tabular-nums">
+              {formatCoins(user.wallet_balance)}
+            </p>
+          </div>
+        </div>
+
+        <label htmlFor="delete-user-confirm" className="mt-4 block text-xs text-white/55">
+          Type <span className="font-mono font-semibold text-red-200">DELETE</span> to confirm
+        </label>
+        <input
+          id="delete-user-confirm"
+          value={confirmText}
+          onChange={(event) => setConfirmText(event.target.value)}
+          placeholder="DELETE"
+          autoComplete="off"
+          autoFocus
+          disabled={busy}
+          className="mt-2 w-full px-3.5 py-3 rounded-xl bg-black/30 border border-white/12 text-sm font-mono text-white placeholder:text-white/25 focus:border-red-400/60 focus:outline-none disabled:opacity-60"
+        />
+
+        {error && (
+          <div className="mt-3 px-3.5 py-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-200 flex items-start gap-2">
+            <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={busy}
+            className="px-4 py-2.5 rounded-xl border border-white/15 text-xs text-white/70 hover:text-white hover:border-white/30 disabled:opacity-40 transition"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={busy || confirmText !== 'DELETE'}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-xs font-semibold text-white disabled:opacity-40 transition"
+          >
+            {busy ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+            Delete permanently
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

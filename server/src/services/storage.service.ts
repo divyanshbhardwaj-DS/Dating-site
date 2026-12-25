@@ -156,6 +156,29 @@ export async function createSignedDownloadUrl(
   return { url: data.signedUrl, expiresIn };
 }
 
+/**
+ * Delete several objects from the private bucket in batches. Missing objects
+ * are treated as already deleted so cleanup can be safely retried.
+ */
+export async function deleteObjectsFromStorage(objectKeys: string[]): Promise<number> {
+  const keys = Array.from(
+    new Set(objectKeys.map((key) => String(key || '').trim()).filter(Boolean))
+  );
+  if (keys.length === 0) return 0;
+
+  const client = requireSupabase();
+  const batchSize = 100;
+  for (let index = 0; index < keys.length; index += batchSize) {
+    const batch = keys.slice(index, index + batchSize);
+    const { error } = await client.storage.from(supabaseConfig.bucket).remove(batch);
+    if (error && !isNotFoundError(error)) {
+      throw toStorageError('delete', error);
+    }
+  }
+  clearSignedUrlCache();
+  return keys.length;
+}
+
 /** Delete an object from the private bucket (missing objects are treated as already deleted). */
 export async function deleteObjectFromStorage(objectKey: string): Promise<void> {
   const client = requireSupabase();

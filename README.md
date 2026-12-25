@@ -23,6 +23,7 @@ A dating and real-time chat app with a coin economy: email/password sign-in, swi
 - **Edit profile (`/profile/edit`):** update display name, unique username (live availability check), bio, gender, date of birth, location, website, and privacy toggles. Avatar and cover images are picked, cropped/positioned in-browser with a canvas crop modal (drag, zoom, reset), and uploaded straight to Supabase Storage when saving. Invalid files are rejected before uploading.
 - **Posts & gallery:** create posts with up to 10 photos/videos (images up to 10 MB, videos up to 50 MB) and a caption (2200 chars). Posts render in a responsive 2/3-column square-thumbnail gallery with hover like/comment counts, infinite scroll pagination, and a post viewer modal with media carousel, likes, comments and owner-only deletion. Deleting a post also removes its Storage objects (metadata marked `deleted`).
 - **Follow graph:** follow/unfollow other members (no self-follow, no duplicates thanks to a unique compound index) with persistent follower/following counts and paginated follower/following lists. Profile links are used from discovery, chat headers and message sender avatars, and connection lists.
+- **Admin member management (`/admin`):** signed-in admins can search members by name, username, email or ID, then permanently delete an account with a typed `DELETE` confirmation. Deletion removes the profile, uploaded media objects, posts and their comments/likes, the member's comments/likes/follows, direct chats/messages, wallet/transactions, subscriptions, purchases and payment orders. Deleted accounts lose API access immediately even if an old JWT is still unexpired.
 - **Likes & comments:** per-user idempotent likes/unlikes and comments (500 chars) on posts; the comment author and the post owner can delete a comment.
 
 ## Project Structure
@@ -144,6 +145,8 @@ All endpoints are prefixed with `/api`. Everything except `/api/health`, `/api/a
 | `GET` | `/api/payments/orders` | Own payment history (last 30) |
 | `GET` | `/api/payments/orders/:id` | One own order (QR details only while pending) |
 | `POST` | `/api/payments/orders/:id/utr` | Submit UTR `{ utr }` — keeps the order `pending`; not proof of payment |
+| `GET` | `/api/admin/users` | Admin: list/search members `?search=&page=&limit=` (sanitized, no password hash) |
+| `DELETE` | `/api/admin/users/:id` | Admin: permanently delete a member and all related data (full cascade) |
 | `GET` | `/api/admin/payments/config` | Admin: UPI configuration |
 | `PUT` | `/api/admin/payments/config` | Admin: save UPI ID, payee name, optional reference QR image |
 | `GET` | `/api/admin/payments/orders` | Admin: order queue `?status=&page=&limit=` |

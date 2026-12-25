@@ -26,6 +26,11 @@ export function emitToChat(chatId: string, event: string, payload: unknown): voi
   ioInstance?.to(chatRoom(String(chatId))).emit(event, payload);
 }
 
+/** Disconnect every open socket belonging to a user (used after account deletion). */
+export function disconnectUserSockets(userId: string): void {
+  ioInstance?.in(userRoom(String(userId))).disconnectSockets(true);
+}
+
 /**
  * Ensure every currently-connected socket belonging to a chat participant is
  * joined to that chat's room. Called when a chat is created and before events

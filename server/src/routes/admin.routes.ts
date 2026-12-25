@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { adminLogin } from '../controllers/adminAuth.controller.js';
+import { deleteUser, listUsers } from '../controllers/adminUser.controller.js';
 import {
   getConfig,
   listOrders,
@@ -41,6 +42,10 @@ router.post('/login', adminLoginLimiter, validateBody(adminLoginSchema), asyncHa
 
 // Everything below requires the admin token (regular user JWTs are rejected).
 router.use(requireAdmin);
+
+// Member account management (list/search and full cascade delete).
+router.get('/users', asyncHandler(listUsers));
+router.delete('/users/:userId', asyncHandler(deleteUser));
 
 router.get('/payments/config', asyncHandler(getConfig));
 router.put('/payments/config', validateBody(upiConfigSchema), asyncHandler(putConfig));
