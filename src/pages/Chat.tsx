@@ -6,7 +6,6 @@ import {
   Coins,
   Download,
   FileText,
-  Gift as GiftIcon,
   Image as ImageIcon,
   MessageCircle,
   Mic,
@@ -14,6 +13,7 @@ import {
   Phone,
   Search,
   Send,
+  Smile,
   Sparkles,
   Square,
   UserRound,
@@ -147,6 +147,7 @@ export default function Chat() {
   const [uploading, setUploading] = useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
+  const [attachMenuOpen, setAttachMenuOpen] = useState(false);
   const [recording, setRecording] = useState(false);
   const [recordingMs, setRecordingMs] = useState(0);
 
@@ -154,6 +155,7 @@ export default function Chat() {
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const messageSeq = useRef(0);
 
+  const attachMenuRef = useRef<HTMLDivElement | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const videoInputRef = useRef<HTMLInputElement | null>(null);
   const docInputRef = useRef<HTMLInputElement | null>(null);
@@ -214,6 +216,7 @@ export default function Chat() {
     setLoadingMessages(true);
     setError(null);
     setGiftPickerOpen(false);
+    setAttachMenuOpen(false);
     ApiClient.getMessages(conversationId)
       .then((res) => {
         if (seq !== messageSeq.current) return;
@@ -256,7 +259,27 @@ export default function Chat() {
     };
   }, [appendMessage, refreshConversations]);
 
+  // Close attachment menu on outside click / Escape.
   useEffect(() => {
+    if (!attachMenuOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (attachMenuRef.current && !attachMenuRef.current.contains(event.target as Node)) {
+        setAttachMenuOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setAttachMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [attachMenuOpen]);
+
+  useEffect(() => {
+    setAttachMenuOpen(false);
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length, conversationId]);
 
@@ -923,7 +946,10 @@ export default function Chat() {
                     <>
                       <button
                         type="button"
-                        onClick={() => setGiftPickerOpen((v) => !v)}
+                        onClick={() => {
+                          setGiftPickerOpen((v) => !v);
+                          setAttachMenuOpen(false);
+                        }}
                         disabled={!activeConversation}
                         className={`p-2.5 sm:p-3 rounded-2xl border transition shrink-0 ${
                           giftPickerOpen
@@ -931,47 +957,101 @@ export default function Chat() {
                             : 'border-white/10 bg-white/[0.03] text-white/60 hover:text-white hover:border-white/25'
                         } disabled:opacity-40`}
                         title="Send emoji gift"
+                        aria-label="Send emoji gift"
                       >
-                        <GiftIcon size={18} />
+                        <Smile size={18} />
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => setCameraOpen(true)}
-                        disabled={!activeConversation || !!uploading}
-                        className="p-2.5 sm:p-3 rounded-2xl border border-white/10 bg-white/[0.03] text-white/60 hover:text-white hover:border-white/25 transition shrink-0 disabled:opacity-40"
-                        title="Take photo or record video with camera"
-                        aria-label="Open camera"
-                      >
-                        <Camera size={18} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => imageInputRef.current?.click()}
-                        disabled={!activeConversation || !!uploading}
-                        className="p-2.5 sm:p-3 rounded-2xl border border-white/10 bg-white/[0.03] text-white/60 hover:text-white hover:border-white/25 transition shrink-0 disabled:opacity-40"
-                        title="Send image (up to 10 MB)"
-                      >
-                        <ImageIcon size={18} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => videoInputRef.current?.click()}
-                        disabled={!activeConversation || !!uploading}
-                        className="p-2.5 sm:p-3 rounded-2xl border border-white/10 bg-white/[0.03] text-white/60 hover:text-white hover:border-white/25 transition shrink-0 disabled:opacity-40"
-                        title="Send video (up to 50 MB)"
-                      >
-                        <Video size={18} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => docInputRef.current?.click()}
-                        disabled={!activeConversation || !!uploading}
-                        className="p-2.5 sm:p-3 rounded-2xl border border-white/10 bg-white/[0.03] text-white/60 hover:text-white hover:border-white/25 transition shrink-0 disabled:opacity-40"
-                        title="Send document (up to 10 MB)"
-                        aria-label="Send document"
-                      >
-                        <Paperclip size={18} />
-                      </button>
+                      <div className="relative shrink-0" ref={attachMenuRef}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAttachMenuOpen((v) => !v);
+                            setGiftPickerOpen(false);
+                          }}
+                          disabled={!activeConversation || !!uploading}
+                          className={`p-2.5 sm:p-3 rounded-2xl border transition ${
+                            attachMenuOpen
+                              ? 'border-primary/60 bg-primary/20 text-primary'
+                              : 'border-white/10 bg-white/[0.03] text-white/60 hover:text-white hover:border-white/25'
+                          } disabled:opacity-40`}
+                          title="Attach camera, image, video or file"
+                          aria-label="Attach media"
+                          aria-haspopup="menu"
+                          aria-expanded={attachMenuOpen}
+                        >
+                          <Paperclip size={18} />
+                        </button>
+                        {attachMenuOpen && (
+                          <div
+                            role="menu"
+                            aria-label="Attach media"
+                            className="absolute bottom-full left-0 z-30 mb-2 w-56 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-white/10 bg-surface-dark p-1.5 shadow-2xl"
+                          >
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setAttachMenuOpen(false);
+                                setCameraOpen(true);
+                              }}
+                              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/75 transition hover:bg-white/[0.06] hover:text-white"
+                            >
+                              <Camera size={16} className="text-primary shrink-0" />
+                              <span className="min-w-0">
+                                <span className="block">Camera</span>
+                                <span className="block text-[11px] text-white/40">
+                                  Take photo or video
+                                </span>
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setAttachMenuOpen(false);
+                                imageInputRef.current?.click();
+                              }}
+                              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/75 transition hover:bg-white/[0.06] hover:text-white"
+                            >
+                              <ImageIcon size={16} className="text-primary shrink-0" />
+                              <span className="min-w-0">
+                                <span className="block">Image</span>
+                                <span className="block text-[11px] text-white/40">Up to 10 MB</span>
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setAttachMenuOpen(false);
+                                videoInputRef.current?.click();
+                              }}
+                              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/75 transition hover:bg-white/[0.06] hover:text-white"
+                            >
+                              <Video size={16} className="text-primary shrink-0" />
+                              <span className="min-w-0">
+                                <span className="block">Video</span>
+                                <span className="block text-[11px] text-white/40">Up to 50 MB</span>
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setAttachMenuOpen(false);
+                                docInputRef.current?.click();
+                              }}
+                              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/75 transition hover:bg-white/[0.06] hover:text-white"
+                            >
+                              <FileText size={16} className="text-primary shrink-0" />
+                              <span className="min-w-0">
+                                <span className="block">File</span>
+                                <span className="block text-[11px] text-white/40">Up to 10 MB</span>
+                              </span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
                       <button
                         type="button"
                         onClick={() => void startRecording()}
