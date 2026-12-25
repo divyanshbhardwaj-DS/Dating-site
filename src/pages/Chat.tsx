@@ -745,7 +745,6 @@ export default function Chat() {
                           <p className="font-medium truncate">{activeConversation.other.display_name}</p>
                           <p className="text-xs text-white/40 break-words">
                             {genderLabel(activeConversation.other.gender)}
-                            {recipientEarns ? ' · receives 100% of gift coins' : ''}
                           </p>
                         </div>
                       </Link>
