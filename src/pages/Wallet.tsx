@@ -191,10 +191,6 @@ export default function Wallet() {
             </span>
             <span className="text-sm text-white/45 mb-1">coins</span>
           </div>
-          <p className="mt-3 text-sm text-white/50">
-            Use coins to send emoji gifts in chat. Female recipients receive the full gift value
-            in their wallet instantly.
-          </p>
         </div>
 
         <div className="md:col-span-2 glass-panel p-5 sm:p-6 min-w-0">
