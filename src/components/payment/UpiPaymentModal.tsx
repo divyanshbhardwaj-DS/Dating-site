@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   BadgeCheck,
@@ -133,7 +134,7 @@ export default function UpiPaymentModal({ order, onClose, onOrderChange, onSubmi
 
   const amountLabel = formatPrice(order.amount_cents, order.currency);
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-[85] flex items-center justify-center bg-black/80 p-3 backdrop-blur-md sm:p-4"
       role="dialog"
@@ -346,6 +347,7 @@ export default function UpiPaymentModal({ order, onClose, onOrderChange, onSubmi
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

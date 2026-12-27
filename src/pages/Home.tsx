@@ -205,7 +205,7 @@ export default function Home() {
   const visibleCards = queue.slice(0, 3);
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 py-6 sm:py-8">
+    <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 py-4 sm:py-6 lg:py-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-primary/90">
@@ -247,9 +247,9 @@ export default function Home() {
       <div className="mt-6 grid gap-6 md:grid-cols-[minmax(0,1fr)_280px] lg:grid-cols-[minmax(0,1fr)_300px]">
         <section aria-label="Swipe deck" className="min-w-0">
           {loading ? (
-            <div className="mx-auto h-[480px] w-full max-w-[400px] animate-pulse rounded-[32px] border border-white/10 bg-white/[0.04] sm:h-[560px]" />
+            <div className="mx-auto h-[clamp(260px,calc(100dvh-450px),420px)] w-full max-w-[400px] animate-pulse rounded-[32px] border border-white/10 bg-white/[0.04] sm:h-[clamp(320px,calc(100dvh-395px),560px)]" />
           ) : users.length === 0 ? (
-            <div className="glass-panel mx-auto flex min-h-[420px] max-w-[440px] flex-col items-center justify-center p-8 text-center">
+            <div className="glass-panel mx-auto flex min-h-[280px] max-w-[440px] flex-col items-center justify-center p-6 text-center sm:min-h-[420px] sm:p-8">
               <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/25 bg-primary/15">
                 <UserRound size={24} className="text-primary" />
               </div>
@@ -276,7 +276,7 @@ export default function Home() {
               </div>
             </div>
           ) : queue.length === 0 ? (
-            <div className="glass-panel mx-auto flex min-h-[420px] max-w-[440px] flex-col items-center justify-center p-8 text-center">
+            <div className="glass-panel mx-auto flex min-h-[280px] max-w-[440px] flex-col items-center justify-center p-6 text-center sm:min-h-[420px] sm:p-8">
               <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-accent/25 bg-accent/15">
                 <Sparkles size={24} className="text-accent" />
               </div>
@@ -304,7 +304,7 @@ export default function Home() {
             </div>
           ) : (
             <>
-              <div className="relative mx-auto h-[480px] w-full max-w-[400px] select-none sm:h-[560px]">
+              <div className="relative mx-auto h-[clamp(260px,calc(100dvh-450px),420px)] w-full max-w-[400px] select-none sm:h-[clamp(320px,calc(100dvh-395px),560px)]">
                 {visibleCards
                   .slice()
                   .reverse()
@@ -415,7 +415,7 @@ export default function Home() {
                   })}
               </div>
 
-              <div className="mt-5 flex items-center justify-center gap-4">
+              <div className="mt-4 sm:mt-5 flex items-center justify-center gap-4">
                 <button
                   type="button"
                   onClick={() => commitSwipe('pass')}

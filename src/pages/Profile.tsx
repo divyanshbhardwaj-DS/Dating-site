@@ -562,12 +562,12 @@ export default function Profile() {
               </div>
             </div>
 
-            <div className="relative flex flex-wrap items-center gap-2 sm:justify-end" ref={menuRef}>
+            <div ref={menuRef} className={`relative ${isSelf ? 'grid w-full grid-cols-2 sm:flex sm:w-auto' : 'flex'} flex-wrap items-center gap-2 sm:justify-end`}>
               {isSelf ? (
                 <>
                   <Link
                     to="/profile/edit"
-                    className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.05] px-5 py-2.5 text-sm font-semibold text-white/90 transition hover:border-primary/45 hover:bg-primary/10"
+                    className="inline-flex min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-white/15 bg-white/[0.05] px-4 sm:px-5 py-2.5 text-sm font-semibold text-white/90 transition hover:border-primary/45 hover:bg-primary/10"
                   >
                     <Pencil size={15} />
                     Edit profile
@@ -575,7 +575,7 @@ export default function Profile() {
                   <button
                     type="button"
                     onClick={() => setComposerOpen(true)}
-                    className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-primary to-accent px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/20 transition hover:opacity-95"
+                    className="inline-flex min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-r from-primary to-accent px-4 sm:px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/20 transition hover:opacity-95"
                   >
                     <Plus size={16} />
                     New post
@@ -584,7 +584,7 @@ export default function Profile() {
                     type="button"
                     onClick={() => void handleLogout()}
                     disabled={signingOut || deletingAccount}
-                    className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-5 py-2.5 text-sm font-semibold text-white/85 transition hover:border-white/30 hover:bg-white/[0.07] disabled:opacity-55"
+                    className="inline-flex min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-white/15 bg-white/[0.04] px-4 sm:px-5 py-2.5 text-sm font-semibold text-white/85 transition hover:border-white/30 hover:bg-white/[0.07] disabled:opacity-55"
                   >
                     {signingOut ? (
                       <Loader2 size={15} className="animate-spin" />
@@ -632,23 +632,22 @@ export default function Profile() {
                 </>
               )}
 
-              <div>
+              <div className="relative">
                 <button
                   type="button"
                   onClick={() => setMenuOpen((open) => !open)}
                   aria-label="More profile actions"
                   aria-haspopup="menu"
                   aria-expanded={menuOpen}
-                  className="rounded-full border border-white/15 bg-white/[0.04] p-2.5 text-white/70 transition hover:border-white/30 hover:text-white"
+                  className="inline-flex w-full items-center justify-center rounded-full border border-white/15 bg-white/[0.04] p-2.5 text-white/70 transition hover:border-white/30 hover:text-white sm:w-auto"
                 >
                   <MoreHorizontal size={18} />
                 </button>
-              </div>
-              {menuOpen && (
-                <div
-                  role="menu"
-                  className="absolute right-0 top-full z-40 mt-2 w-56 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-white/10 bg-surface-dark p-1.5 shadow-2xl"
-                >
+                {menuOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 bottom-full z-40 mb-2 max-h-[min(62dvh,24rem)] w-56 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-white/10 bg-surface-dark p-1.5 shadow-2xl sm:bottom-auto sm:top-full sm:mb-0 sm:mt-2"
+                  >
                     <button
                       type="button"
                       role="menuitem"
@@ -744,6 +743,7 @@ export default function Profile() {
                     )}
                   </div>
                 )}
+              </div>
             </div>
           </div>
 

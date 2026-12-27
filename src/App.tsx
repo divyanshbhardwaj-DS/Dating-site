@@ -66,7 +66,7 @@ function AppShell({ children }: { children: React.ReactNode }) {
         <div className="max-w-7xl mx-auto px-2 sm:px-4 py-2 sm:py-2.5 flex items-center gap-1 sm:gap-3">
           <Link to="/home" className="flex items-center gap-2 shrink-0" aria-label="Mingloo home">
             <LogoMark className="h-7 w-7 sm:h-8 sm:w-8" />
-            <span className="font-display font-bold gradient-text hidden sm:inline">Mingloo</span>
+            <span className="font-display font-bold gradient-text hidden md:inline">Mingloo</span>
           </Link>
 
           <nav className="flex items-center gap-0.5 sm:gap-1 ml-0.5 sm:ml-4 shrink-0">
@@ -74,45 +74,45 @@ function AppShell({ children }: { children: React.ReactNode }) {
               to="/home"
               title="Discover"
               aria-label="Discover"
-              className={`flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl text-sm transition ${
+              className={`flex items-center gap-1.5 px-1.5 sm:px-3 py-1.5 rounded-xl text-sm transition ${
                 onHome ? 'bg-primary/20 text-white' : 'text-white/55 hover:text-white hover:bg-white/5'
               }`}
             >
               <Compass size={15} className="shrink-0" />
-              <span className="hidden sm:inline">Discover</span>
+              <span className="hidden md:inline">Discover</span>
             </Link>
             <Link
               to="/chat"
               title="Chat"
               aria-label="Chat"
-              className={`flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl text-sm transition ${
+              className={`flex items-center gap-1.5 px-1.5 sm:px-3 py-1.5 rounded-xl text-sm transition ${
                 onChat ? 'bg-primary/20 text-white' : 'text-white/55 hover:text-white hover:bg-white/5'
               }`}
             >
               <MessageCircle size={15} className="shrink-0" />
-              <span className="hidden sm:inline">Chat</span>
+              <span className="hidden md:inline">Chat</span>
             </Link>
             <Link
               to="/wallet"
               title="Wallet"
               aria-label="Wallet"
-              className={`flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl text-sm transition ${
+              className={`flex items-center gap-1.5 px-1.5 sm:px-3 py-1.5 rounded-xl text-sm transition ${
                 onWallet ? 'bg-primary/20 text-white' : 'text-white/55 hover:text-white hover:bg-white/5'
               }`}
             >
               <Wallet size={15} className="shrink-0" />
-              <span className="hidden sm:inline">Wallet</span>
+              <span className="hidden md:inline">Wallet</span>
             </Link>
             <Link
               to="/admin"
-              className={`flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl text-sm transition ${
+              className={`hidden min-[380px]:flex items-center gap-1.5 px-1.5 sm:px-3 py-1.5 rounded-xl text-sm transition ${
                 onAdmin ? 'bg-primary/20 text-white' : 'text-white/55 hover:text-white hover:bg-white/5'
               }`}
               title="Admin panel"
               aria-label="Admin panel"
             >
               <ShieldCheck size={15} className="shrink-0" />
-              <span className="hidden sm:inline">Admin</span>
+              <span className="hidden md:inline">Admin</span>
             </Link>
           </nav>
 
@@ -120,7 +120,7 @@ function AppShell({ children }: { children: React.ReactNode }) {
 
           <Link
             to="/wallet"
-            className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-full border border-amber-400/25 bg-amber-400/10 text-amber-200 text-xs sm:text-sm font-semibold hover:border-amber-400/50 transition min-w-0 max-w-[140px] sm:max-w-none"
+            className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-full border border-amber-400/25 bg-amber-400/10 text-amber-200 text-xs sm:text-sm font-semibold hover:border-amber-400/50 transition min-w-0 max-w-[96px] sm:max-w-none"
             title="Your coin balance"
           >
             <Coins size={15} className="shrink-0" />
@@ -223,7 +223,7 @@ function NotificationBell() {
         {unread > 0 && <span className="on-brand absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-primary text-[9px] leading-4 text-center font-bold text-white">{unread > 99 ? '99+' : unread}</span>}
       </button>
       {open && (
-        <div className="absolute z-[90] right-0 top-full mt-2 w-[min(22rem,calc(100vw-1rem))] max-h-[min(70vh,28rem)] overflow-y-auto rounded-2xl border border-white/10 bg-surface-dark shadow-2xl">
+        <div className="fixed inset-x-3 top-[60px] z-[95] max-h-[min(70dvh,28rem)] overflow-y-auto rounded-2xl border border-white/10 bg-surface-dark shadow-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:z-[90] sm:mt-2 sm:w-[min(22rem,calc(100vw-1rem))]">
           <div className="sticky top-0 z-10 flex items-center justify-between px-4 py-3 border-b border-white/10 bg-surface-dark">
             <p className="font-display font-bold text-sm">Notifications</p>
             <button type="button" onClick={() => setOpen(false)} className="p-1 rounded-lg text-white/40 hover:text-white" aria-label="Close notifications"><X size={14} /></button>

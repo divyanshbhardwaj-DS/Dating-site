@@ -397,8 +397,8 @@ function UsersPanel() {
 
   return (
     <section className="glass-panel p-4 sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
           <h2 className="font-display text-xl font-bold flex items-center gap-2">
             <Users size={17} className="text-primary shrink-0" />
             Member accounts
@@ -409,7 +409,7 @@ function UsersPanel() {
         </div>
         <button
           onClick={() => void load()}
-          className="p-2 rounded-xl text-white/45 hover:text-white hover:bg-white/10 transition"
+          className="shrink-0 p-2 rounded-xl text-white/45 hover:text-white hover:bg-white/10 transition"
           title="Refresh members"
           aria-label="Refresh members"
         >
