@@ -24,6 +24,7 @@ import { genderLabel } from '../lib/format';
 
 type SwipeDirection = 'like' | 'pass';
 type SwipeMap = Record<string, SwipeDirection>;
+type AutoReply = { conversationId: string; preview: string };
 
 const SWIPE_STORAGE_PREFIX = 'mingloo_swipes_v1';
 const SWIPE_THRESHOLD = 96;
@@ -69,6 +70,7 @@ export default function Home() {
   const [lastAction, setLastAction] = useState<{ user: PublicUser; direction: SwipeDirection } | null>(
     null
   );
+  const [autoReplies, setAutoReplies] = useState<Record<string, AutoReply>>({});
   const [exit, setExit] = useState<{ id: string; direction: SwipeDirection } | null>(null);
   const [pending, setPending] = useState(false);
   const [startingChatId, setStartingChatId] = useState<string | null>(null);
@@ -110,10 +112,28 @@ export default function Home() {
   );
   const active = queue[0];
 
+  const recordProfileLike = useCallback(async (user: PublicUser) => {
+    try {
+      const result = await ApiClient.likeProfile(user.id);
+      const auto = result.auto_message;
+      if (!auto) return;
+      setAutoReplies((previous) => ({
+        ...previous,
+        [user.id]: {
+          conversationId: auto.conversation_id,
+          preview: auto.message.content || '',
+        },
+      }));
+    } catch {
+      // A failed like sync must not interrupt swiping through the deck.
+    }
+  }, []);
+
   const commitSwipe = useCallback(
     (direction: SwipeDirection) => {
       if (!active || pending) return;
       const swipedUser = active;
+      if (direction === 'like') void recordProfileLike(swipedUser);
       setPending(true);
       setExit({ id: swipedUser.id, direction });
       swipeTimer.current = window.setTimeout(() => {
@@ -129,7 +149,7 @@ export default function Home() {
         swipeTimer.current = null;
       }, SWIPE_ANIMATION_MS);
     },
-    [active, pending, profile?.id]
+    [active, pending, profile?.id, recordProfileLike]
   );
 
   useEffect(() => {
@@ -464,10 +484,25 @@ export default function Home() {
               )}
               <span className="min-w-0 flex-1">
                 {lastAction.direction === 'like'
-                  ? `You liked ${lastAction.user.display_name}.`
+                  ? autoReplies[lastAction.user.id]
+                    ? `${lastAction.user.display_name} sent you a message — reply to say hi!`
+                    : `You liked ${lastAction.user.display_name}.`
                   : `Passed on ${lastAction.user.display_name}.`}
               </span>
-              {lastAction.direction === 'like' && (
+              {lastAction.direction === 'like' && autoReplies[lastAction.user.id] && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const reply = autoReplies[lastAction.user.id];
+                    if (reply) navigate(`/chat/${reply.conversationId}`);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-primary to-accent px-3.5 py-1.5 text-xs font-semibold"
+                >
+                  <MessageCircle size={13} />
+                  Open chat
+                </button>
+              )}
+              {lastAction.direction === 'like' && !autoReplies[lastAction.user.id] && (
                 <button
                   type="button"
                   onClick={() => void startChat(lastAction.user)}
@@ -497,6 +532,10 @@ export default function Home() {
               <li className="flex gap-2.5">
                 <Heart size={15} className="mt-0.5 shrink-0 text-accent" />
                 Swipe right to like, left to pass. Arrow keys work too.
+              </li>
+              <li className="flex gap-2.5">
+                <Sparkles size={15} className="mt-0.5 shrink-0 text-accent" />
+                Like a woman&apos;s profile and she sends you an automatic hello to start chatting.
               </li>
               <li className="flex gap-2.5">
                 <UserRound size={15} className="mt-0.5 shrink-0 text-primary" />

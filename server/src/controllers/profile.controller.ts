@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { likeProfile } from '../services/like.service.js';
 import {
   checkUsernameAvailability,
   getPublicUser,
@@ -47,4 +48,11 @@ export async function getUser(req: Request, res: Response): Promise<void> {
   const userId = Array.isArray(raw) ? raw[0] : raw;
   const user = await getPublicUser(String(userId || ''), req.user!.id);
   res.json({ user });
+}
+
+export async function likeUser(req: Request, res: Response): Promise<void> {
+  const raw = req.params.userId;
+  const userId = Array.isArray(raw) ? raw[0] : raw;
+  const result = await likeProfile(req.user!.id, String(userId || ''));
+  res.json(result);
 }

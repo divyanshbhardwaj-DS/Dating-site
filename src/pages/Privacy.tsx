@@ -32,7 +32,7 @@ export default function Privacy() {
             'Profile information: display name, unique username, bio, gender, date of birth, location, website, privacy settings (such as whether your gender or age is shown), and the avatar and cover images you upload.',
             'Media you upload: photos, videos, audio/voice recordings and documents used for your profile, gallery, posts and chat messages.',
             'Chat and communication data: your one-to-one messages, gift messages, read receipts, and the signalling data needed to connect audio/video calls. Audio and video calls themselves run directly between the two participants and are not recorded by us.',
-            'Social activity: the posts you create, likes, comments, follows, and the discovery/swipe decisions we store on your device to personalise discovery.',
+            'Social activity: the posts you create, likes, comments, follows, profile likes (used to deliver automatic greetings between members), and the discovery/swipe decisions we store on your device to personalise discovery.',
             'Payment and transaction records: the coin packs or plans you buy, amounts, provisional and confirmed coin credits, payment status, order references, any UTR / transaction reference you submit, payment screenshots you upload, and your wallet transaction history. Payment itself happens in your own UPI app: we never ask for your UPI PIN or UPI credentials.',
             'Device and technical information: authentication tokens kept in your browser’s local storage, IP address, browser/device information and interaction logs, processed as needed to secure the service, prevent abuse and enforce rate limits.',
           ],

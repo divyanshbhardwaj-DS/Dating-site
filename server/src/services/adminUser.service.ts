@@ -10,6 +10,7 @@ import { MessageModel } from '../models/Message.js';
 import { PaymentOrderModel } from '../models/PaymentOrder.js';
 import { PostLikeModel } from '../models/PostLike.js';
 import { PostModel } from '../models/Post.js';
+import { ProfileLikeModel } from '../models/ProfileLike.js';
 import { PurchaseModel } from '../models/Purchase.js';
 import { SubscriptionModel } from '../models/Subscription.js';
 import { UserModel } from '../models/User.js';
@@ -145,6 +146,7 @@ export interface DeleteUserResult {
     posts: number;
     comments: number;
     post_likes: number;
+    profile_likes: number;
     follows: number;
     chats: number;
     messages: number;
@@ -223,7 +225,7 @@ export async function adminDeleteUser(userIdRaw: string): Promise<DeleteUserResu
     await deleteObjectsFromStorage(objectKeys);
   }
 
-  const [postResult, commentResult, likeResult, followResult, messageResult, chatResult, mediaResult] =
+  const [postResult, commentResult, likeResult, profileLikeResult, followResult, messageResult, chatResult, mediaResult] =
     await Promise.all([
       PostModel.deleteMany({ userId }),
       CommentModel.deleteMany({
@@ -232,6 +234,7 @@ export async function adminDeleteUser(userIdRaw: string): Promise<DeleteUserResu
       PostLikeModel.deleteMany({
         $or: [{ userId }, ...(postIds.length ? [{ postId: { $in: postIds } }] : [])],
       }),
+      ProfileLikeModel.deleteMany({ $or: [{ likerId: userId }, { targetId: userId }] }),
       FollowModel.deleteMany({ $or: [{ followerId: userId }, { followingId: userId }] }),
       MessageModel.deleteMany({
         $or: [{ senderId: userId }, ...(chatIds.length ? [{ chatId: { $in: chatIds } }] : [])],
@@ -276,6 +279,7 @@ export async function adminDeleteUser(userIdRaw: string): Promise<DeleteUserResu
       posts: postResult.deletedCount ?? 0,
       comments: commentResult.deletedCount ?? 0,
       post_likes: likeResult.deletedCount ?? 0,
+      profile_likes: profileLikeResult.deletedCount ?? 0,
       follows: followResult.deletedCount ?? 0,
       chats: chatResult.deletedCount ?? 0,
       messages: messageResult.deletedCount ?? 0,

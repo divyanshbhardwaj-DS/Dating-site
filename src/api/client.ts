@@ -176,6 +176,7 @@ export interface DeleteUserResult {
     posts: number;
     comments: number;
     post_likes: number;
+    profile_likes: number;
     follows: number;
     chats: number;
     messages: number;
@@ -520,6 +521,13 @@ export const ApiClient = {
 
   getUser(userId: string) {
     return request<{ user: PublicUser }>(`/profiles/users/${encodeURIComponent(userId)}`);
+  },
+
+  likeProfile(userId: string) {
+    return request<{
+      liked: boolean;
+      auto_message: { conversation_id: string; message: ChatMessage } | null;
+    }>(`/profiles/users/${encodeURIComponent(userId)}/like`, { method: 'POST' });
   },
 
   // --- Social graph ---

@@ -3,11 +3,13 @@ import { z } from 'zod';
 import {
   getMe,
   getUser,
+  likeUser,
   listUsers,
   updateMe,
   usernameAvailable,
 } from '../controllers/profile.controller.js';
 import { authenticate } from '../middleware/auth.middleware.js';
+import { socialLimiter } from '../middleware/rateLimit.middleware.js';
 import { validateBody } from '../middleware/validation.middleware.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
@@ -35,5 +37,6 @@ router.put('/me', validateBody(updateSchema), asyncHandler(updateMe));
 router.get('/username-available', asyncHandler(usernameAvailable));
 router.get('/users', asyncHandler(listUsers));
 router.get('/users/:userId', asyncHandler(getUser));
+router.post('/users/:userId/like', socialLimiter, asyncHandler(likeUser));
 
 export default router;
