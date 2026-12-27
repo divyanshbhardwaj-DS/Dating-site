@@ -166,8 +166,14 @@ function AppShell({ children }: { children: React.ReactNode }) {
 
 function NotificationBell() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [items, setItems] = useState<SiteNotification[]>([]);
   const [open, setOpen] = useState(false);
+  const [desktopPermission, setDesktopPermission] = useState<NotificationPermission | 'unsupported' | 'insecure'>(() => {
+    if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
+    if (!window.isSecureContext) return 'insecure';
+    return Notification.permission;
+  });
 
   const load = useCallback(async () => {
     try {
@@ -185,6 +191,25 @@ function NotificationBell() {
       if (event.type === 'notification:new' && event.payload?.notification) {
         const notification = event.payload.notification as SiteNotification;
         setItems((previous) => [notification, ...previous.filter((item) => item.id !== notification.id)].slice(0, 100));
+
+        const activeChatPath = notification.reference_id ? `/chat/${notification.reference_id}` : '';
+        const alreadyReadingChat = document.visibilityState === 'visible' && location.pathname === activeChatPath;
+        if (notification.type === 'chat_message' && desktopPermission === 'granted' && !alreadyReadingChat) {
+          try {
+            const desktopNotification = new Notification(notification.title, {
+              body: notification.body,
+              icon: '/logo.png',
+              tag: notification.reference_id ? `chat-${notification.reference_id}` : notification.id,
+            });
+            desktopNotification.onclick = () => {
+              window.focus();
+              if (notification.reference_id) navigate(`/chat/${notification.reference_id}`);
+              desktopNotification.close();
+            };
+          } catch {
+            // Browser notification failures should not affect in-site notifications.
+          }
+        }
       } else if (event.type === 'notification:chat_read' && event.payload?.referenceId) {
         const chatId = String(event.payload.referenceId);
         setItems((previous) => previous.map((item) => item.type === 'chat_message' && item.reference_id === chatId
@@ -196,7 +221,23 @@ function NotificationBell() {
       window.clearInterval(timer);
       remove();
     };
-  }, [load]);
+  }, [desktopPermission, load, location.pathname, navigate]);
+
+  async function enableDesktopNotifications() {
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      setDesktopPermission('unsupported');
+      return;
+    }
+    if (!window.isSecureContext) {
+      setDesktopPermission('insecure');
+      return;
+    }
+    try {
+      setDesktopPermission(await Notification.requestPermission());
+    } catch {
+      setDesktopPermission(Notification.permission);
+    }
+  }
 
   async function openNotification(item: SiteNotification) {
     if (!item.read_at) {
@@ -228,6 +269,23 @@ function NotificationBell() {
             <p className="font-display font-bold text-sm">Notifications</p>
             <button type="button" onClick={() => setOpen(false)} className="p-1 rounded-lg text-white/40 hover:text-white" aria-label="Close notifications"><X size={14} /></button>
           </div>
+          {desktopPermission === 'default' && (
+            <div className="px-4 py-3 border-b border-white/5 bg-primary/[0.06]">
+              <p className="text-xs text-white/70">Get Chrome alerts when a new message arrives.</p>
+              <button type="button" onClick={() => void enableDesktopNotifications()} className="mt-2 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:brightness-110 transition">
+                Enable desktop notifications
+              </button>
+            </div>
+          )}
+          {desktopPermission === 'denied' && (
+            <p className="px-4 py-3 border-b border-white/5 text-xs text-white/55">Chrome is blocking notifications for this site. Allow them in the site settings next to the address bar.</p>
+          )}
+          {desktopPermission === 'insecure' && (
+            <p className="px-4 py-3 border-b border-white/5 text-xs text-white/55">Desktop notifications need a secure HTTPS connection.</p>
+          )}
+          {desktopPermission === 'unsupported' && (
+            <p className="px-4 py-3 border-b border-white/5 text-xs text-white/55">This browser does not support desktop notifications.</p>
+          )}
           {items.length === 0 ? (
             <p className="px-4 py-7 text-center text-xs text-white/45">You’re all caught up.</p>
           ) : items.slice(0, 40).map((item) => (
