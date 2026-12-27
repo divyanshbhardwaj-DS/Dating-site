@@ -66,7 +66,7 @@ export default function Privacy() {
             'We do not sell your personal information. We share it only with:',
           ],
           bullets: [
-            'infrastructure and service providers that run the Platform for us — cloud hosting, our MongoDB database provider, Supabase Storage for uploaded media, real-time messaging infrastructure and Resend for configured payment emails;',
+            'infrastructure and service providers that run the Platform for us — cloud hosting, our MongoDB database provider, Supabase Storage for uploaded media, real-time messaging infrastructure and email delivery providers (such as Brevo or Resend) for configured notification emails;',
             'our payment administrators, who can view payment screenshots and related order details to verify payments;',
             'your UPI app and bank, which you choose to pay with — they receive the payment details needed to complete your transfer and provide the transaction reference (UTR) that we later match against our bank statement;',
             'authorities or other parties where we are legally required to disclose information, or where needed to protect the rights, safety or property of our members or the public;',

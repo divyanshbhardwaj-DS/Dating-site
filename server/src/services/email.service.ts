@@ -4,34 +4,70 @@ interface EmailInput {
   html: string;
 }
 
-/** Send transactional notices through Resend when the server is configured. */
+function parseSender(from: string): { name: string; email: string } {
+  const match = from.match(/^\s*(.*?)\s*<([^>]+)>\s*$/);
+  if (match) {
+    return {
+      name: match[1].replace(/^"|"$/g, '').trim() || 'Mingloo',
+      email: match[2].trim(),
+    };
+  }
+  return { name: 'Mingloo', email: from.trim() };
+}
+
+async function sendViaBrevo(input: EmailInput, apiKey: string, from: string): Promise<boolean> {
+  const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: { 'api-key': apiKey, 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({
+      sender: parseSender(from),
+      to: [{ email: input.to }],
+      subject: input.subject,
+      htmlContent: input.html,
+    }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) {
+    console.error('[EMAIL] Brevo rejected a message:', response.status, (await response.text()).slice(0, 300));
+    return false;
+  }
+  return true;
+}
+
+async function sendViaResend(input: EmailInput, apiKey: string, from: string): Promise<boolean> {
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from, to: [input.to], subject: input.subject, html: input.html }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) {
+    console.error('[EMAIL] Resend rejected a message:', response.status, (await response.text()).slice(0, 300));
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Send transactional notices through a free email provider.
+ * BREVO_API_KEY wins (free 300/day, only a verified sender email needed);
+ * otherwise RESEND_API_KEY is used when configured.
+ */
 export async function sendEmail(input: EmailInput): Promise<boolean> {
-  const apiKey = String(process.env.RESEND_API_KEY || '').trim();
+  const brevoKey = String(process.env.BREVO_API_KEY || '').trim();
+  const resendKey = String(process.env.RESEND_API_KEY || '').trim();
   const from = String(process.env.EMAIL_FROM || '').trim();
-  if (!apiKey || !from || !input.to.trim()) {
-    console.warn('[EMAIL] Not sent: configure RESEND_API_KEY, EMAIL_FROM, and the recipient email.');
+  if ((!brevoKey && !resendKey) || !from || !input.to.trim()) {
+    console.warn('[EMAIL] Not sent: configure BREVO_API_KEY (recommended, free) or RESEND_API_KEY, EMAIL_FROM, and the recipient email.');
     return false;
   }
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 10_000);
   try {
-    const response = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from, to: [input.to], subject: input.subject, html: input.html }),
-      signal: controller.signal,
-    });
-    if (!response.ok) {
-      console.error('[EMAIL] Resend rejected a message:', response.status, (await response.text()).slice(0, 300));
-      return false;
-    }
-    return true;
+    if (brevoKey) return await sendViaBrevo(input, brevoKey, from);
+    return await sendViaResend(input, resendKey, from);
   } catch (error: any) {
     console.error('[EMAIL] Delivery failed:', error?.message || error);
     return false;
-  } finally {
-    clearTimeout(timeout);
   }
 }
 

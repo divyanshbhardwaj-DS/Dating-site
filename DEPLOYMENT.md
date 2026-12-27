@@ -80,7 +80,7 @@ Free-tier notes: 1 GB Storage, 50 MB max object size (the app caps videos at 50 
 
    Optional (defaults shown in `.env.example`): `JWT_EXPIRES_IN=7d`, `BCRYPT_ROUNDS=12`, `SUPABASE_SIGNED_UPLOAD_EXPIRES_SECONDS=600`, `SUPABASE_SIGNED_DOWNLOAD_EXPIRES_SECONDS=3600`, `SUPABASE_FREE_TIER_LIMIT_BYTES=1073741824`, `USER_STORAGE_LIMIT_BYTES=536870912`, `MAX_*_MB`, `SIGNUP_BONUS_COINS=100`, `TRUST_PROXY=1`, `CORS_ORIGIN` (extra origins), `ADMIN_ID` / `ADMIN_PASSWORD` (separate admin panel login for `/admin`, server-only), `ADMIN_SESSION_HOURS=12` (admin session lifetime), `PAYMENT_ORDER_TTL_MINUTES=30` (pending UPI order lifetime).
 
-   Payment review and chat notification emails use Resend. Add `RESEND_API_KEY`, `EMAIL_FROM` (a sender on your verified Resend domain), and `ADMIN_NOTIFICATION_EMAIL` (optional when `ADMIN_ID` is an email address) to the **backend service** environment. The in-site payment and chat notifications do not depend on email configuration.
+   Payment review and chat notification emails use Brevo (free 300/day; recommended) or Resend. Add `BREVO_API_KEY`, `EMAIL_FROM` (a sender email verified in Brevo), and `ADMIN_NOTIFICATION_EMAIL` (optional when `ADMIN_ID` is an email address) to the **backend service** environment. Resend is also supported via `RESEND_API_KEY` instead of `BREVO_API_KEY`. The in-site payment and chat notifications do not depend on email configuration.
 
    Do **not** set `PORT` — Render injects it. Startup fails fast with a clear error if any production-required variable is missing or `JWT_SECRET` is shorter than 32 characters.
 
