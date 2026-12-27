@@ -149,7 +149,7 @@ export default function Wallet() {
       setSuccess(`${formatCoins(order.coins)} coins were credited after payment verification.`);
       void loadWallet();
     } else if (order.status === 'provisional') {
-      setSuccess(`${formatCoins(order.coins)} coins were added provisionally. An admin will check the screenshot.`);
+      setSuccess(`${formatCoins(order.coins)} coins${order.interval !== 'one_time' ? ' and your subscription were' : ' were'} added provisionally. An admin will check the screenshot.`);
       void loadWallet();
     }
   }

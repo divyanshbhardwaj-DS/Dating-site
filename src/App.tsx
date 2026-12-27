@@ -225,11 +225,11 @@ function NotificationBell() {
         aria-expanded={open}
       >
         <Bell size={16} />
-        {unread > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-primary text-[9px] leading-4 text-center font-bold text-white">{unread > 99 ? '99+' : unread}</span>}
+        {unread > 0 && <span className="on-brand absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-primary text-[9px] leading-4 text-center font-bold text-white">{unread > 99 ? '99+' : unread}</span>}
       </button>
       {open && (
-        <div className="absolute z-[90] right-0 top-full mt-2 w-[min(22rem,calc(100vw-1rem))] max-h-[min(70vh,28rem)] overflow-y-auto rounded-2xl border border-white/10 bg-[#17121d] shadow-2xl">
-          <div className="sticky top-0 z-10 flex items-center justify-between px-4 py-3 border-b border-white/10 bg-[#17121d]">
+        <div className="absolute z-[90] right-0 top-full mt-2 w-[min(22rem,calc(100vw-1rem))] max-h-[min(70vh,28rem)] overflow-y-auto rounded-2xl border border-white/10 bg-surface-dark shadow-2xl">
+          <div className="sticky top-0 z-10 flex items-center justify-between px-4 py-3 border-b border-white/10 bg-surface-dark">
             <p className="font-display font-bold text-sm">Notifications</p>
             <button type="button" onClick={() => setOpen(false)} className="p-1 rounded-lg text-white/40 hover:text-white" aria-label="Close notifications"><X size={14} /></button>
           </div>

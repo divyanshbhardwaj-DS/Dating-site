@@ -13,11 +13,14 @@ export async function sendEmail(input: EmailInput): Promise<boolean> {
     return false;
   }
 
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10_000);
   try {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ from, to: [input.to], subject: input.subject, html: input.html }),
+      signal: controller.signal,
     });
     if (!response.ok) {
       console.error('[EMAIL] Resend rejected a message:', response.status, (await response.text()).slice(0, 300));
@@ -27,6 +30,8 @@ export async function sendEmail(input: EmailInput): Promise<boolean> {
   } catch (error: any) {
     console.error('[EMAIL] Delivery failed:', error?.message || error);
     return false;
+  } finally {
+    clearTimeout(timeout);
   }
 }
 
@@ -34,6 +39,18 @@ function escapeHtml(value: unknown): string {
   return String(value ?? '').replace(/[&<>"']/g, (char) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   })[char] || char);
+}
+
+function clientBaseUrl(): string {
+  return String(process.env.CLIENT_URL || '').split(',')[0].trim().replace(/\/$/, '');
+}
+
+/** ADMIN_NOTIFICATION_EMAIL wins; otherwise fall back to an email-shaped ADMIN_ID. */
+function adminNotificationAddress(): string {
+  const explicit = String(process.env.ADMIN_NOTIFICATION_EMAIL || '').trim();
+  if (explicit) return explicit;
+  const adminId = String(process.env.ADMIN_ID || '').trim();
+  return adminId.includes('@') ? adminId : '';
 }
 
 export async function emailAdminPaymentProof(input: {
@@ -44,13 +61,30 @@ export async function emailAdminPaymentProof(input: {
   amount: string;
   coins: number;
 }) {
-  const to = String(process.env.ADMIN_NOTIFICATION_EMAIL || '').trim();
-  const clientUrl = String(process.env.CLIENT_URL || '').split(',')[0].trim().replace(/\/$/, '');
-  const adminLink = clientUrl ? `${clientUrl}/admin` : '/admin';
+  const to = adminNotificationAddress();
+  const base = clientBaseUrl();
+  const adminLink = base ? `${base}/admin` : '/admin';
   return sendEmail({
     to,
     subject: `Payment screenshot needs review: ${input.orderRef}`,
     html: `<p>A user submitted a payment screenshot. The order needs bank reconciliation, and its provisional coin credit is being processed.</p><ul><li>User: ${escapeHtml(input.userName)} (${escapeHtml(input.userEmail)})</li><li>Order: ${escapeHtml(input.orderRef)}</li><li>Package: ${escapeHtml(input.planName)} (${escapeHtml(input.coins)} coins)</li><li>Amount: ${escapeHtml(input.amount)}</li></ul><p><a href="${escapeHtml(adminLink)}">Open the admin payment review queue</a></p>`,
+  });
+}
+
+export async function emailChatMessage(input: {
+  to: string;
+  recipientName: string;
+  senderName: string;
+  preview: string;
+  chatId: string;
+}) {
+  const base = clientBaseUrl();
+  const chatUrl = base ? `${base}/chat/${encodeURIComponent(input.chatId)}` : '';
+  const preview = String(input.preview || 'Sent you a message').slice(0, 500);
+  return sendEmail({
+    to: input.to,
+    subject: `New message from ${input.senderName} on Mingloo`,
+    html: `<p>Hello ${escapeHtml(input.recipientName || 'there')},</p><p><strong>${escapeHtml(input.senderName)}</strong> sent you a new message on Mingloo:</p><blockquote>${escapeHtml(preview)}</blockquote>${chatUrl ? `<p><a href="${escapeHtml(chatUrl)}">Open the chat and reply</a></p>` : ''}<p>You can also reply from the Chats page in the app.</p>`,
   });
 }
 
@@ -61,11 +95,12 @@ export async function emailPaymentReversal(input: {
   amount: string;
   coins: number;
   reason: string;
+  subscriptionCancelled?: boolean;
 }) {
   return sendEmail({
     to: input.to,
     subject: `Payment rejected and coins reversed: ${input.orderRef}`,
-    html: `<p>Hello ${escapeHtml(input.userName)},</p><p>We could not match your submitted payment proof to a received payment. The provisional ${escapeHtml(input.coins)}-coin credit for order <strong>${escapeHtml(input.orderRef)}</strong> has been reversed.</p><p>Order amount: ${escapeHtml(input.amount)}<br>Reason: ${escapeHtml(input.reason)}</p><p>If you completed the payment, contact support with your UTR and order reference.</p>`,
+    html: `<p>Hello ${escapeHtml(input.userName)},</p><p>We could not match your submitted payment proof to a received payment. The provisional ${escapeHtml(input.coins)}-coin credit for order <strong>${escapeHtml(input.orderRef)}</strong> has been reversed.${input.subscriptionCancelled ? ' Any subscription started by this payment has also been cancelled.' : ''}</p><p>Order amount: ${escapeHtml(input.amount)}<br>Reason: ${escapeHtml(input.reason)}</p><p>If you completed the payment, contact support with your UTR and order reference.</p>`,
   });
 }
 

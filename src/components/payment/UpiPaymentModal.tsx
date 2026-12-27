@@ -180,7 +180,7 @@ export default function UpiPaymentModal({ order, onClose, onOrderChange, onSubmi
           <div className="mt-4 px-4 py-3 rounded-xl bg-violet-500/10 border border-violet-400/30 text-sm text-violet-100 flex items-start gap-2">
             <ShieldCheck size={16} className="mt-0.5 shrink-0" />
             <span>
-              {formatCoins(order.coins)} coins are in your wallet provisionally. An admin is checking your screenshot against the bank payment. If no matching payment is found, these coins may be reversed.
+              {formatCoins(order.coins)} coins were added to your wallet provisionally{order.interval !== 'one_time' ? ` and your ${order.plan_name} plan is active provisionally` : ''}. An admin is checking your screenshot against the bank payment. If no matching payment is found, these coins{order.interval !== 'one_time' ? ' and the subscription' : ''} will be reversed.
             </span>
           </div>
         )}
@@ -188,7 +188,7 @@ export default function UpiPaymentModal({ order, onClose, onOrderChange, onSubmi
           <div className="mt-4 px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/30 text-sm text-red-200 flex items-start gap-2">
             <AlertTriangle size={16} className="mt-0.5 shrink-0" />
             <span>
-              This order was rejected{order.reject_reason ? `: ${order.reject_reason}` : '.'}{order.reversed_at ? ` The provisional ${formatCoins(order.coins)}-coin credit was reversed.` : ' No coins were credited.'}
+              This order was rejected{order.reject_reason ? `: ${order.reject_reason}` : '.'}{order.reversed_at ? ` The provisional ${formatCoins(order.coins)}-coin credit${order.interval !== 'one_time' ? ' and subscription were' : ' was'} reversed.` : ' No coins were credited.'}
               Create a new order to pay again.
             </span>
           </div>

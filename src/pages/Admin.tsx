@@ -1161,15 +1161,20 @@ function OrdersPanel() {
             : 'Coins credited successfully.',
         });
       } else {
-        const reason =
-          window.prompt('Reason for rejecting this payment (shown to the user):', order.reject_reason || 'Amount not received / mismatch') ||
-          '';
+        const provisional = order.status === 'provisional';
+        const reason = window.prompt(
+          provisional
+            ? 'Cancel this payment, remove the provisional coins and cancel its subscription? Enter the reason shown to the user:'
+            : 'Reason for rejecting this payment (shown to the user):',
+          order.reject_reason || 'Amount not received / mismatch'
+        );
+        if (reason === null) return;
         const res = await ApiClient.rejectPaymentOrder(order.id, reason);
         setOrders((prev) => prev.map((item) => (item.id === order.id ? res.order : item)));
         setMessage({
           kind: 'ok',
           text: order.status === 'provisional' || (order.status === 'rejected' && Boolean(order.proof_media_id) && !order.reversed_at)
-            ? `${order.order_ref} rejected and its provisional coin credit was reversed.`
+            ? `${order.order_ref} cancelled; its provisional coins were reversed${order.interval !== 'one_time' ? ' and its subscription was cancelled' : ''}.`
             : `${order.order_ref} rejected.`,
         });
       }
@@ -1444,6 +1449,7 @@ function OrderActions({
       : 'px-2.5 py-1.5 rounded-lg text-[11px]';
   const showVerify = order.status === 'pending' || order.status === 'expired' || order.status === 'provisional';
   const showReject = order.status === 'pending' || order.status === 'provisional';
+  const provisional = order.status === 'provisional';
   const showRetryReversal = order.status === 'rejected' && Boolean(order.proof_media_id) && Boolean(order.credited_at) && !order.reversed_at;
   const showRetry = order.status === 'provisional' || (order.status === 'verified' && !order.credited_at);
   return (
@@ -1455,7 +1461,7 @@ function OrderActions({
             disabled={busy}
             className={`${base} bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 font-semibold hover:bg-emerald-500/25 disabled:opacity-50 transition`}
           >
-            Verify
+            {provisional ? 'Confirm payment' : 'Verify'}
           </button>
           {showReject && (
             <button
@@ -1463,7 +1469,7 @@ function OrderActions({
               disabled={busy}
               className={`${base} bg-red-500/15 border border-red-500/30 text-red-200 font-semibold hover:bg-red-500/25 disabled:opacity-50 transition`}
             >
-              Reject
+              {provisional ? 'Cancel & reverse' : 'Reject'}
             </button>
           )}
         </>

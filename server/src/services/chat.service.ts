@@ -5,6 +5,7 @@ import { MediaModel } from '../models/Media.js';
 import { MessageModel, type MessageTypeValue } from '../models/Message.js';
 import { UserModel } from '../models/User.js';
 import { createNotification, markChatNotificationsRead } from './notification.service.js';
+import { emailChatMessage } from './email.service.js';
 import { emitToChat, emitToUser, syncChatRoomMembership } from '../sockets/io.js';
 import { isObjectIdString } from '../utils/ids.js';
 import { signMediaDownload } from './media.service.js';
@@ -147,31 +148,55 @@ async function broadcastNewMessage(chat: ChatRecord, serializedMessage: any) {
   const ids = participantIds(chat);
   await syncChatRoomMembership(chatId, ids);
 
-  for (const participantId of ids) {
-    if (participantId === serializedMessage.sender_id) continue;
-    const sender = await UserModel.findById(serializedMessage.sender_id).select('name').lean();
-    const senderName = String(sender?.name || 'Someone');
-    const body = serializedMessage.type === 'text'
-      ? String(serializedMessage.content || 'Sent you a message').slice(0, 450)
-      : serializedMessage.type === 'gift'
-        ? `Sent you ${serializedMessage.gift_name || 'a gift'}`
-        : `Sent you ${serializedMessage.type === 'file' ? 'an attachment' : `a ${serializedMessage.type}`}`;
-    await createNotification({
-      recipientType: 'user',
-      recipientId: participantId,
-      type: 'chat_message',
-      title: `New message from ${senderName}`,
-      body,
-      referenceId: chatId,
-    }).catch((error: any) => {
-      console.error('[NOTIFICATION] Could not persist chat notification:', error?.message || error);
-    });
-  }
-
   emitToChat(chatId, 'message:new', {
     conversationId: chatId,
     message: serializedMessage,
   });
+
+  const recipientIds = ids.filter((id) => id !== serializedMessage.sender_id);
+  if (recipientIds.length === 0) return;
+
+  const sender = await UserModel.findById(serializedMessage.sender_id).select('name').lean();
+  const senderName = String(sender?.name || 'Someone');
+  const body = serializedMessage.type === 'text'
+    ? String(serializedMessage.content || 'Sent you a message').slice(0, 450)
+    : serializedMessage.type === 'gift'
+      ? `Sent you ${serializedMessage.gift_name || 'a gift'} ${serializedMessage.gift_emoji || ''}`.trim()
+      : `Sent you ${serializedMessage.type === 'file' ? 'an attachment' : `a ${serializedMessage.type}`}`;
+
+  const recipients = await UserModel.find({ _id: { $in: recipientIds } })
+    .select('name email')
+    .lean();
+  const recipientById = new Map(recipients.map((user: any) => [String(user._id), user]));
+
+  await Promise.allSettled(
+    recipientIds.map(async (participantId) => {
+      await createNotification({
+        recipientType: 'user',
+        recipientId: participantId,
+        type: 'chat_message',
+        title: `New message from ${senderName}`,
+        body,
+        referenceId: chatId,
+      }).catch((error: any) => {
+        console.error('[NOTIFICATION] Could not persist chat notification:', error?.message || error);
+      });
+
+      const recipient = recipientById.get(participantId);
+      const email = String(recipient?.email || '').trim();
+      if (!email) return;
+      // Do not hold up the chat message response on an email provider call.
+      void emailChatMessage({
+        to: email,
+        recipientName: String(recipient?.name || 'there'),
+        senderName,
+        preview: body,
+        chatId,
+      }).catch((error: any) => {
+        console.error('[EMAIL] Could not send chat notification email:', error?.message || error);
+      });
+    })
+  );
 }
 
 export async function getMessagesForChat(chatId: string, userId: string) {

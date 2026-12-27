@@ -500,7 +500,7 @@ export async function submitPaymentProof(
     type: 'payment_provisional',
     title: credit.credited || credit.alreadyCredited ? 'Provisional coins added' : 'Payment screenshot submitted',
     body: credit.credited || credit.alreadyCredited
-      ? `${order.coins} coins were added provisionally. An admin will check your screenshot against the bank payment.`
+      ? `${order.coins} coins were added provisionally${order.interval !== 'one_time' ? ` and your ${order.planName} plan is active provisionally` : ''}. An admin will check your screenshot against the bank payment.`
       : `Your screenshot for ${order.orderRef} was received. Provisional coin credit is processing; an admin will check the bank payment.`,
     referenceId: String(order._id),
   }).catch((error: any) => console.error('[NOTIFICATION] Could not persist payment notice:', error?.message || error));
@@ -620,7 +620,8 @@ async function performCredit(
     }
   }
 
-  await ensureWallet(userId);
+  // The caller ensures the wallet exists outside any transaction. Writing it
+  // here with the transaction session below keeps the credit atomic.
   let wallet = await WalletModel.findOneAndUpdate(
     { userId: order.userId, paymentCreditRefs: { $ne: order.orderRef } },
     { $inc: { balance: coins }, $addToSet: { paymentCreditRefs: order.orderRef } },
@@ -657,7 +658,10 @@ async function performCredit(
   );
 
   let subscription: Record<string, unknown> | null = null;
-  if (!opts.provisional && order.interval !== 'one_time') {
+  // Provisional screenshot credits activate the plan right away too; an admin
+  // rejection reverses both the coins and this subscription if the payment is
+  // not found in the bank account.
+  if (order.interval !== 'one_time') {
     let sub: any = await SubscriptionModel.findOne({ paymentOrderRef: order.orderRef }).session(session || null).lean();
     if (!sub) {
       const periodMs = order.interval === 'weekly' ? 7 * 86_400_000 : 30 * 86_400_000;
@@ -678,13 +682,14 @@ async function performCredit(
         sub = created[0]?.toObject() ?? null;
       } catch (error: any) {
         if (error?.code !== 11000) throw error;
-        sub = await SubscriptionModel.findOne({ paymentOrderRef: order.orderRef }).session(session || null);
+        sub = await SubscriptionModel.findOne({ paymentOrderRef: order.orderRef }).session(session || null).lean();
       }
     }
-    subscription = sub
+    const subRecord = sub && typeof sub.toObject === 'function' ? sub.toObject() : sub;
+    subscription = subRecord
       ? plan
-        ? serializeSubscription(sub.toObject(), plan)
-        : serializeSubscription(sub.toObject())
+        ? serializeSubscription(subRecord, plan)
+        : serializeSubscription(subRecord)
       : null;
   }
 
@@ -935,13 +940,13 @@ export async function adminRejectOrder(orderId: string, adminId: string, reason:
   const user = await UserModel.findById(order.userId).select('name email').lean();
   const title = provisional ? 'Provisional coins reversed' : 'Payment order rejected';
   const body = provisional
-    ? `${order.coins} provisional coins for ${order.orderRef} were removed. Reason: ${cleanReason}`
+    ? `${order.coins} provisional coins for ${order.orderRef} were removed${order.interval !== 'one_time' ? ' and its subscription was cancelled' : ''}. Reason: ${cleanReason}`
     : `Payment order ${order.orderRef} was rejected. Reason: ${cleanReason}`;
   await Promise.allSettled([
     createNotification({ recipientType: 'user', recipientId: String(order.userId), type: provisional ? 'payment_reversed' : 'payment_rejected', title, body, referenceId: String(order._id) }),
     user?.email
       ? provisional
-        ? emailPaymentReversal({ to: String(user.email), userName: String(user.name || 'there'), orderRef: String(order.orderRef), amount: formatInr(Number(order.amountCents)), coins: Number(order.coins), reason: cleanReason })
+        ? emailPaymentReversal({ to: String(user.email), userName: String(user.name || 'there'), orderRef: String(order.orderRef), amount: formatInr(Number(order.amountCents)), coins: Number(order.coins), reason: cleanReason, subscriptionCancelled: order.interval !== 'one_time' })
         : emailPaymentDecision({ to: String(user.email), userName: String(user.name || 'there'), orderRef: String(order.orderRef), status: 'rejected', reason: cleanReason })
       : Promise.resolve(false),
   ]);
@@ -1006,6 +1011,7 @@ export async function adminRetryCredit(orderId: string, adminId: string) {
     throw new AppError(409, 'CREDIT_IN_PROGRESS', 'A credit retry for this order is already running.');
   }
 
+  await ensureWallet(String(order.userId));
   const credit = await performCredit(order, plan, adminId, { claim: false, provisional: order.status === 'provisional' });
   const fresh = await PaymentOrderModel.findById(order._id).lean();
   if (credit.credited) emitCreditEvents(String(order.userId), credit, order.status === 'provisional' ? 'payment_provisional' : 'payment_verified');
