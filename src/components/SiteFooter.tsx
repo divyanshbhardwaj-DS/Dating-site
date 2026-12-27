@@ -9,7 +9,7 @@ import {
   SUPPORT_EMAIL,
 } from '../lib/site';
 
-export default function SiteFooter({ compact = false }: { compact?: boolean }) {
+export default function SiteFooter({ compact = false, showPolicies = true }: { compact?: boolean; showPolicies?: boolean }) {
   const year = new Date().getFullYear();
 
   if (compact) {
@@ -27,17 +27,19 @@ export default function SiteFooter({ compact = false }: { compact?: boolean }) {
             </span>
           </span>
 
-          <nav className="flex flex-wrap items-center gap-x-3 gap-y-0.5" aria-label="Policy links">
-            {POLICY_LINKS.map((link) => (
-              <Link
-                key={link.to}
-                to={link.to}
-                className="text-primary/85 hover:text-primary hover:underline"
-              >
-                {link.shortLabel}
-              </Link>
-            ))}
-          </nav>
+          {showPolicies && (
+            <nav className="flex flex-wrap items-center gap-x-3 gap-y-0.5" aria-label="Policy links">
+              {POLICY_LINKS.map((link) => (
+                <Link
+                  key={link.to}
+                  to={link.to}
+                  className="text-primary/85 hover:text-primary hover:underline"
+                >
+                  {link.shortLabel}
+                </Link>
+              ))}
+            </nav>
+          )}
 
           <a
             href={`mailto:${SUPPORT_EMAIL}`}
@@ -53,7 +55,7 @@ export default function SiteFooter({ compact = false }: { compact?: boolean }) {
 
   return (
     <footer className="relative z-10 w-full border-t border-white/10 bg-surface-dark/40 px-4 sm:px-6 py-8 text-sm text-white/50">
-      <div className="max-w-6xl mx-auto grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
+      <div className={`max-w-6xl mx-auto grid gap-8 sm:grid-cols-2 ${showPolicies ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>
         <div>
           <div className="flex items-center gap-2">
             <LogoMark className="h-8 w-8" />
@@ -65,21 +67,23 @@ export default function SiteFooter({ compact = false }: { compact?: boolean }) {
           </p>
         </div>
 
-        <div>
-          <p className="font-display font-semibold text-sm text-white/80">Policies &amp; support</p>
-          <ul className="mt-3 space-y-2 text-xs">
-            {POLICY_LINKS.map((link) => (
-              <li key={link.to}>
-                <Link
-                  to={link.to}
-                  className="text-white/55 hover:text-primary hover:underline transition"
-                >
-                  {link.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
+        {showPolicies && (
+          <div>
+            <p className="font-display font-semibold text-sm text-white/80">Policies &amp; support</p>
+            <ul className="mt-3 space-y-2 text-xs">
+              {POLICY_LINKS.map((link) => (
+                <li key={link.to}>
+                  <Link
+                    to={link.to}
+                    className="text-white/55 hover:text-primary hover:underline transition"
+                  >
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         <div>
           <p className="font-display font-semibold text-sm text-white/80">Contact us</p>

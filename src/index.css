@@ -329,6 +329,16 @@ h1, h2, h3, h4, h5, h6 {
     background: var(--input-bg-focus);
     box-shadow: 0 0 20px color-mix(in oklab, var(--brand-primary) 25%, transparent);
   }
+
+  .chat-wallpaper {
+    --chat-doodle: color-mix(in srgb, rgb(var(--ink-rgb)) 6%, transparent);
+    background-color: var(--app-surface);
+    background-image:
+      radial-gradient(ellipse 18px 13px at 22px 21px, transparent 60%, var(--chat-doodle) 63% 68%, transparent 72%),
+      radial-gradient(circle at 76px 62px, transparent 9px, var(--chat-doodle) 10px 11px, transparent 12px),
+      radial-gradient(circle at 53px 43px, color-mix(in srgb, var(--brand-primary) 9%, transparent) 0 2px, transparent 3px);
+    background-size: 104px 92px, 128px 112px, 76px 68px;
+  }
 }
 
 /* Gradient Text Utilities */

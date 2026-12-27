@@ -59,6 +59,9 @@ function AppShell({ children }: { children: React.ReactNode }) {
   const onWallet = location.pathname.startsWith('/wallet');
   const onAdmin = location.pathname.startsWith('/admin');
   const onProfile = location.pathname.startsWith('/profile');
+  const navItemClass = (active: boolean) => `flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-[10px] font-medium transition ${
+    active ? 'bg-primary/20 text-white' : 'text-white/50 hover:bg-white/5 hover:text-white'
+  }`;
 
   return (
     <div className="h-[100dvh] w-full bg-bg-luxury text-white flex flex-col overflow-hidden font-sans">
@@ -68,53 +71,6 @@ function AppShell({ children }: { children: React.ReactNode }) {
             <LogoMark className="h-7 w-7 sm:h-8 sm:w-8" />
             <span className="font-display font-bold gradient-text hidden md:inline">Mingloo</span>
           </Link>
-
-          <nav className="flex items-center gap-0.5 sm:gap-1 ml-0.5 sm:ml-4 shrink-0">
-            <Link
-              to="/home"
-              title="Discover"
-              aria-label="Discover"
-              className={`flex items-center gap-1.5 px-1.5 sm:px-3 py-1.5 rounded-xl text-sm transition ${
-                onHome ? 'bg-primary/20 text-white' : 'text-white/55 hover:text-white hover:bg-white/5'
-              }`}
-            >
-              <Compass size={15} className="shrink-0" />
-              <span className="hidden md:inline">Discover</span>
-            </Link>
-            <Link
-              to="/chat"
-              title="Chat"
-              aria-label="Chat"
-              className={`flex items-center gap-1.5 px-1.5 sm:px-3 py-1.5 rounded-xl text-sm transition ${
-                onChat ? 'bg-primary/20 text-white' : 'text-white/55 hover:text-white hover:bg-white/5'
-              }`}
-            >
-              <MessageCircle size={15} className="shrink-0" />
-              <span className="hidden md:inline">Chat</span>
-            </Link>
-            <Link
-              to="/wallet"
-              title="Wallet"
-              aria-label="Wallet"
-              className={`flex items-center gap-1.5 px-1.5 sm:px-3 py-1.5 rounded-xl text-sm transition ${
-                onWallet ? 'bg-primary/20 text-white' : 'text-white/55 hover:text-white hover:bg-white/5'
-              }`}
-            >
-              <Wallet size={15} className="shrink-0" />
-              <span className="hidden md:inline">Wallet</span>
-            </Link>
-            <Link
-              to="/admin"
-              className={`hidden min-[380px]:flex items-center gap-1.5 px-1.5 sm:px-3 py-1.5 rounded-xl text-sm transition ${
-                onAdmin ? 'bg-primary/20 text-white' : 'text-white/55 hover:text-white hover:bg-white/5'
-              }`}
-              title="Admin panel"
-              aria-label="Admin panel"
-            >
-              <ShieldCheck size={15} className="shrink-0" />
-              <span className="hidden md:inline">Admin</span>
-            </Link>
-          </nav>
 
           <div className="flex-1 min-w-0" />
 
@@ -159,7 +115,28 @@ function AppShell({ children }: { children: React.ReactNode }) {
 
       <main className="flex-1 min-h-0 w-full min-w-0 overflow-y-auto">{children}</main>
 
-      <SiteFooter compact />
+      <SiteFooter compact showPolicies={onHome} />
+
+      <nav className="shrink-0 border-t border-white/10 bg-surface-dark/90 px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur-xl" aria-label="Primary navigation">
+        <div className="mx-auto flex w-full max-w-xl items-center justify-around gap-1">
+          <Link to="/home" title="Discover" aria-label="Discover" aria-current={onHome ? 'page' : undefined} className={navItemClass(onHome)}>
+            <Compass size={18} />
+            <span>Discover</span>
+          </Link>
+          <Link to="/chat" title="Chat" aria-label="Chat" aria-current={onChat ? 'page' : undefined} className={navItemClass(onChat)}>
+            <MessageCircle size={18} />
+            <span>Chat</span>
+          </Link>
+          <Link to="/wallet" title="Wallet" aria-label="Wallet" aria-current={onWallet ? 'page' : undefined} className={navItemClass(onWallet)}>
+            <Wallet size={18} />
+            <span>Wallet</span>
+          </Link>
+          <Link to="/admin" title="Admin panel" aria-label="Admin panel" aria-current={onAdmin ? 'page' : undefined} className={navItemClass(onAdmin)}>
+            <ShieldCheck size={18} />
+            <span>Admin</span>
+          </Link>
+        </div>
+      </nav>
     </div>
   );
 }

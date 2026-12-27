@@ -832,7 +832,7 @@ export default function Chat() {
                 )}
 
                 {/* Messages */}
-                <div className="flex-1 overflow-y-auto p-4 space-y-3 min-h-0">
+                <div className="chat-wallpaper flex-1 overflow-y-auto p-4 space-y-3 min-h-0">
                   {loadingMessages ? (
                     <div className="flex h-full flex-col items-center justify-center gap-3 py-10">
                       <div className="w-8 h-8 rounded-full border-2 border-white/10 border-t-primary animate-spin" />

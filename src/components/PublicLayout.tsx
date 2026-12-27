@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import LogoMark from './LogoMark';
 import SiteFooter from './SiteFooter';
 import ThemeToggle from './ThemeToggle';
@@ -8,6 +8,8 @@ import ThemeToggle from './ThemeToggle';
  * minimal header, scrollable content, and the full site footer.
  */
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
+  const location = useLocation();
+  const showPolicies = location.pathname === '/';
   return (
     <div className="min-h-[100dvh] w-full bg-bg-luxury text-white flex flex-col relative overflow-hidden">
       <div className="pointer-events-none absolute -top-40 -left-32 w-[520px] h-[520px] rounded-full bg-primary/25 blur-[140px]" />
@@ -38,7 +40,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
 
       <main className="relative z-10 flex-1 w-full">{children}</main>
 
-      <SiteFooter />
+      <SiteFooter showPolicies={showPolicies} />
     </div>
   );
 }
