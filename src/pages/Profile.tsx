@@ -12,6 +12,7 @@ import {
   Layers,
   Link2,
   Loader2,
+  LogOut,
   MapPin,
   MessageCircle,
   MoreHorizontal,
@@ -20,6 +21,7 @@ import {
   Plus,
   RefreshCw,
   ShieldCheck,
+  Trash2,
   UserCheck,
   UserPlus,
   UserRound,
@@ -97,7 +99,7 @@ export default function Profile() {
   const { userId = '' } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { profile: me } = useAuth();
+  const { profile: me, logout, deleteAccount } = useAuth();
 
   const [user, setUser] = useState<PublicUser | null>(null);
   const [loading, setLoading] = useState(true);
@@ -112,6 +114,9 @@ export default function Profile() {
   const [startingChat, setStartingChat] = useState(false);
   const [followPending, setFollowPending] = useState(false);
   const [followError, setFollowError] = useState<string | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [accountError, setAccountError] = useState<string | null>(null);
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [connectionsType, setConnectionsType] = useState<'followers' | 'following' | null>(null);
@@ -411,6 +416,33 @@ export default function Profile() {
     setToast('Post deleted.');
   }, []);
 
+  async function handleLogout() {
+    if (signingOut) return;
+    setMenuOpen(false);
+    setAccountError(null);
+    setSigningOut(true);
+    await logout();
+    navigate('/login', { replace: true });
+  }
+
+  async function handleDeleteAccount() {
+    if (deletingAccount) return;
+    setMenuOpen(false);
+    setAccountError(null);
+    const confirmed = window.confirm(
+      'Permanently delete your Mingloo account? This removes your profile, photos, posts, chats, coins, purchases and subscriptions and cannot be undone.'
+    );
+    if (!confirmed) return;
+    setDeletingAccount(true);
+    try {
+      await deleteAccount();
+      navigate('/login', { replace: true });
+    } catch (err: any) {
+      setAccountError(err?.message || 'Could not delete your account. Please try again.');
+      setDeletingAccount(false);
+    }
+  }
+
   function goBack() {
     if (window.history.length > 1) {
       navigate(-1);
@@ -548,6 +580,19 @@ export default function Profile() {
                     <Plus size={16} />
                     New post
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleLogout()}
+                    disabled={signingOut || deletingAccount}
+                    className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-5 py-2.5 text-sm font-semibold text-white/85 transition hover:border-white/30 hover:bg-white/[0.07] disabled:opacity-55"
+                  >
+                    {signingOut ? (
+                      <Loader2 size={15} className="animate-spin" />
+                    ) : (
+                      <LogOut size={15} />
+                    )}
+                    {signingOut ? 'Logging out...' : 'Logout'}
+                  </button>
                 </>
               ) : (
                 <>
@@ -655,6 +700,30 @@ export default function Profile() {
                         >
                           <Plus size={15} /> Create a post
                         </button>
+                        <div className="my-1.5 border-t border-white/10" />
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => void handleLogout()}
+                          disabled={signingOut || deletingAccount}
+                          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-white/75 transition hover:bg-white/[0.06] hover:text-white disabled:opacity-55"
+                        >
+                          <LogOut size={15} /> Logout
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => void handleDeleteAccount()}
+                          disabled={deletingAccount || signingOut}
+                          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-red-300 transition hover:bg-red-500/10 disabled:opacity-55"
+                        >
+                          {deletingAccount ? (
+                            <Loader2 size={15} className="animate-spin" />
+                          ) : (
+                            <Trash2 size={15} />
+                          )}
+                          {deletingAccount ? 'Deleting account...' : 'Delete account permanently'}
+                        </button>
                       </>
                     )}
                     {!isSelf && (
@@ -685,6 +754,15 @@ export default function Profile() {
             >
               <AlertCircle size={15} className="shrink-0" />
               {followError}
+            </div>
+          )}
+          {accountError && (
+            <div
+              role="alert"
+              className="mt-4 flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-sm text-red-200"
+            >
+              <AlertCircle size={15} className="shrink-0" />
+              {accountError}
             </div>
           )}
 

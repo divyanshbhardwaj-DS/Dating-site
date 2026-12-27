@@ -497,6 +497,10 @@ export const ApiClient = {
     );
   },
 
+  deleteMe() {
+    return request<{ success: boolean; message: string }>('/auth/me', { method: 'DELETE' });
+  },
+
   updateMe(patch: UpdateProfileInput) {
     return request<{ profile: UserProfile; wallet: WalletInfo; subscription: ActiveSubscription | null }>(
       '/profiles/me',

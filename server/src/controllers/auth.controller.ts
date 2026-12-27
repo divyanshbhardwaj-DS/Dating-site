@@ -15,6 +15,7 @@ import {
   getWalletPayload,
   recordTransaction,
 } from '../services/wallet.service.js';
+import { adminDeleteUser } from '../services/adminUser.service.js';
 
 /** Valid bcrypt hash used only to equalize timing when an email is unknown. */
 const DUMMY_PASSWORD_HASH =
@@ -136,4 +137,10 @@ export async function me(req: Request, res: Response): Promise<void> {
     wallet,
     subscription,
   });
+}
+
+/** Permanently delete the signed-in member's account and all related data. */
+export async function deleteMe(req: Request, res: Response): Promise<void> {
+  await adminDeleteUser(req.user!.id);
+  res.json({ success: true, message: 'Your account was permanently deleted.' });
 }

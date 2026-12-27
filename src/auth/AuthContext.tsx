@@ -17,6 +17,7 @@ export interface AuthContextType {
   signupWithEmail: (email: string, password: string) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   logout: () => Promise<void>;
+  deleteAccount: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   updateProfile: (patch: UpdateProfileInput) => Promise<UserProfile>;
   setWalletBalance: (balance: number) => void;

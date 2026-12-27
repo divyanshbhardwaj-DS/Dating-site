@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  ArrowRight,
   Compass,
   Heart,
   MapPin,
@@ -492,45 +491,6 @@ export default function Home() {
         </section>
 
         <aside className="space-y-4">
-          {profile && (
-            <div className="glass-panel p-5">
-              <p className="text-xs uppercase tracking-[0.18em] text-white/40">Your profile</p>
-              <div className="mt-3 flex items-center gap-3">
-                {profile.avatar_url ? (
-                  <img
-                    src={profile.avatar_url}
-                    alt=""
-                    className="h-12 w-12 rounded-full object-cover"
-                  />
-                ) : (
-                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-primary/40 to-accent/40 text-sm font-bold">
-                    {initials(profile.display_name)}
-                  </span>
-                )}
-                <div className="min-w-0">
-                  <p className="truncate font-semibold">{profile.display_name}</p>
-                  <p className="text-xs text-white/45">{genderLabel(profile.gender)}</p>
-                </div>
-              </div>
-              <div className="mt-4 flex flex-col gap-2">
-                <Link
-                  to={`/profile/${profile.id}`}
-                  className="inline-flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-sm text-white/75 transition hover:border-primary/40 hover:text-white"
-                >
-                  View my profile
-                  <ArrowRight size={15} />
-                </Link>
-                <Link
-                  to="/profile/edit"
-                  className="inline-flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-sm text-white/75 transition hover:border-primary/40 hover:text-white"
-                >
-                  Edit my details
-                  <ArrowRight size={15} />
-                </Link>
-              </div>
-            </div>
-          )}
-
           <div className="glass-panel p-5">
             <p className="text-xs uppercase tracking-[0.18em] text-white/40">How it works</p>
             <ul className="mt-3 space-y-3 text-sm text-white/60">

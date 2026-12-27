@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Link, useLocation, useNavigate } from 'react-router-dom';
-import { Bell, Coins, Compass, Gift, LogOut, MessageCircle, ShieldCheck, Wallet, X } from 'lucide-react';
+import { Bell, Coins, Compass, Gift, MessageCircle, ShieldCheck, Wallet, X } from 'lucide-react';
 import { ApiClient, type SiteNotification } from './api/client';
 import { useAuth } from './auth/useAuth';
 import RequireAuth from './auth/RequireAuth';
@@ -10,6 +10,7 @@ import LogoMark from './components/LogoMark';
 import PublicLayout from './components/PublicLayout';
 import SiteFooter from './components/SiteFooter';
 import ThemeToggle from './components/ThemeToggle';
+import UserAvatar from './components/UserAvatar';
 import { formatCoins } from './lib/format';
 import { addRealtimeListener } from './lib/realtime';
 
@@ -51,7 +52,7 @@ function HomeRoute() {
 }
 
 function AppShell({ children }: { children: React.ReactNode }) {
-  const { profile, wallet, logout, notice, clearNotice } = useAuth();
+  const { profile, wallet, notice, clearNotice } = useAuth();
   const location = useLocation();
   const onHome = location.pathname === '/home';
   const onChat = location.pathname.startsWith('/chat');
@@ -126,29 +127,23 @@ function AppShell({ children }: { children: React.ReactNode }) {
             <span className="truncate tabular-nums">{formatCoins(wallet?.balance ?? 0)}</span>
           </Link>
 
-          <Link
-            to={profile?.id ? `/profile/${profile.id}` : '/onboarding'}
-            className={`hidden md:flex items-center gap-2 text-sm pl-2 border-l border-white/10 transition ${
-              onProfile ? 'text-white' : 'text-white/70 hover:text-white'
-            }`}
-            title="View my profile"
-          >
-            <Gift size={14} className="text-accent" />
-            <span className="max-w-[140px] truncate">{profile?.display_name || 'You'}</span>
-          </Link>
-
           <ThemeToggle />
 
           <NotificationBell />
 
-          <button
-            onClick={() => void logout()}
-            className="p-2 rounded-xl text-white/45 hover:text-white hover:bg-white/10 transition shrink-0"
-            title="Sign out"
-            aria-label="Sign out"
+          <Link
+            to={profile?.id ? `/profile/${profile.id}` : '/onboarding'}
+            className={`shrink-0 rounded-full ring-2 transition ${onProfile ? 'ring-primary' : 'ring-transparent hover:ring-primary/50'}`}
+            title="View my profile"
+            aria-label="View my profile"
           >
-            <LogOut size={16} />
-          </button>
+            <UserAvatar
+              name={profile?.display_name}
+              avatarUrl={profile?.avatar_url}
+              seed={profile?.id}
+              size="sm"
+            />
+          </Link>
         </div>
       </header>
 

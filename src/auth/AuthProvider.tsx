@@ -158,6 +158,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setStatus('unauthenticated');
   }, [clearSessionState]);
 
+  const deleteAccount = useCallback(async () => {
+    await ApiClient.deleteMe();
+    sessionSeq.current += 1;
+    clearSessionState();
+    setNotice(null);
+    setError(null);
+    setStatus('unauthenticated');
+  }, [clearSessionState]);
+
   const refreshProfile = useCallback(async () => {
     if (!localStorage.getItem(TOKEN_KEY)) return;
     try {
@@ -199,6 +208,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signupWithEmail,
       resetPassword,
       logout,
+      deleteAccount,
       refreshProfile,
       updateProfile,
       setWalletBalance,
@@ -217,6 +227,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signupWithEmail,
       resetPassword,
       logout,
+      deleteAccount,
       refreshProfile,
       updateProfile,
       setWalletBalance,
