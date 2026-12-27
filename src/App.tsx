@@ -115,7 +115,7 @@ function AppShell({ children }: { children: React.ReactNode }) {
 
       <main className="flex-1 min-h-0 w-full min-w-0 overflow-y-auto">{children}</main>
 
-      <SiteFooter compact showPolicies={onHome} />
+      {onHome && <SiteFooter compact showPolicies />}
 
       <nav className="shrink-0 border-t border-white/10 bg-surface-dark/90 px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur-xl" aria-label="Primary navigation">
         <div className="mx-auto flex w-full max-w-xl items-center justify-around gap-1">

@@ -331,13 +331,11 @@ h1, h2, h3, h4, h5, h6 {
   }
 
   .chat-wallpaper {
-    --chat-doodle: color-mix(in srgb, rgb(var(--ink-rgb)) 6%, transparent);
-    background-color: var(--app-surface);
+    background-color: var(--app-bg);
     background-image:
-      radial-gradient(ellipse 18px 13px at 22px 21px, transparent 60%, var(--chat-doodle) 63% 68%, transparent 72%),
-      radial-gradient(circle at 76px 62px, transparent 9px, var(--chat-doodle) 10px 11px, transparent 12px),
-      radial-gradient(circle at 53px 43px, color-mix(in srgb, var(--brand-primary) 9%, transparent) 0 2px, transparent 3px);
-    background-size: 104px 92px, 128px 112px, 76px 68px;
+      radial-gradient(ellipse at 10% 0%, color-mix(in srgb, var(--brand-primary) 8%, transparent), transparent 46%),
+      radial-gradient(ellipse at 100% 100%, color-mix(in srgb, var(--brand-accent) 7%, transparent), transparent 42%),
+      linear-gradient(145deg, color-mix(in srgb, var(--app-surface) 96%, var(--brand-primary) 4%), var(--app-bg));
   }
 }
 
