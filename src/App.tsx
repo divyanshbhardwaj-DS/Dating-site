@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Link, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, Coins, Compass, Gift, MessageCircle, ShieldCheck, Wallet, X } from 'lucide-react';
 import { ApiClient, type SiteNotification } from './api/client';
@@ -143,6 +143,7 @@ function AppShell({ children }: { children: React.ReactNode }) {
 
 function NotificationBell() {
   const navigate = useNavigate();
+  const panelRef = useRef<HTMLDivElement | null>(null);
   const [items, setItems] = useState<SiteNotification[]>([]);
   const [open, setOpen] = useState(false);
   const [desktopPermission, setDesktopPermission] = useState<NotificationPermission | 'unsupported' | 'insecure'>(() => {
@@ -221,6 +222,22 @@ function NotificationBell() {
       remove();
     };
   }, [load]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!panelRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
 
   async function enablePushNotifications() {
     if (typeof window === 'undefined' || !('Notification' in window)) {
@@ -302,75 +319,88 @@ function NotificationBell() {
 
   const unread = items.filter((item) => !item.read_at).length;
   return (
-    <div className="relative shrink-0">
+    <div ref={panelRef} className="shrink-0">
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        className="relative p-2 rounded-xl text-white/55 hover:text-white hover:bg-white/10 transition"
+        className={`relative rounded-xl p-2 transition ${open ? 'bg-primary/15 text-white' : 'text-white/55 hover:bg-white/10 hover:text-white'}`}
         title="Notifications"
         aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`}
         aria-expanded={open}
+        aria-haspopup="dialog"
+        aria-controls="notification-panel"
       >
         <Bell size={16} />
         {unread > 0 && <span className="on-brand absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-primary text-[9px] leading-4 text-center font-bold text-white">{unread > 99 ? '99+' : unread}</span>}
       </button>
       {open && (
-        <div className="fixed inset-x-3 top-[60px] z-[95] max-h-[min(70dvh,28rem)] overflow-y-auto rounded-2xl border border-white/10 bg-surface-dark shadow-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:z-[90] sm:mt-2 sm:w-[min(22rem,calc(100vw-1rem))]">
-          <div className="sticky top-0 z-10 flex items-center justify-between px-4 py-3 border-b border-white/10 bg-surface-dark">
-            <p className="font-display font-bold text-sm">Notifications</p>
-            <button type="button" onClick={() => setOpen(false)} className="p-1 rounded-lg text-white/40 hover:text-white" aria-label="Close notifications"><X size={14} /></button>
+        <div
+          id="notification-panel"
+          role="dialog"
+          aria-label="Notifications"
+          className="fixed inset-x-3 top-[calc(3.75rem+env(safe-area-inset-top))] z-[120] mx-auto flex max-h-[min(72dvh,34rem)] w-auto max-w-md flex-col overflow-hidden rounded-2xl border border-white/10 bg-surface-dark/95 shadow-2xl backdrop-blur-2xl sm:left-auto sm:right-4 sm:top-[4.25rem] sm:w-[min(24rem,calc(100vw-2rem))]"
+        >
+          <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-3">
+            <div>
+              <p className="font-display text-sm font-bold">Notifications</p>
+              <p className="mt-0.5 text-[11px] text-white/45">{unread ? `${unread} unread` : 'You’re all caught up'}</p>
+            </div>
+            <button type="button" onClick={() => setOpen(false)} className="rounded-lg p-2 text-white/45 transition hover:bg-white/10 hover:text-white" aria-label="Close notifications"><X size={15} /></button>
           </div>
-          {(desktopPermission === 'default' || desktopPermission === 'granted') && pushStatus === 'ready' && (
-            <div className="px-4 py-3 border-b border-white/5 bg-primary/[0.06]">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            {(desktopPermission === 'default' || desktopPermission === 'granted') && pushStatus === 'ready' && (
+              <div className="border-b border-white/5 bg-primary/[0.06] px-4 py-3">
               <p className="text-xs text-white/70">Get message alerts even when Mingloo is in the background.</p>
               <button type="button" onClick={() => void enablePushNotifications()} className="mt-2 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:brightness-110 transition">
                 Enable push notifications
               </button>
             </div>
-          )}
-          {pushStatus === 'checking' && <p className="px-4 py-3 border-b border-white/5 text-xs text-white/45">Checking push notification setup…</p>}
-          {pushStatus === 'enabled' && (
-            <div className="px-4 py-3 border-b border-white/5">
-              <p className="text-xs text-emerald-200">Push alerts are enabled on this device.</p>
-              <button type="button" onClick={() => void disablePushNotifications()} className="mt-2 text-[11px] text-white/45 hover:text-white underline underline-offset-2">Turn off push alerts</button>
-            </div>
-          )}
-          {pushStatus === 'unconfigured' && <p className="px-4 py-3 border-b border-white/5 text-xs text-amber-200/80">Push alerts need VAPID keys on the server.</p>}
-          {pushStatus === 'error' && (
-            <div className="px-4 py-3 border-b border-white/5">
-              <p className="text-xs text-rose-200/80">{pushError || 'Push setup failed. Check the connection and try again.'}</p>
-              <button type="button" onClick={() => void enablePushNotifications()} className="mt-2 text-[11px] text-white/65 hover:text-white underline underline-offset-2">Try again</button>
-            </div>
-          )}
-          {pushStatus === 'unsupported' && <p className="px-4 py-3 border-b border-white/5 text-xs text-white/55">This browser does not support push notifications.</p>}
-          {desktopPermission === 'denied' && (
-            <p className="px-4 py-3 border-b border-white/5 text-xs text-white/55">Chrome is blocking notifications for this site. Allow them in the site settings next to the address bar.</p>
-          )}
-          {desktopPermission === 'insecure' && (
-            <p className="px-4 py-3 border-b border-white/5 text-xs text-white/55">Desktop notifications need a secure HTTPS connection.</p>
-          )}
-          {desktopPermission === 'unsupported' && (
-            <p className="px-4 py-3 border-b border-white/5 text-xs text-white/55">This browser does not support desktop notifications.</p>
-          )}
-          {items.length === 0 ? (
-            <p className="px-4 py-7 text-center text-xs text-white/45">You’re all caught up.</p>
-          ) : items.slice(0, 40).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => void openNotification(item)}
-              className={`w-full text-left px-4 py-3 border-b border-white/5 hover:bg-white/[0.04] transition ${item.read_at ? 'opacity-65' : 'bg-primary/[0.06]'}`}
-            >
-              <span className="flex items-start gap-2">
-                {!item.read_at && <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-primary shrink-0" />}
+            )}
+            {pushStatus === 'checking' && <p className="border-b border-white/5 px-4 py-3 text-xs text-white/45">Checking push notification setup…</p>}
+            {pushStatus === 'enabled' && (
+              <div className="border-b border-white/5 px-4 py-3">
+                <p className="text-xs text-emerald-200">Push alerts are enabled on this device.</p>
+                <button type="button" onClick={() => void disablePushNotifications()} className="mt-2 text-[11px] text-white/45 underline underline-offset-2 hover:text-white">Turn off push alerts</button>
+              </div>
+            )}
+            {pushStatus === 'unconfigured' && <p className="border-b border-white/5 px-4 py-3 text-xs text-amber-200/80">Push alerts need VAPID keys on the server.</p>}
+            {pushStatus === 'error' && (
+              <div className="border-b border-white/5 px-4 py-3">
+                <p className="text-xs text-rose-200/80">{pushError || 'Push setup failed. Check the connection and try again.'}</p>
+                <button type="button" onClick={() => void enablePushNotifications()} className="mt-2 text-[11px] text-white/65 underline underline-offset-2 hover:text-white">Try again</button>
+              </div>
+            )}
+            {pushStatus === 'unsupported' && <p className="border-b border-white/5 px-4 py-3 text-xs text-white/55">This browser does not support push notifications.</p>}
+            {desktopPermission === 'denied' && <p className="border-b border-white/5 px-4 py-3 text-xs text-white/55">Chrome is blocking notifications for this site. Allow them in the site settings next to the address bar.</p>}
+            {desktopPermission === 'insecure' && <p className="border-b border-white/5 px-4 py-3 text-xs text-white/55">Desktop notifications need a secure HTTPS connection.</p>}
+            {desktopPermission === 'unsupported' && <p className="border-b border-white/5 px-4 py-3 text-xs text-white/55">This browser does not support desktop notifications.</p>}
+            {items.length === 0 ? (
+              <div className="flex flex-col items-center px-6 py-9 text-center">
+                <span className="grid h-11 w-11 place-items-center rounded-2xl border border-primary/15 bg-primary/10 text-primary"><Bell size={18} /></span>
+                <p className="mt-3 text-xs font-semibold text-white/75">Nothing new right now</p>
+                <p className="mt-1 text-[11px] text-white/40">New messages and updates will show here.</p>
+              </div>
+            ) : items.slice(0, 40).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => void openNotification(item)}
+                className={`flex w-full items-start gap-3 border-b border-white/5 px-4 py-3 text-left transition hover:bg-white/[0.05] ${item.read_at ? 'opacity-65' : 'bg-primary/[0.06]'}`}
+              >
+                <span className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl ${item.read_at ? 'bg-white/5 text-white/45' : 'bg-primary/15 text-primary'}`}>
+                  {item.type === 'chat_message' ? <MessageCircle size={15} /> : <Bell size={15} />}
+                </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-xs font-semibold text-white/90">{item.title}</span>
-                  <span className="mt-1 block text-[11px] leading-relaxed text-white/55 break-words">{item.body}</span>
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="truncate text-xs font-semibold text-white/90">{item.title}</span>
+                    {!item.read_at && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />}
+                  </span>
+                  <span className="mt-1 block break-words text-[11px] leading-relaxed text-white/55">{item.body}</span>
                   <span className="mt-1.5 block text-[10px] text-white/35">{new Date(item.created_at).toLocaleString()}</span>
                 </span>
-              </span>
-            </button>
-          ))}
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </div>
