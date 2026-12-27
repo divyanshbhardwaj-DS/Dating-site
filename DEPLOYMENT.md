@@ -82,6 +82,8 @@ Free-tier notes: 1 GB Storage, 50 MB max object size (the app caps videos at 50 
 
    Payment review and chat notification emails use Brevo (free 300/day; recommended) or Resend. Add `BREVO_API_KEY`, `EMAIL_FROM` (a sender email verified in Brevo), and `ADMIN_NOTIFICATION_EMAIL` (optional when `ADMIN_ID` is an email address) to the **backend service** environment. Resend is also supported via `RESEND_API_KEY` instead of `BREVO_API_KEY`. The in-site payment and chat notifications do not depend on email configuration.
 
+   Browser push alerts need `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` in the **backend service** environment. From the `server` directory, generate one stable key pair with `npx web-push generate-vapid-keys`, use a contact such as `mailto:admin@example.com` for `VAPID_SUBJECT`, and keep the private key out of the repository. Users then enable push alerts from the notification bell on each device.
+
    Do **not** set `PORT` — Render injects it. Startup fails fast with a clear error if any production-required variable is missing or `JWT_SECRET` is shorter than 32 characters.
 
 5. Deploy. Once live, verify:

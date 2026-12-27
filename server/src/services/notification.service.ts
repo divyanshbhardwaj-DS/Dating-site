@@ -1,5 +1,6 @@
 import { NotificationModel } from '../models/Notification.js';
 import { emitToUser } from '../sockets/io.js';
+import { sendPushToUser } from './push.service.js';
 
 function serialize(notification: any) {
   return {
@@ -32,6 +33,16 @@ export async function createNotification(input: {
   const result = serialize(notification);
   if (input.recipientType === 'user') {
     emitToUser(input.recipientId, 'notification:new', { notification: result });
+    if (input.type === 'chat_message') {
+      void sendPushToUser(input.recipientId, {
+        title: result.title,
+        body: result.body,
+        url: result.reference_id ? `/chat/${result.reference_id}` : '/chat',
+        tag: result.reference_id ? `chat-${result.reference_id}` : result.id,
+      }).catch((error: any) => {
+        console.error('[PUSH] Could not send chat notification:', error?.message || error);
+      });
+    }
   }
   return result;
 }

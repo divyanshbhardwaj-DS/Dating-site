@@ -341,6 +341,17 @@ export interface SiteNotification {
   created_at: string;
 }
 
+export interface WebPushConfig {
+  enabled: boolean;
+  publicKey: string | null;
+}
+
+export interface WebPushSubscriptionInput {
+  endpoint: string;
+  expirationTime: number | null;
+  keys: { p256dh: string; auth: string };
+}
+
 export class ApiError extends Error {
   status: number;
   code: string;
@@ -713,6 +724,24 @@ export const ApiClient = {
 
   markNotificationRead(notificationId: string) {
     return request<{ notification: SiteNotification }>(`/notifications/${notificationId}/read`, { method: 'POST' });
+  },
+
+  getWebPushConfig() {
+    return request<WebPushConfig>('/notifications/push/config');
+  },
+
+  saveWebPushSubscription(subscription: WebPushSubscriptionInput) {
+    return request<void>('/notifications/push/subscriptions', {
+      method: 'POST',
+      body: JSON.stringify(subscription),
+    });
+  },
+
+  deleteWebPushSubscription(endpoint: string) {
+    return request<void>('/notifications/push/subscriptions', {
+      method: 'DELETE',
+      body: JSON.stringify({ endpoint }),
+    });
   },
 
   // --- Admin panel login + admin-only endpoints (separate admin session) ---

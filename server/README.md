@@ -5,6 +5,7 @@ Express + TypeScript backend for the Mingloo dating/chat app.
 - **Auth:** email/password accounts with bcrypt hashes and HS256 JWTs (`jsonwebtoken`). No Firebase dependency.
 - **Database:** MongoDB via Mongoose (MongoDB Atlas in production). Stores profiles, follows, posts, likes, comments, chats, messages, gifts, wallets, transactions, plans, purchases, subscriptions, and media metadata. Binaries are never stored in MongoDB.
 - **Realtime:** Socket.IO served on the same HTTP server, authenticated with the same JWT. Chat messages, gifts, read receipts, wallet updates, notifications, and WebRTC call signaling.
+- **Browser push:** Web Push subscriptions are stored per user/device and chat messages are sent through the service worker. Configure `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` in the server environment; users opt in from the notification bell.
 - **Storage:** Supabase Storage private bucket. The browser uploads directly to Supabase using short-lived signed upload URLs; the server verifies object metadata on completion, issues signed download URLs, and deletes objects on request.
 - **Security:** CORS allowlist, Helmet, per-route rate limiting, Zod request validation, MIME/size validation, quota enforcement, owner/participant authorization.
 

@@ -166,7 +166,6 @@ function AppShell({ children }: { children: React.ReactNode }) {
 
 function NotificationBell() {
   const navigate = useNavigate();
-  const location = useLocation();
   const [items, setItems] = useState<SiteNotification[]>([]);
   const [open, setOpen] = useState(false);
   const [desktopPermission, setDesktopPermission] = useState<NotificationPermission | 'unsupported' | 'insecure'>(() => {
@@ -174,6 +173,10 @@ function NotificationBell() {
     if (!window.isSecureContext) return 'insecure';
     return Notification.permission;
   });
+  const [pushStatus, setPushStatus] = useState<'checking' | 'ready' | 'enabled' | 'unconfigured' | 'unsupported' | 'error'>(() => (
+    typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window ? 'checking' : 'unsupported'
+  ));
+  const [pushError, setPushError] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -185,31 +188,50 @@ function NotificationBell() {
   }, []);
 
   useEffect(() => {
+    let active = true;
+    async function checkPushSubscription() {
+      if (pushStatus === 'unsupported' || desktopPermission === 'unsupported' || desktopPermission === 'insecure') return;
+      try {
+        const config = await ApiClient.getWebPushConfig();
+        if (!active) return;
+        if (!config.enabled || !config.publicKey) {
+          setPushStatus('unconfigured');
+          return;
+        }
+
+        const registration = await navigator.serviceWorker.register('/push-sw.js', { scope: '/' });
+        const subscription = await registration.pushManager.getSubscription();
+        if (!active) return;
+        if (subscription) {
+          const json = subscription.toJSON();
+          if (json.endpoint && json.keys?.p256dh && json.keys.auth) {
+            await ApiClient.saveWebPushSubscription({
+              endpoint: json.endpoint,
+              expirationTime: json.expirationTime ?? null,
+              keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
+            });
+            if (active) setPushStatus('enabled');
+            return;
+          }
+        }
+        setPushStatus('ready');
+      } catch {
+        if (active) setPushStatus('error');
+      }
+    }
+    void checkPushSubscription();
+    return () => { active = false; };
+  // This check only runs on mount; the permission and push state are read once.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
     void load();
     const timer = window.setInterval(() => void load(), 60_000);
     const remove = addRealtimeListener((event) => {
       if (event.type === 'notification:new' && event.payload?.notification) {
         const notification = event.payload.notification as SiteNotification;
         setItems((previous) => [notification, ...previous.filter((item) => item.id !== notification.id)].slice(0, 100));
-
-        const activeChatPath = notification.reference_id ? `/chat/${notification.reference_id}` : '';
-        const alreadyReadingChat = document.visibilityState === 'visible' && location.pathname === activeChatPath;
-        if (notification.type === 'chat_message' && desktopPermission === 'granted' && !alreadyReadingChat) {
-          try {
-            const desktopNotification = new Notification(notification.title, {
-              body: notification.body,
-              icon: '/logo.png',
-              tag: notification.reference_id ? `chat-${notification.reference_id}` : notification.id,
-            });
-            desktopNotification.onclick = () => {
-              window.focus();
-              if (notification.reference_id) navigate(`/chat/${notification.reference_id}`);
-              desktopNotification.close();
-            };
-          } catch {
-            // Browser notification failures should not affect in-site notifications.
-          }
-        }
       } else if (event.type === 'notification:chat_read' && event.payload?.referenceId) {
         const chatId = String(event.payload.referenceId);
         setItems((previous) => previous.map((item) => item.type === 'chat_message' && item.reference_id === chatId
@@ -221,11 +243,12 @@ function NotificationBell() {
       window.clearInterval(timer);
       remove();
     };
-  }, [desktopPermission, load, location.pathname, navigate]);
+  }, [load]);
 
-  async function enableDesktopNotifications() {
+  async function enablePushNotifications() {
     if (typeof window === 'undefined' || !('Notification' in window)) {
       setDesktopPermission('unsupported');
+      setPushStatus('unsupported');
       return;
     }
     if (!window.isSecureContext) {
@@ -233,9 +256,60 @@ function NotificationBell() {
       return;
     }
     try {
-      setDesktopPermission(await Notification.requestPermission());
-    } catch {
-      setDesktopPermission(Notification.permission);
+      const permission = Notification.permission === 'default'
+        ? await Notification.requestPermission()
+        : Notification.permission;
+      setDesktopPermission(permission);
+      if (permission !== 'granted') return;
+      if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+        setPushStatus('unsupported');
+        return;
+      }
+
+      setPushError('');
+      const config = await ApiClient.getWebPushConfig();
+      if (!config.enabled || !config.publicKey) {
+        setPushStatus('unconfigured');
+        return;
+      }
+      const registration = await navigator.serviceWorker.register('/push-sw.js', { scope: '/' });
+      let subscription = await registration.pushManager.getSubscription();
+      if (!subscription) {
+        const paddedKey = config.publicKey.replace(/-/g, '+').replace(/_/g, '/');
+        const rawKey = atob(paddedKey + '='.repeat((4 - paddedKey.length % 4) % 4));
+        const applicationServerKey = new Uint8Array(rawKey.length);
+        for (let index = 0; index < rawKey.length; index += 1) applicationServerKey[index] = rawKey.charCodeAt(index);
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: applicationServerKey.buffer as ArrayBuffer,
+        });
+      }
+      const json = subscription.toJSON();
+      if (!json.endpoint || !json.keys?.p256dh || !json.keys.auth) throw new Error('Chrome did not return a complete push subscription.');
+      await ApiClient.saveWebPushSubscription({
+        endpoint: json.endpoint,
+        expirationTime: json.expirationTime ?? null,
+        keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
+      });
+      setPushStatus('enabled');
+    } catch (error: any) {
+      setPushStatus('error');
+      setPushError(error?.message || 'Could not enable push notifications.');
+    }
+  }
+
+  async function disablePushNotifications() {
+    try {
+      const registration = await navigator.serviceWorker.getRegistration('/');
+      const subscription = await registration?.pushManager.getSubscription();
+      if (subscription) {
+        await ApiClient.deleteWebPushSubscription(subscription.endpoint);
+        await subscription.unsubscribe();
+      }
+      setPushStatus('ready');
+      setPushError('');
+    } catch (error: any) {
+      setPushError(error?.message || 'Could not disable push notifications.');
     }
   }
 
@@ -269,14 +343,29 @@ function NotificationBell() {
             <p className="font-display font-bold text-sm">Notifications</p>
             <button type="button" onClick={() => setOpen(false)} className="p-1 rounded-lg text-white/40 hover:text-white" aria-label="Close notifications"><X size={14} /></button>
           </div>
-          {desktopPermission === 'default' && (
+          {(desktopPermission === 'default' || desktopPermission === 'granted') && pushStatus === 'ready' && (
             <div className="px-4 py-3 border-b border-white/5 bg-primary/[0.06]">
-              <p className="text-xs text-white/70">Get Chrome alerts when a new message arrives.</p>
-              <button type="button" onClick={() => void enableDesktopNotifications()} className="mt-2 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:brightness-110 transition">
-                Enable desktop notifications
+              <p className="text-xs text-white/70">Get message alerts even when Mingloo is in the background.</p>
+              <button type="button" onClick={() => void enablePushNotifications()} className="mt-2 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:brightness-110 transition">
+                Enable push notifications
               </button>
             </div>
           )}
+          {pushStatus === 'checking' && <p className="px-4 py-3 border-b border-white/5 text-xs text-white/45">Checking push notification setup…</p>}
+          {pushStatus === 'enabled' && (
+            <div className="px-4 py-3 border-b border-white/5">
+              <p className="text-xs text-emerald-200">Push alerts are enabled on this device.</p>
+              <button type="button" onClick={() => void disablePushNotifications()} className="mt-2 text-[11px] text-white/45 hover:text-white underline underline-offset-2">Turn off push alerts</button>
+            </div>
+          )}
+          {pushStatus === 'unconfigured' && <p className="px-4 py-3 border-b border-white/5 text-xs text-amber-200/80">Push alerts need VAPID keys on the server.</p>}
+          {pushStatus === 'error' && (
+            <div className="px-4 py-3 border-b border-white/5">
+              <p className="text-xs text-rose-200/80">{pushError || 'Push setup failed. Check the connection and try again.'}</p>
+              <button type="button" onClick={() => void enablePushNotifications()} className="mt-2 text-[11px] text-white/65 hover:text-white underline underline-offset-2">Try again</button>
+            </div>
+          )}
+          {pushStatus === 'unsupported' && <p className="px-4 py-3 border-b border-white/5 text-xs text-white/55">This browser does not support push notifications.</p>}
           {desktopPermission === 'denied' && (
             <p className="px-4 py-3 border-b border-white/5 text-xs text-white/55">Chrome is blocking notifications for this site. Allow them in the site settings next to the address bar.</p>
           )}
