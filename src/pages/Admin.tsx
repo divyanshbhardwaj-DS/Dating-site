@@ -94,7 +94,7 @@ export default function Admin() {
       <div className="pointer-events-none absolute -top-40 -left-32 w-[520px] h-[520px] rounded-full bg-primary/20 blur-[140px]" />
       <div className="pointer-events-none absolute top-1/3 -right-40 w-[520px] h-[520px] rounded-full bg-accent/15 blur-[140px]" />
 
-      <header className="relative z-10 border-b border-white/10 bg-surface-dark/70 backdrop-blur-xl">
+      <header className="app-header relative z-10 border-b border-white/10 bg-surface-dark/70 backdrop-blur-xl">
         <div className="max-w-6xl mx-auto px-3 sm:px-4 py-3 flex items-center justify-between gap-2 sm:gap-3">
           <Link to="/" className="flex items-center gap-1.5 sm:gap-2 shrink-0" aria-label="Mingloo home">
             <LogoMark className="h-6 w-6 sm:h-7 sm:w-7" />

@@ -191,7 +191,7 @@ export default function Wallet() {
     <div className="max-w-5xl mx-auto px-3 sm:px-4 pb-10 pt-5 sm:py-6 space-y-5 sm:space-y-6">
       {/* Balance + subscription */}
       <div className="grid md:grid-cols-5 gap-4 sm:gap-5">
-        <div className="md:col-span-3 glass-panel p-5 sm:p-6 relative overflow-hidden min-w-0">
+        <div className="wallet-balance-card md:col-span-3 glass-panel p-5 sm:p-6 relative overflow-hidden min-w-0">
           <div className="pointer-events-none absolute -top-16 -right-10 w-56 h-56 rounded-full bg-primary/20 blur-3xl" />
           <p className="text-xs uppercase tracking-[0.2em] text-white/45">Coin wallet</p>
           <div className="mt-3 flex flex-wrap items-end gap-x-3 gap-y-1">
@@ -444,8 +444,8 @@ function PlanGroup({
               key={plan.id}
               className={`rounded-2xl border p-3.5 sm:p-4 flex flex-col min-w-0 ${
                 isActive
-                  ? 'border-primary/50 bg-primary/10'
-                  : 'border-white/10 bg-white/[0.03] hover:border-primary/30'
+                  ? 'wallet-plan-card-active border-primary/50 bg-primary/10'
+                  : 'wallet-plan-card border-white/10 bg-white/[0.03] hover:border-primary/30'
               } transition`}
             >
               <div className="flex items-start justify-between gap-2">

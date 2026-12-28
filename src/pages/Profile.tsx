@@ -505,8 +505,8 @@ export default function Profile() {
       </div>
 
       {/* Profile header */}
-      <section className="mt-4 rounded-[28px] border border-white/10 bg-surface-dark/70 shadow-[0_30px_80px_-40px_rgba(0,0,0,0.95)]">
-        <div className="relative h-40 w-full overflow-hidden rounded-t-[27px] bg-gradient-to-br from-primary/40 via-fuchsia-500/20 to-accent/35 sm:h-56 lg:h-64">
+      <section className="profile-hero-card mt-4 rounded-[28px] border border-white/10 bg-surface-dark/70 shadow-[0_30px_80px_-40px_rgba(0,0,0,0.95)]">
+        <div className="profile-cover relative h-40 w-full overflow-hidden rounded-t-[27px] bg-gradient-to-br from-primary/40 via-fuchsia-500/20 to-accent/35 sm:h-56 lg:h-64">
           {user.cover_url ? (
             <img
               src={user.cover_url}
@@ -646,7 +646,7 @@ export default function Profile() {
                 {menuOpen && (
                   <div
                     role="menu"
-                    className="absolute right-0 bottom-full z-40 mb-2 max-h-[min(62dvh,24rem)] w-56 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-white/10 bg-surface-dark p-1.5 shadow-2xl sm:bottom-auto sm:top-full sm:mb-0 sm:mt-2"
+                    className="app-popover absolute right-0 bottom-full z-40 mb-2 max-h-[min(62dvh,24rem)] w-56 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-white/10 bg-surface-dark p-1.5 shadow-2xl sm:bottom-auto sm:top-full sm:mb-0 sm:mt-2"
                   >
                     <button
                       type="button"

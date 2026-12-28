@@ -346,7 +346,7 @@ export default function Home() {
                     return (
                       <article
                         key={user.id}
-                        className={`absolute inset-0 overflow-hidden rounded-[32px] border border-white/12 bg-surface-dark shadow-[0_30px_80px_-30px_rgba(0,0,0,0.9)] ${
+                        className={`swipe-card absolute inset-0 overflow-hidden rounded-[32px] border border-white/12 bg-surface-dark shadow-[0_30px_80px_-30px_rgba(0,0,0,0.9)] ${
                           drag.active && isTop
                             ? ''
                             : 'transition-[transform,opacity] duration-300 ease-out'
@@ -440,7 +440,7 @@ export default function Home() {
                   type="button"
                   onClick={() => commitSwipe('pass')}
                   disabled={pending}
-                  className="inline-flex h-14 w-14 items-center justify-center rounded-full border border-rose-400/30 bg-rose-500/10 text-rose-300 transition hover:scale-105 hover:border-rose-400/60 hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="swipe-action-btn inline-flex h-14 w-14 items-center justify-center rounded-full border border-rose-400/30 bg-rose-500/10 text-rose-300 transition hover:scale-105 hover:border-rose-400/60 hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-40"
                   aria-label={active ? `Pass on ${active.display_name}` : 'Pass'}
                   title="Pass (←)"
                 >
@@ -448,7 +448,7 @@ export default function Home() {
                 </button>
                 <Link
                   to={active ? `/profile/${active.id}` : '/'}
-                  className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-white/70 transition hover:border-primary/50 hover:text-white"
+                  className="swipe-action-btn inline-flex h-12 w-12 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-white/70 transition hover:border-primary/50 hover:text-white"
                   aria-label={active ? `View ${active.display_name}'s profile` : 'View profile'}
                   title="View profile"
                 >
@@ -458,7 +458,7 @@ export default function Home() {
                   type="button"
                   onClick={() => commitSwipe('like')}
                   disabled={pending}
-                  className="inline-flex h-14 w-14 items-center justify-center rounded-full border border-emerald-400/30 bg-emerald-500/10 text-emerald-300 transition hover:scale-105 hover:border-emerald-400/60 hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="swipe-action-btn inline-flex h-14 w-14 items-center justify-center rounded-full border border-emerald-400/30 bg-emerald-500/10 text-emerald-300 transition hover:scale-105 hover:border-emerald-400/60 hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-40"
                   aria-label={active ? `Like ${active.display_name}` : 'Like'}
                   title="Like (→)"
                 >

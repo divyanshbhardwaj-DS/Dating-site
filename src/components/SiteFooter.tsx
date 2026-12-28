@@ -54,7 +54,7 @@ export default function SiteFooter({ compact = false, showPolicies = true }: { c
   }
 
   return (
-    <footer className="relative z-10 w-full border-t border-white/10 bg-surface-dark/40 px-4 sm:px-6 py-8 text-sm text-white/50">
+    <footer className="site-footer relative z-10 w-full border-t border-white/10 bg-surface-dark/40 px-4 sm:px-6 py-8 text-sm text-white/50">
       <div className={`max-w-6xl mx-auto grid gap-8 sm:grid-cols-2 ${showPolicies ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>
         <div>
           <div className="flex items-center gap-2">

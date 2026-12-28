@@ -42,29 +42,29 @@
 :root[data-theme='light'] {
   color-scheme: light;
 
-  --ink-rgb: 27 24 40;
-  --paper-rgb: 244 241 251;
-  --app-bg: #f6f3fc;
+  --ink-rgb: 26 21 43;
+  --paper-rgb: 249 246 255;
+  --app-bg: #f6f2fd;
   --app-surface: #ffffff;
   --brand-primary: #7c3aed;
   --brand-accent: #db2777;
 
-  --glass-bg: rgba(255, 255, 255, 0.74);
-  --glass-bg-hover: rgba(255, 255, 255, 0.92);
-  --glass-border: rgba(27, 24, 40, 0.1);
-  --glass-border-hover: rgba(124, 58, 237, 0.35);
-  --glass-highlight: rgba(255, 255, 255, 0.8);
-  --glass-highlight-hover: rgba(255, 255, 255, 0.95);
-  --glass-shadow: rgba(76, 29, 149, 0.12);
-  --glass-shadow-hover: rgba(124, 58, 237, 0.16);
+  --glass-bg: rgba(255, 255, 255, 0.78);
+  --glass-bg-hover: rgba(255, 255, 255, 0.94);
+  --glass-border: rgba(56, 38, 113, 0.1);
+  --glass-border-hover: rgba(124, 58, 237, 0.34);
+  --glass-highlight: rgba(255, 255, 255, 0.9);
+  --glass-highlight-hover: rgba(255, 255, 255, 0.98);
+  --glass-shadow: rgba(76, 29, 149, 0.14);
+  --glass-shadow-hover: rgba(124, 58, 237, 0.22);
 
-  --island-bg: rgba(255, 255, 255, 0.88);
-  --island-border: rgba(27, 24, 40, 0.1);
-  --island-shadow: rgba(76, 29, 149, 0.16);
+  --island-bg: rgba(255, 255, 255, 0.9);
+  --island-border: rgba(56, 38, 113, 0.1);
+  --island-shadow: rgba(76, 29, 149, 0.18);
 
-  --input-bg: rgba(27, 24, 40, 0.035);
-  --input-bg-focus: rgba(27, 24, 40, 0.05);
-  --input-border: rgba(27, 24, 40, 0.14);
+  --input-bg: rgba(255, 255, 255, 0.9);
+  --input-bg-focus: #ffffff;
+  --input-border: rgba(56, 38, 113, 0.14);
   --selection-bg: rgba(124, 58, 237, 0.22);
   --selection-ink: #1b1828;
 
@@ -412,6 +412,230 @@ h1, h2, h3, h4, h5, h6 {
 :root[data-theme='light'] :is(.from-primary.to-accent, .bg-red-500, .bg-red-600, .bg-emerald-500) {
   --ink-rgb: 255 255 255;
   color: #ffffff;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Light theme polish
+   Layered lavender ambience, frosted surfaces, crisp controls and
+   elevated cards for the default light experience. Scoped to the
+   light theme so dark mode keeps its original look.
+   ───────────────────────────────────────────────────────────── */
+:root[data-theme='light'] .bg-bg-luxury {
+  background-color: var(--app-bg);
+  background-image:
+    radial-gradient(1100px 680px at 6% -8%, rgba(139, 92, 246, 0.16), transparent 60%),
+    radial-gradient(920px 620px at 102% -2%, rgba(236, 72, 153, 0.1), transparent 58%),
+    radial-gradient(900px 740px at 52% 112%, rgba(59, 130, 246, 0.08), transparent 62%);
+  background-attachment: fixed;
+}
+
+:root[data-theme='light'] .app-header {
+  background: rgba(255, 255, 255, 0.78);
+  border-bottom-color: rgba(56, 38, 113, 0.1);
+  box-shadow: 0 10px 30px -24px rgba(76, 29, 149, 0.45);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  backdrop-filter: blur(20px) saturate(140%);
+}
+
+:root[data-theme='light'] .app-bottom-nav {
+  background: rgba(255, 255, 255, 0.86);
+  border-top-color: rgba(56, 38, 113, 0.1);
+  box-shadow: 0 -12px 32px -26px rgba(76, 29, 149, 0.45);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  backdrop-filter: blur(20px) saturate(140%);
+}
+
+:root[data-theme='light'] .app-bottom-nav a[aria-current='page'] {
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.14), rgba(236, 72, 153, 0.1));
+  box-shadow:
+    inset 0 0 0 1px rgba(124, 58, 237, 0.2),
+    0 8px 18px -12px rgba(76, 29, 149, 0.45);
+  color: #4c1d95;
+}
+
+:root[data-theme='light'] .glass-panel,
+:root[data-theme='light'] .glass-panel-interactive {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.94), rgba(255, 255, 255, 0.8));
+  border-color: rgba(56, 38, 113, 0.1);
+  box-shadow:
+    0 1px 2px rgba(26, 21, 43, 0.04),
+    0 20px 48px -24px rgba(76, 29, 149, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+:root[data-theme='light'] .glass-panel-interactive:hover {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.98), rgba(255, 255, 255, 0.9));
+  border-color: rgba(124, 58, 237, 0.3);
+  box-shadow:
+    0 1px 2px rgba(26, 21, 43, 0.04),
+    0 26px 56px -24px rgba(124, 58, 237, 0.28),
+    inset 0 1px 0 #ffffff;
+}
+
+:root[data-theme='light'] .glass-input {
+  background-color: rgba(255, 255, 255, 0.92);
+  border-color: rgba(56, 38, 113, 0.14);
+  box-shadow:
+    inset 0 1px 2px rgba(26, 21, 43, 0.03),
+    0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+:root[data-theme='light'] .glass-input:hover {
+  border-color: rgba(56, 38, 113, 0.22);
+}
+
+:root[data-theme='light'] .glass-input:focus {
+  background-color: #ffffff;
+  border-color: rgba(124, 58, 237, 0.58);
+  box-shadow:
+    0 0 0 4px rgba(124, 58, 237, 0.12),
+    0 8px 20px -12px rgba(124, 58, 237, 0.45);
+}
+
+:root[data-theme='light'] .glass-input::placeholder {
+  color: rgb(var(--ink-rgb) / 0.42);
+}
+
+:root[data-theme='light'] .app-popover {
+  background: rgba(255, 255, 255, 0.97);
+  border-color: rgba(56, 38, 113, 0.1);
+  box-shadow:
+    0 24px 60px -22px rgba(76, 29, 149, 0.34),
+    0 6px 16px -8px rgba(26, 21, 43, 0.1);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+
+:root[data-theme='light'] .site-footer {
+  background: rgba(255, 255, 255, 0.55);
+  border-top-color: rgba(56, 38, 113, 0.1);
+}
+
+/* Lift low-opacity ink slightly on pale surfaces while keeping
+   .force-dark and .on-brand subtrees legible through --ink-rgb. */
+:root[data-theme='light'] .text-white\/30 { color: rgb(var(--ink-rgb) / 0.44); }
+:root[data-theme='light'] .text-white\/35 { color: rgb(var(--ink-rgb) / 0.48); }
+:root[data-theme='light'] .text-white\/40 { color: rgb(var(--ink-rgb) / 0.54); }
+:root[data-theme='light'] .text-white\/45 { color: rgb(var(--ink-rgb) / 0.6); }
+:root[data-theme='light'] .text-white\/50 { color: rgb(var(--ink-rgb) / 0.65); }
+:root[data-theme='light'] .text-white\/55 { color: rgb(var(--ink-rgb) / 0.7); }
+:root[data-theme='light'] .text-white\/60 { color: rgb(var(--ink-rgb) / 0.76); }
+:root[data-theme='light'] .text-white\/65 { color: rgb(var(--ink-rgb) / 0.8); }
+:root[data-theme='light'] .text-white\/70 { color: rgb(var(--ink-rgb) / 0.84); }
+:root[data-theme='light'] .text-white\/75 { color: rgb(var(--ink-rgb) / 0.88); }
+
+/* Chat surfaces */
+:root[data-theme='light'] .chat-wallpaper {
+  background-color: #f4effc;
+  background-image:
+    radial-gradient(ellipse at 12% 0%, rgba(139, 92, 246, 0.14), transparent 46%),
+    radial-gradient(ellipse at 98% 100%, rgba(236, 72, 153, 0.1), transparent 44%),
+    linear-gradient(160deg, #fdfbff 0%, #f4effd 52%, #fbf5fc 100%);
+}
+
+:root[data-theme='light'] .chat-bubble-own {
+  background: linear-gradient(135deg, #e9dcff 0%, #f3e4ff 46%, #ffe3f0 100%);
+  border-color: rgba(124, 58, 237, 0.24);
+  box-shadow:
+    0 10px 22px -16px rgba(124, 58, 237, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+:root[data-theme='light'] .chat-bubble-other {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(56, 38, 113, 0.1);
+  box-shadow:
+    0 10px 22px -18px rgba(76, 29, 149, 0.28),
+    0 1px 2px rgba(26, 21, 43, 0.04);
+}
+
+:root[data-theme='light'] .chat-row {
+  border-bottom-color: rgba(56, 38, 113, 0.07);
+}
+
+:root[data-theme='light'] .chat-row:hover {
+  background: rgba(124, 58, 237, 0.06);
+}
+
+:root[data-theme='light'] .chat-row-active,
+:root[data-theme='light'] .chat-row-active:hover {
+  background: linear-gradient(90deg, rgba(124, 58, 237, 0.13), rgba(236, 72, 153, 0.07));
+  box-shadow: inset 3px 0 0 #7c3aed;
+}
+
+:root[data-theme='light'] .chat-tab-active {
+  background: #ffffff;
+  color: #4c1d95;
+  box-shadow:
+    inset 0 0 0 1px rgba(124, 58, 237, 0.18),
+    0 6px 14px -10px rgba(76, 29, 149, 0.5);
+}
+
+/* Wallet cards */
+:root[data-theme='light'] .wallet-balance-card {
+  background:
+    radial-gradient(120% 130% at 100% 0%, rgba(236, 72, 153, 0.14), transparent 55%),
+    radial-gradient(100% 120% at 0% 100%, rgba(124, 58, 237, 0.12), transparent 55%),
+    linear-gradient(145deg, #ffffff 0%, #f7f1ff 55%, #fff8fc 100%);
+  border-color: rgba(124, 58, 237, 0.16);
+}
+
+:root[data-theme='light'] .wallet-plan-card {
+  background: linear-gradient(160deg, #ffffff 0%, #fbf9ff 100%);
+  border-color: rgba(56, 38, 113, 0.1);
+  box-shadow:
+    0 12px 28px -22px rgba(76, 29, 149, 0.45),
+    0 1px 2px rgba(26, 21, 43, 0.03);
+}
+
+:root[data-theme='light'] .wallet-plan-card:hover {
+  border-color: rgba(124, 58, 237, 0.35);
+  box-shadow:
+    0 18px 32px -22px rgba(124, 58, 237, 0.45),
+    0 1px 2px rgba(26, 21, 43, 0.03);
+}
+
+:root[data-theme='light'] .wallet-plan-card-active {
+  background: linear-gradient(155deg, rgba(124, 58, 237, 0.12), rgba(236, 72, 153, 0.09) 55%, rgba(255, 255, 255, 0.95));
+  border-color: rgba(124, 58, 237, 0.42);
+  box-shadow: 0 16px 34px -24px rgba(124, 58, 237, 0.55);
+}
+
+/* Swipe deck + profile surfaces */
+:root[data-theme='light'] .swipe-card {
+  border-color: rgba(255, 255, 255, 0.75);
+  box-shadow:
+    0 30px 64px -30px rgba(76, 29, 149, 0.42),
+    0 12px 28px -18px rgba(236, 72, 153, 0.22);
+}
+
+:root[data-theme='light'] .swipe-action-btn {
+  box-shadow:
+    0 14px 28px -16px rgba(76, 29, 149, 0.45),
+    0 3px 8px rgba(26, 21, 43, 0.06);
+}
+
+:root[data-theme='light'] .profile-hero-card {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(56, 38, 113, 0.1);
+  box-shadow:
+    0 26px 60px -34px rgba(76, 29, 149, 0.32),
+    0 2px 6px rgba(26, 21, 43, 0.04);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+
+:root[data-theme='light'] .profile-cover {
+  background:
+    radial-gradient(circle at 16% 18%, rgba(124, 58, 237, 0.3), transparent 46%),
+    radial-gradient(circle at 84% 16%, rgba(236, 72, 153, 0.22), transparent 48%),
+    radial-gradient(circle at 52% 108%, rgba(59, 130, 246, 0.16), transparent 52%),
+    linear-gradient(135deg, #f2e9ff 0%, #fdf0fb 52%, #edf3ff 100%);
+}
+
+:root[data-theme='light'] .profile-cover-fallback {
+  background-image: none;
+  background-color: transparent;
 }
 
 /* High Contrast Accessibility Mode */

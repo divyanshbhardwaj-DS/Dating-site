@@ -458,12 +458,12 @@ export default function EditProfile() {
 
       <form onSubmit={handleSubmit} className="mt-5 space-y-5" noValidate>
         {/* Cover + avatar */}
-        <section className="overflow-hidden rounded-3xl border border-white/10 bg-surface-dark/70">
-          <div className="relative h-36 w-full overflow-hidden bg-gradient-to-r from-primary/35 via-fuchsia-500/20 to-accent/30 sm:h-48">
+        <section className="profile-hero-card overflow-hidden rounded-3xl border border-white/10 bg-surface-dark/70">
+          <div className="profile-cover relative h-36 w-full overflow-hidden bg-gradient-to-r from-primary/35 via-fuchsia-500/20 to-accent/30 sm:h-48">
             {coverPreview ? (
               <img src={coverPreview} alt="Profile cover preview" className="h-full w-full object-cover" />
             ) : (
-              <div className="flex h-full w-full items-center justify-center bg-[radial-gradient(circle_at_20%_20%,rgba(168,85,247,0.4),transparent_55%),radial-gradient(circle_at_80%_60%,rgba(236,72,153,0.35),transparent_55%)]">
+              <div className="profile-cover-fallback flex h-full w-full items-center justify-center bg-[radial-gradient(circle_at_20%_20%,rgba(168,85,247,0.4),transparent_55%),radial-gradient(circle_at_80%_60%,rgba(236,72,153,0.35),transparent_55%)]">
                 <div className="flex items-center gap-2 text-xs text-white/45">
                   <ImageIcon size={15} /> No cover image yet
                 </div>

@@ -594,7 +594,7 @@ export default function Chat() {
                 <button
                   onClick={() => setTab('chats')}
                   className={`py-1.5 rounded-lg text-xs font-medium transition ${
-                    tab === 'chats' ? 'bg-primary/25 text-white' : 'text-white/50 hover:text-white'
+                    tab === 'chats' ? 'chat-tab-active bg-primary/25 text-white' : 'text-white/50 hover:text-white'
                   }`}
                 >
                   Chats
@@ -602,7 +602,7 @@ export default function Chat() {
                 <button
                   onClick={() => setTab('people')}
                   className={`py-1.5 rounded-lg text-xs font-medium transition ${
-                    tab === 'people' ? 'bg-primary/25 text-white' : 'text-white/50 hover:text-white'
+                    tab === 'people' ? 'chat-tab-active bg-primary/25 text-white' : 'text-white/50 hover:text-white'
                   }`}
                 >
                   People ({users.length})
@@ -628,8 +628,8 @@ export default function Chat() {
                       return (
                         <li key={conversation.id}>
                           <div
-                            className={`w-full px-4 py-3 flex items-center gap-3 border-b border-white/5 transition ${
-                              active ? 'bg-primary/15' : 'hover:bg-white/5'
+                            className={`chat-row w-full px-4 py-3 flex items-center gap-3 border-b border-white/5 transition ${
+                              active ? 'chat-row-active bg-primary/15' : 'hover:bg-white/5'
                             }`}
                           >
                             <Link
@@ -674,7 +674,7 @@ export default function Chat() {
                 <ul>
                   {filteredUsers.map((user) => (
                     <li key={user.id}>
-                      <div className="w-full px-4 py-3 flex items-center gap-3 border-b border-white/5 transition hover:bg-white/5">
+                      <div className="chat-row w-full px-4 py-3 flex items-center gap-3 border-b border-white/5 transition hover:bg-white/5">
                         <Link
                           to={`/profile/${user.id}`}
                           className="shrink-0 rounded-full transition hover:opacity-85"
@@ -984,7 +984,7 @@ export default function Chat() {
                           <div
                             role="menu"
                             aria-label="Attach media"
-                            className="absolute bottom-full left-0 z-30 mb-2 w-56 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-white/10 bg-surface-dark p-1.5 shadow-2xl"
+                            className="app-popover absolute bottom-full left-0 z-30 mb-2 w-56 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-white/10 bg-surface-dark p-1.5 shadow-2xl"
                           >
                             <button
                               type="button"
@@ -1146,8 +1146,8 @@ function MessageBubble({
       <div
         className={`max-w-[82%] sm:max-w-[65%] rounded-2xl px-3.5 py-2.5 ${
           isOwn
-            ? 'bg-gradient-to-br from-primary/45 to-accent/35 border border-primary/30 rounded-br-md'
-            : 'bg-white/[0.06] border border-white/10 rounded-bl-md'
+            ? 'chat-bubble chat-bubble-own bg-gradient-to-br from-primary/45 to-accent/35 border border-primary/30 rounded-br-md'
+            : 'chat-bubble chat-bubble-other bg-white/[0.06] border border-white/10 rounded-bl-md'
         }`}
       >
         {isGift ? (

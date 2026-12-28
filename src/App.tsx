@@ -72,7 +72,7 @@ function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="h-[100dvh] w-full bg-bg-luxury text-white flex flex-col overflow-hidden font-sans">
-      <header className="shrink-0 border-b border-white/10 bg-surface-dark/70 backdrop-blur-xl">
+      <header className="app-header shrink-0 border-b border-white/10 bg-surface-dark/70 backdrop-blur-xl">
         <div className="max-w-7xl mx-auto px-2 sm:px-4 py-2 sm:py-2.5 flex items-center gap-1 sm:gap-3">
           <Link to="/home" className="flex items-center gap-2 shrink-0" aria-label="Mingloo home">
             <LogoMark className="h-7 w-7 sm:h-8 sm:w-8" />
@@ -124,7 +124,7 @@ function AppShell({ children }: { children: React.ReactNode }) {
 
       {onHome && <SiteFooter compact showPolicies />}
 
-      <nav className="shrink-0 border-t border-white/10 bg-surface-dark/90 px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur-xl" aria-label="Primary navigation">
+      <nav className="app-bottom-nav shrink-0 border-t border-white/10 bg-surface-dark/90 px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur-xl" aria-label="Primary navigation">
         <div className="mx-auto flex w-full max-w-xl items-center justify-around gap-1">
           <Link to="/home" title="Discover" aria-label="Discover" aria-current={onHome ? 'page' : undefined} className={navItemClass(onHome)}>
             <Compass size={18} />
@@ -435,7 +435,7 @@ function NotificationBell() {
           id="notification-panel"
           role="dialog"
           aria-label="Notifications"
-          className="fixed inset-x-3 top-[calc(3.75rem+env(safe-area-inset-top))] z-[120] mx-auto flex max-h-[min(72dvh,34rem)] w-auto max-w-md flex-col overflow-hidden rounded-2xl border border-white/10 bg-surface-dark shadow-2xl sm:left-auto sm:right-4 sm:top-[4.25rem] sm:w-[min(24rem,calc(100vw-2rem))]"
+          className="app-popover fixed inset-x-3 top-[calc(3.75rem+env(safe-area-inset-top))] z-[120] mx-auto flex max-h-[min(72dvh,34rem)] w-auto max-w-md flex-col overflow-hidden rounded-2xl border border-white/10 bg-surface-dark shadow-2xl sm:left-auto sm:right-4 sm:top-[4.25rem] sm:w-[min(24rem,calc(100vw-2rem))]"
         >
           <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-3">
             <div>
