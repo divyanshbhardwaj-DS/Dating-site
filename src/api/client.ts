@@ -185,6 +185,7 @@ export interface DeleteUserResult {
     subscriptions: number;
     purchases: number;
     payment_orders: number;
+    push_subscriptions: number;
   };
 }
 

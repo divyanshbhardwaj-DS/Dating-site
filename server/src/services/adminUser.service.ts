@@ -12,6 +12,7 @@ import { PostLikeModel } from '../models/PostLike.js';
 import { PostModel } from '../models/Post.js';
 import { ProfileLikeModel } from '../models/ProfileLike.js';
 import { PurchaseModel } from '../models/Purchase.js';
+import { PushSubscriptionModel } from '../models/PushSubscription.js';
 import { SubscriptionModel } from '../models/Subscription.js';
 import { UserModel } from '../models/User.js';
 import { WalletModel } from '../models/Wallet.js';
@@ -155,6 +156,7 @@ export interface DeleteUserResult {
     subscriptions: number;
     purchases: number;
     payment_orders: number;
+    push_subscriptions: number;
   };
 }
 
@@ -162,7 +164,8 @@ export interface DeleteUserResult {
  * Permanently delete a member account and everything tied to it:
  * uploaded media objects in Supabase Storage, profile, posts (plus their
  * comments/likes), the member's comments/likes/follows, all 1:1 chats and
- * messages, wallet/transactions, subscriptions, purchases and payment orders.
+ * messages, notifications, wallet/transactions, subscriptions, purchases,
+ * payment orders and browser push subscriptions.
  */
 export async function adminDeleteUser(userIdRaw: string): Promise<DeleteUserResult> {
   if (!isObjectIdString(userIdRaw)) {
@@ -249,13 +252,14 @@ export async function adminDeleteUser(userIdRaw: string): Promise<DeleteUserResu
   // Safety net in case a message in another chat carried this user's read receipt.
   await MessageModel.updateMany({ readBy: userId }, { $pull: { readBy: userId } });
 
-  const [walletResult, txResult, subscriptionResult, purchaseResult, orderResult] =
+  const [walletResult, txResult, subscriptionResult, purchaseResult, orderResult, pushResult] =
     await Promise.all([
       WalletModel.deleteMany({ userId }),
       WalletTransactionModel.deleteMany({ userId }),
       SubscriptionModel.deleteMany({ userId }),
       PurchaseModel.deleteMany({ userId }),
       PaymentOrderModel.deleteMany({ userId }),
+      PushSubscriptionModel.deleteMany({ userId: userIdRaw }),
     ]);
 
   const userResult = await UserModel.deleteOne({ _id: userId });
@@ -288,6 +292,7 @@ export async function adminDeleteUser(userIdRaw: string): Promise<DeleteUserResu
       subscriptions: subscriptionResult.deletedCount ?? 0,
       purchases: purchaseResult.deletedCount ?? 0,
       payment_orders: orderResult.deletedCount ?? 0,
+      push_subscriptions: pushResult.deletedCount ?? 0,
     },
   };
 }

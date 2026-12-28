@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Link, useLocation, useNavigate } from 'react-router-dom';
+import { createPortal } from 'react-dom';
 import { Bell, Coins, Compass, Gift, MessageCircle, ShieldCheck, Wallet, X } from 'lucide-react';
 import { ApiClient, type SiteNotification } from './api/client';
 import { useAuth } from './auth/useAuth';
@@ -13,6 +14,12 @@ import ThemeToggle from './components/ThemeToggle';
 import UserAvatar from './components/UserAvatar';
 import { formatCoins } from './lib/format';
 import { addRealtimeListener } from './lib/realtime';
+import {
+  getDesktopNotificationPermission,
+  getPushServiceWorkerRegistration,
+  showBrowserNotification,
+  type DesktopNotificationPermission,
+} from './lib/browserNotifications';
 
 const Landing = lazy(() => import('./pages/Landing'));
 const Login = lazy(() => import('./pages/Login'));
@@ -144,17 +151,25 @@ function AppShell({ children }: { children: React.ReactNode }) {
 function NotificationBell() {
   const navigate = useNavigate();
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
   const [items, setItems] = useState<SiteNotification[]>([]);
   const [open, setOpen] = useState(false);
-  const [desktopPermission, setDesktopPermission] = useState<NotificationPermission | 'unsupported' | 'insecure'>(() => {
-    if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
-    if (!window.isSecureContext) return 'insecure';
-    return Notification.permission;
-  });
+  const [desktopPermission, setDesktopPermission] = useState<DesktopNotificationPermission>(() => getDesktopNotificationPermission());
   const [pushStatus, setPushStatus] = useState<'checking' | 'ready' | 'enabled' | 'unconfigured' | 'unsupported' | 'error'>(() => (
-    typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window ? 'checking' : 'unsupported'
+    typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && window.isSecureContext ? 'checking' : 'unsupported'
   ));
   const [pushError, setPushError] = useState('');
+  const [testState, setTestState] = useState<'idle' | 'sent' | 'failed'>('idle');
+  const pushStatusRef = useRef(pushStatus);
+  const permissionRef = useRef(desktopPermission);
+
+  useEffect(() => {
+    pushStatusRef.current = pushStatus;
+  }, [pushStatus]);
+
+  useEffect(() => {
+    permissionRef.current = desktopPermission;
+  }, [desktopPermission]);
 
   const load = useCallback(async () => {
     try {
@@ -165,42 +180,64 @@ function NotificationBell() {
     }
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    async function checkPushSubscription() {
-      if (pushStatus === 'unsupported' || desktopPermission === 'unsupported' || desktopPermission === 'insecure') return;
-      try {
-        const config = await ApiClient.getWebPushConfig();
-        if (!active) return;
-        if (!config.enabled || !config.publicKey) {
-          setPushStatus('unconfigured');
+  const refreshPushSetup = useCallback(async () => {
+    const permission = getDesktopNotificationPermission();
+    setDesktopPermission(permission);
+    if (
+      permission === 'unsupported' ||
+      permission === 'insecure' ||
+      typeof navigator === 'undefined' ||
+      !('serviceWorker' in navigator) ||
+      !('PushManager' in window)
+    ) {
+      setPushStatus('unsupported');
+      return;
+    }
+
+    setPushError('');
+    setPushStatus('checking');
+    try {
+      const config = await ApiClient.getWebPushConfig();
+      if (!config.enabled || !config.publicKey) {
+        setPushStatus('unconfigured');
+        return;
+      }
+      const registration = await getPushServiceWorkerRegistration();
+      if (!registration) {
+        setPushStatus('unsupported');
+        return;
+      }
+      const subscription = await registration.pushManager.getSubscription();
+      if (subscription) {
+        const json = subscription.toJSON();
+        if (json.endpoint && json.keys?.p256dh && json.keys.auth) {
+          await ApiClient.saveWebPushSubscription({
+            endpoint: json.endpoint,
+            expirationTime: json.expirationTime ?? null,
+            keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
+          });
+          setPushStatus('enabled');
           return;
         }
-
-        const registration = await navigator.serviceWorker.register('/push-sw.js', { scope: '/' });
-        const subscription = await registration.pushManager.getSubscription();
-        if (!active) return;
-        if (subscription) {
-          const json = subscription.toJSON();
-          if (json.endpoint && json.keys?.p256dh && json.keys.auth) {
-            await ApiClient.saveWebPushSubscription({
-              endpoint: json.endpoint,
-              expirationTime: json.expirationTime ?? null,
-              keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
-            });
-            if (active) setPushStatus('enabled');
-            return;
-          }
-        }
-        setPushStatus('ready');
-      } catch {
-        if (active) setPushStatus('error');
       }
+      setPushStatus('ready');
+    } catch {
+      setPushStatus('error');
     }
-    void checkPushSubscription();
-    return () => { active = false; };
-  // This check only runs on mount; the permission and push state are read once.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    void refreshPushSetup();
+  }, [refreshPushSetup]);
+
+  useEffect(() => {
+    const syncPermission = () => setDesktopPermission(getDesktopNotificationPermission());
+    window.addEventListener('focus', syncPermission);
+    document.addEventListener('visibilitychange', syncPermission);
+    return () => {
+      window.removeEventListener('focus', syncPermission);
+      document.removeEventListener('visibilitychange', syncPermission);
+    };
   }, []);
 
   useEffect(() => {
@@ -210,6 +247,25 @@ function NotificationBell() {
       if (event.type === 'notification:new' && event.payload?.notification) {
         const notification = event.payload.notification as SiteNotification;
         setItems((previous) => [notification, ...previous.filter((item) => item.id !== notification.id)].slice(0, 100));
+
+        if (
+          notification.type === 'chat_message' &&
+          permissionRef.current === 'granted' &&
+          pushStatusRef.current !== 'enabled'
+        ) {
+          const chatPath = notification.reference_id ? `/chat/${notification.reference_id}` : '/chat';
+          const readingChat = document.visibilityState === 'visible' &&
+            Boolean(notification.reference_id) &&
+            window.location.pathname === chatPath;
+          if (!readingChat) {
+            void showBrowserNotification({
+              title: notification.title,
+              body: notification.body,
+              url: chatPath,
+              tag: notification.reference_id ? `chat-${notification.reference_id}` : notification.id,
+            });
+          }
+        }
       } else if (event.type === 'notification:chat_read' && event.payload?.referenceId) {
         const chatId = String(event.payload.referenceId);
         setItems((previous) => previous.map((item) => item.type === 'chat_message' && item.reference_id === chatId
@@ -226,7 +282,8 @@ function NotificationBell() {
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (event: PointerEvent) => {
-      if (!panelRef.current?.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (!panelRef.current?.contains(target) && !triggerRef.current?.contains(target)) setOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setOpen(false);
@@ -240,13 +297,10 @@ function NotificationBell() {
   }, [open]);
 
   async function enablePushNotifications() {
-    if (typeof window === 'undefined' || !('Notification' in window)) {
-      setDesktopPermission('unsupported');
+    const permissionState = getDesktopNotificationPermission();
+    if (permissionState === 'unsupported' || permissionState === 'insecure') {
+      setDesktopPermission(permissionState);
       setPushStatus('unsupported');
-      return;
-    }
-    if (!window.isSecureContext) {
-      setDesktopPermission('insecure');
       return;
     }
     try {
@@ -261,12 +315,18 @@ function NotificationBell() {
       }
 
       setPushError('');
+      setTestState('idle');
+      setPushStatus('checking');
       const config = await ApiClient.getWebPushConfig();
       if (!config.enabled || !config.publicKey) {
         setPushStatus('unconfigured');
         return;
       }
-      const registration = await navigator.serviceWorker.register('/push-sw.js', { scope: '/' });
+      const registration = await getPushServiceWorkerRegistration();
+      if (!registration) {
+        setPushStatus('unsupported');
+        return;
+      }
       let subscription = await registration.pushManager.getSubscription();
       if (!subscription) {
         const paddedKey = config.publicKey.replace(/-/g, '+').replace(/_/g, '/');
@@ -288,13 +348,13 @@ function NotificationBell() {
       setPushStatus('enabled');
     } catch (error: any) {
       setPushStatus('error');
-      setPushError(error?.message || 'Could not enable push notifications.');
+      setPushError(error?.message || 'Could not enable background alerts.');
     }
   }
 
   async function disablePushNotifications() {
     try {
-      const registration = await navigator.serviceWorker.getRegistration('/');
+      const registration = await getPushServiceWorkerRegistration();
       const subscription = await registration?.pushManager.getSubscription();
       if (subscription) {
         await ApiClient.deleteWebPushSubscription(subscription.endpoint);
@@ -303,8 +363,18 @@ function NotificationBell() {
       setPushStatus('ready');
       setPushError('');
     } catch (error: any) {
-      setPushError(error?.message || 'Could not disable push notifications.');
+      setPushError(error?.message || 'Could not disable background alerts.');
     }
+  }
+
+  async function sendTestNotification() {
+    const shown = await showBrowserNotification({
+      title: 'Mingloo test alert',
+      body: 'Chrome notifications are working. New messages will appear like this.',
+      url: '/home',
+      tag: 'mingloo-test',
+    });
+    setTestState(shown ? 'sent' : 'failed');
   }
 
   async function openNotification(item: SiteNotification) {
@@ -318,9 +388,36 @@ function NotificationBell() {
   }
 
   const unread = items.filter((item) => !item.read_at).length;
+  const permissionGranted = desktopPermission === 'granted';
+  const alertTitle = pushStatus === 'enabled'
+    ? 'Chrome alerts are on'
+    : permissionGranted
+      ? 'Browser alerts are on for open tabs'
+      : 'Chrome notifications';
+  const alertDescription = desktopPermission === 'denied'
+    ? 'Chrome is blocking notifications for this site. Allow them in the site settings next to the address bar.'
+    : desktopPermission === 'insecure'
+      ? 'Desktop notifications need a secure HTTPS connection.'
+      : desktopPermission === 'unsupported'
+        ? 'This browser does not support desktop notifications.'
+        : pushStatus === 'enabled'
+          ? 'New message alerts will appear on this device, even when Mingloo is in the background.'
+          : permissionGranted && pushStatus === 'unconfigured'
+            ? 'Open-tab alerts are active. Background alerts need VAPID keys on the server.'
+            : permissionGranted && pushStatus === 'unsupported'
+              ? 'Open-tab alerts are active. Background alerts are not supported in this browser.'
+              : permissionGranted && pushStatus === 'checking'
+                ? 'Open-tab alerts are active. Checking background alert support...'
+                : permissionGranted && pushStatus === 'error'
+                  ? (pushError || 'Background alerts could not be enabled. Open-tab alerts are still active.')
+                  : pushStatus === 'ready' || pushStatus === 'checking'
+                    ? 'Get alerts for new messages, even when Mingloo is in the background.'
+                    : 'Get alerts for new messages while Mingloo is open in a tab.';
+
   return (
     <div ref={panelRef} className="shrink-0">
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen((value) => !value)}
         className={`relative rounded-xl p-2 transition ${open ? 'bg-primary/15 text-white' : 'text-white/55 hover:bg-white/10 hover:text-white'}`}
@@ -333,47 +430,95 @@ function NotificationBell() {
         <Bell size={16} />
         {unread > 0 && <span className="on-brand absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-primary text-[9px] leading-4 text-center font-bold text-white">{unread > 99 ? '99+' : unread}</span>}
       </button>
-      {open && (
+      {open && createPortal(
         <div
           id="notification-panel"
           role="dialog"
           aria-label="Notifications"
-          className="fixed inset-x-3 top-[calc(3.75rem+env(safe-area-inset-top))] z-[120] mx-auto flex max-h-[min(72dvh,34rem)] w-auto max-w-md flex-col overflow-hidden rounded-2xl border border-white/10 bg-surface-dark/95 shadow-2xl backdrop-blur-2xl sm:left-auto sm:right-4 sm:top-[4.25rem] sm:w-[min(24rem,calc(100vw-2rem))]"
+          className="fixed inset-x-3 top-[calc(3.75rem+env(safe-area-inset-top))] z-[120] mx-auto flex max-h-[min(72dvh,34rem)] w-auto max-w-md flex-col overflow-hidden rounded-2xl border border-white/10 bg-surface-dark shadow-2xl sm:left-auto sm:right-4 sm:top-[4.25rem] sm:w-[min(24rem,calc(100vw-2rem))]"
         >
           <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-3">
             <div>
               <p className="font-display text-sm font-bold">Notifications</p>
-              <p className="mt-0.5 text-[11px] text-white/45">{unread ? `${unread} unread` : 'You’re all caught up'}</p>
+              <p className="mt-0.5 text-[11px] text-white/45">{unread ? `${unread} unread` : 'You\u2019re all caught up'}</p>
             </div>
             <button type="button" onClick={() => setOpen(false)} className="rounded-lg p-2 text-white/45 transition hover:bg-white/10 hover:text-white" aria-label="Close notifications"><X size={15} /></button>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-            {(desktopPermission === 'default' || desktopPermission === 'granted') && pushStatus === 'ready' && (
-              <div className="border-b border-white/5 bg-primary/[0.06] px-4 py-3">
-              <p className="text-xs text-white/70">Get message alerts even when Mingloo is in the background.</p>
-              <button type="button" onClick={() => void enablePushNotifications()} className="mt-2 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:brightness-110 transition">
-                Enable push notifications
-              </button>
+            <div className="border-b border-white/5 px-4 py-3">
+              <div className="flex items-start gap-2.5">
+                <span className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl border ${
+                  pushStatus === 'enabled'
+                    ? 'border-emerald-400/25 bg-emerald-400/10 text-emerald-300'
+                    : permissionGranted
+                      ? 'border-primary/25 bg-primary/10 text-primary'
+                      : 'border-white/10 bg-white/[0.04] text-white/55'
+                }`}
+                >
+                  <Bell size={15} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-white/90">{alertTitle}</p>
+                  <p className="mt-0.5 break-words text-[11px] leading-relaxed text-white/50">{alertDescription}</p>
+                  {desktopPermission === 'default' && (
+                    <button
+                      type="button"
+                      onClick={() => void enablePushNotifications()}
+                      className="mt-2.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white transition hover:brightness-110"
+                    >
+                      {pushStatus === 'ready' || pushStatus === 'checking' ? 'Enable notifications' : 'Enable browser alerts'}
+                    </button>
+                  )}
+                  {desktopPermission === 'default' && pushStatus === 'unconfigured' && (
+                    <p className="mt-1.5 text-[11px] text-amber-200/75">Background alerts need VAPID keys on the server.</p>
+                  )}
+                  {permissionGranted && (
+                    <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
+                      {pushStatus === 'ready' && (
+                        <button
+                          type="button"
+                          onClick={() => void enablePushNotifications()}
+                          className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white transition hover:brightness-110"
+                        >
+                          Enable background alerts
+                        </button>
+                      )}
+                      {pushStatus === 'error' && (
+                        <button
+                          type="button"
+                          onClick={() => void enablePushNotifications()}
+                          className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white transition hover:brightness-110"
+                        >
+                          Try again
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => void sendTestNotification()}
+                        className="rounded-lg border border-white/12 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-white/75 transition hover:border-white/25 hover:text-white"
+                      >
+                        Send test alert
+                      </button>
+                      {pushStatus === 'enabled' && (
+                        <button
+                          type="button"
+                          onClick={() => void disablePushNotifications()}
+                          className="text-[11px] text-white/45 underline underline-offset-2 transition hover:text-white"
+                        >
+                          Turn off background alerts
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {permissionGranted && testState === 'sent' && (
+                    <p className="mt-2 text-[11px] text-emerald-300">Test alert sent. Check Chrome notifications.</p>
+                  )}
+                  {permissionGranted && testState === 'failed' && (
+                    <p className="mt-2 text-[11px] text-rose-300">Chrome could not show the test alert.</p>
+                  )}
+                </div>
+              </div>
             </div>
-            )}
-            {pushStatus === 'checking' && <p className="border-b border-white/5 px-4 py-3 text-xs text-white/45">Checking push notification setup…</p>}
-            {pushStatus === 'enabled' && (
-              <div className="border-b border-white/5 px-4 py-3">
-                <p className="text-xs text-emerald-200">Push alerts are enabled on this device.</p>
-                <button type="button" onClick={() => void disablePushNotifications()} className="mt-2 text-[11px] text-white/45 underline underline-offset-2 hover:text-white">Turn off push alerts</button>
-              </div>
-            )}
-            {pushStatus === 'unconfigured' && <p className="border-b border-white/5 px-4 py-3 text-xs text-amber-200/80">Push alerts need VAPID keys on the server.</p>}
-            {pushStatus === 'error' && (
-              <div className="border-b border-white/5 px-4 py-3">
-                <p className="text-xs text-rose-200/80">{pushError || 'Push setup failed. Check the connection and try again.'}</p>
-                <button type="button" onClick={() => void enablePushNotifications()} className="mt-2 text-[11px] text-white/65 underline underline-offset-2 hover:text-white">Try again</button>
-              </div>
-            )}
-            {pushStatus === 'unsupported' && <p className="border-b border-white/5 px-4 py-3 text-xs text-white/55">This browser does not support push notifications.</p>}
-            {desktopPermission === 'denied' && <p className="border-b border-white/5 px-4 py-3 text-xs text-white/55">Chrome is blocking notifications for this site. Allow them in the site settings next to the address bar.</p>}
-            {desktopPermission === 'insecure' && <p className="border-b border-white/5 px-4 py-3 text-xs text-white/55">Desktop notifications need a secure HTTPS connection.</p>}
-            {desktopPermission === 'unsupported' && <p className="border-b border-white/5 px-4 py-3 text-xs text-white/55">This browser does not support desktop notifications.</p>}
             {items.length === 0 ? (
               <div className="flex flex-col items-center px-6 py-9 text-center">
                 <span className="grid h-11 w-11 place-items-center rounded-2xl border border-primary/15 bg-primary/10 text-primary"><Bell size={18} /></span>
@@ -401,7 +546,8 @@ function NotificationBell() {
               </button>
             ))}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
