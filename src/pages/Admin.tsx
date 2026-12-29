@@ -94,11 +94,11 @@ export default function Admin() {
   }
 
   return (
-    <div className="min-h-[100dvh] w-full bg-bg-luxury text-white flex flex-col relative overflow-hidden">
+    <div className="h-[100dvh] w-full bg-bg-luxury text-white flex flex-col overflow-hidden relative">
       <div className="pointer-events-none absolute -top-40 -left-32 w-[520px] h-[520px] rounded-full bg-primary/20 blur-[140px]" />
       <div className="pointer-events-none absolute top-1/3 -right-40 w-[520px] h-[520px] rounded-full bg-accent/15 blur-[140px]" />
 
-      <header className="app-header relative z-10 border-b border-white/10 bg-surface-dark/70 backdrop-blur-xl">
+      <header className="app-header relative z-10 shrink-0 border-b border-white/10 bg-surface-dark/70 backdrop-blur-xl">
         <div className="max-w-6xl mx-auto px-3 sm:px-4 py-3 flex items-center justify-between gap-2 sm:gap-3">
           <Link to="/" className="flex items-center gap-1.5 sm:gap-2 shrink-0" aria-label="Mingloo home">
             <LogoMark className="h-6 w-6 sm:h-7 sm:w-7" />
@@ -131,7 +131,7 @@ export default function Admin() {
         </div>
       </header>
 
-      <main className="relative z-10 flex-1 min-w-0">
+      <main className="relative z-10 flex-1 min-h-0 min-w-0 overflow-y-auto">
         <div className="max-w-6xl mx-auto px-3 sm:px-4 py-5 sm:py-6 space-y-4 sm:space-y-6">
           <header>
             <h1 className="font-display text-2xl font-extrabold gradient-text">Admin panel</h1>
