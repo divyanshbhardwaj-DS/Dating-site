@@ -31,7 +31,42 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Montserrat:wght@500;600;700;800&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0..1,0&display=swap" rel="stylesheet" />
   </head>
   <body>
+    <div
+      id="boot-fallback"
+      style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:#f6f2fd;color:#1b1828;font-family:system-ui,-apple-system,Segoe UI,sans-serif;font-size:14px"
+    >
+      Loading Mingloo…
+    </div>
     <div id="root"></div>
+    <script>
+      (function () {
+        var fallback = document.getElementById('boot-fallback');
+        if (!fallback) return;
+        function showRetryMessage() {
+          fallback.innerHTML =
+            '<div style="max-width:320px;padding:0 20px;text-align:center">' +
+            '<p style="margin:0 0 14px;font-weight:600">Mingloo could not finish loading.</p>' +
+            '<button type="button" onclick="location.reload()" style="border:0;border-radius:999px;padding:10px 20px;font-weight:600;color:#fff;background:linear-gradient(90deg,#7c3aed,#db2777);cursor:pointer">Reload</button>' +
+            '</div>';
+          try {
+            var key = 'mingloo_boot_reload_at';
+            var last = Number(sessionStorage.getItem(key) || 0);
+            if (!Number.isFinite(last) || Date.now() - last > 20000) {
+              sessionStorage.setItem(key, String(Date.now()));
+              setTimeout(function () { location.reload(); }, 400);
+            }
+          } catch (e) {}
+        }
+        var bootTimer = setTimeout(showRetryMessage, 15000);
+        window.addEventListener('error', function (event) {
+          var target = event && event.target;
+          if (target && target.tagName === 'SCRIPT') {
+            clearTimeout(bootTimer);
+            showRetryMessage();
+          }
+        }, true);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

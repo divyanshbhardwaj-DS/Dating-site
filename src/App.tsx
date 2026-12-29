@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Link, useLocation, useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { Bell, Coins, Compass, Gift, MessageCircle, Wallet, X } from 'lucide-react';
@@ -13,6 +13,7 @@ import PublicLayout from './components/PublicLayout';
 import SiteFooter from './components/SiteFooter';
 import ThemeToggle from './components/ThemeToggle';
 import UserAvatar from './components/UserAvatar';
+import { lazyWithRetry } from './lib/chunkErrors';
 import { formatCoins } from './lib/format';
 import { addRealtimeListener } from './lib/realtime';
 import {
@@ -22,22 +23,22 @@ import {
   type DesktopNotificationPermission,
 } from './lib/browserNotifications';
 
-const Landing = lazy(() => import('./pages/Landing'));
-const Login = lazy(() => import('./pages/Login'));
-const Signup = lazy(() => import('./pages/Signup'));
-const Onboarding = lazy(() => import('./pages/Onboarding'));
-const Home = lazy(() => import('./pages/Home'));
-const Profile = lazy(() => import('./pages/Profile'));
-const EditProfile = lazy(() => import('./pages/EditProfile'));
-const Chat = lazy(() => import('./pages/Chat'));
-const WalletPage = lazy(() => import('./pages/Wallet'));
-const AdminPage = lazy(() => import('./pages/Admin'));
-const Contact = lazy(() => import('./pages/Contact'));
-const Terms = lazy(() => import('./pages/Terms'));
-const CommunityGuidelines = lazy(() => import('./pages/CommunityGuidelines'));
-const Privacy = lazy(() => import('./pages/Privacy'));
-const RefundPolicy = lazy(() => import('./pages/RefundPolicy'));
-const ShippingPolicy = lazy(() => import('./pages/ShippingPolicy'));
+const Landing = lazyWithRetry(() => import('./pages/Landing'));
+const Login = lazyWithRetry(() => import('./pages/Login'));
+const Signup = lazyWithRetry(() => import('./pages/Signup'));
+const Onboarding = lazyWithRetry(() => import('./pages/Onboarding'));
+const Home = lazyWithRetry(() => import('./pages/Home'));
+const Profile = lazyWithRetry(() => import('./pages/Profile'));
+const EditProfile = lazyWithRetry(() => import('./pages/EditProfile'));
+const Chat = lazyWithRetry(() => import('./pages/Chat'));
+const WalletPage = lazyWithRetry(() => import('./pages/Wallet'));
+const AdminPage = lazyWithRetry(() => import('./pages/Admin'));
+const Contact = lazyWithRetry(() => import('./pages/Contact'));
+const Terms = lazyWithRetry(() => import('./pages/Terms'));
+const CommunityGuidelines = lazyWithRetry(() => import('./pages/CommunityGuidelines'));
+const Privacy = lazyWithRetry(() => import('./pages/Privacy'));
+const RefundPolicy = lazyWithRetry(() => import('./pages/RefundPolicy'));
+const ShippingPolicy = lazyWithRetry(() => import('./pages/ShippingPolicy'));
 
 function Page({ children }: { children: React.ReactNode }) {
   return <Suspense fallback={<LoadingScreen />}>{children}</Suspense>;
