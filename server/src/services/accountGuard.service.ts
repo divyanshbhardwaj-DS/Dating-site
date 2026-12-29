@@ -53,6 +53,9 @@ export function activeAdultUserFilter(now: Date = new Date()): Record<string, an
     dateOfBirth: { $ne: null, $lte: adultCutoffDate(now) },
     $or: [
       { accountStatus: 'active' },
+      // Accounts created before the moderation status field existed have no
+      // accountStatus stored; treat missing/null the same as 'active'.
+      { accountStatus: null },
       { accountStatus: 'suspended', suspendedUntil: { $ne: null, $lte: now } },
     ],
   };
