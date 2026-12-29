@@ -10,7 +10,8 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
-    "start": "node dist/server.js"
+    "start": "node dist/server.js",
+    "notify:age": "tsx src/scripts/notifyAgeDetails.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",

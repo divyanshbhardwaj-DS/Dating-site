@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { adminLogin } from '../controllers/adminAuth.controller.js';
 import { listAdminNotifications, readAdminNotification } from '../controllers/notification.controller.js';
-import { deleteUser, listUsers } from '../controllers/adminUser.controller.js';
+import { deleteUser, listUsers, notifyAgeDetails } from '../controllers/adminUser.controller.js';
 import {
   adminListModerationActionsHandler,
   adminListReportsHandler,
@@ -57,6 +57,11 @@ const userStatusSchema = z.object({
   suspendDays: z.number().int().min(1).max(365).nullable().optional(),
 });
 
+const notifyAgeSchema = z.object({
+  sendEmails: z.boolean().optional(),
+  skipExisting: z.boolean().optional(),
+});
+
 // Public: exchange ADMIN_ID + ADMIN_PASSWORD for a short-lived admin token.
 router.post('/login', adminLoginLimiter, validateBody(adminLoginSchema), asyncHandler(adminLogin));
 
@@ -65,6 +70,7 @@ router.use(requireAdmin);
 
 // Member account management (list/search and full cascade delete).
 router.get('/users', asyncHandler(listUsers));
+router.post('/users/notify-age', validateBody(notifyAgeSchema), asyncHandler(notifyAgeDetails));
 router.delete('/users/:userId', asyncHandler(deleteUser));
 
 // UGC moderation dashboard: report queue, actions, audit trail.

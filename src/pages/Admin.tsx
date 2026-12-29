@@ -9,6 +9,7 @@ import {
   Image as ImageIcon,
   Loader2,
   LogOut,
+  Mail,
   RefreshCw,
   Save,
   Search,
@@ -27,6 +28,7 @@ import {
   getAdminToken,
   setAdminToken,
   type AdminUserSummary,
+  type AgeNoticeResult,
   type DeleteUserResult,
   type ModerationActionEntry,
   type PaymentOrder,
@@ -343,6 +345,7 @@ function UsersPanel() {
   const [totalUsers, setTotalUsers] = useState(0);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [notifying, setNotifying] = useState(false);
   const [target, setTarget] = useState<AdminUserSummary | null>(null);
 
   const load = useCallback(async () => {
@@ -382,6 +385,39 @@ function UsersPanel() {
     applySearch(searchInput);
   }
 
+  async function handleNotifyMissingAge() {
+    setNotifying(true);
+    setMessage(null);
+    try {
+      const res: AgeNoticeResult = await ApiClient.adminNotifyAgeDetails({
+        sendEmails: true,
+        skipExisting: true,
+      });
+      const emailSummary = res.emailConfigured
+        ? `${res.emailsSent} email${res.emailsSent === 1 ? '' : 's'} sent${
+            res.emailsFailed ? `, ${res.emailsFailed} failed` : ''
+          }`
+        : `email provider not configured (${res.emailsSkipped} email${
+            res.emailsSkipped === 1 ? '' : 's'
+          } skipped)`;
+      setMessage({
+        kind: res.emailsFailed ? 'err' : 'ok',
+        text: `Age reminder: ${res.totalMissingAge} account${
+          res.totalMissingAge === 1 ? '' : 's'
+        } without a date of birth · ${res.notified} notification${
+          res.notified === 1 ? '' : 's'
+        } created · ${res.notificationsSkipped} already notified · ${emailSummary}.`,
+      });
+    } catch (err) {
+      setMessage({
+        kind: 'err',
+        text: err instanceof ApiError ? err.message : 'Could not send the age reminder.',
+      });
+    } finally {
+      setNotifying(false);
+    }
+  }
+
   function handleDeleted(result: DeleteUserResult) {
     const removed = result.deleted;
     const label =
@@ -417,6 +453,23 @@ function UsersPanel() {
           aria-label="Refresh members"
         >
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+        </button>
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] px-3 py-2.5">
+        <Mail size={14} className="shrink-0 text-amber-300" />
+        <p className="min-w-0 flex-1 text-[11px] leading-snug text-white/55">
+          Ask every account without a date of birth to confirm their age (in-app notification + email when
+          a provider is configured). Accounts already notified are skipped, so it is safe to run again.
+        </p>
+        <button
+          type="button"
+          onClick={() => void handleNotifyMissingAge()}
+          disabled={notifying}
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-[11px] font-semibold text-amber-200 transition hover:bg-amber-400/20 disabled:opacity-50"
+        >
+          {notifying ? <Loader2 size={12} className="animate-spin" /> : <Mail size={12} />}
+          {notifying ? 'Sending…' : 'Notify missing age'}
         </button>
       </div>
 

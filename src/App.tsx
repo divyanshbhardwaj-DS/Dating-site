@@ -6,6 +6,7 @@ import { ApiClient, type SiteNotification } from './api/client';
 import { useAuth } from './auth/useAuth';
 import RequireAuth from './auth/RequireAuth';
 import GuestRoute from './auth/GuestRoute';
+import AgeVerificationGate from './components/AgeVerificationGate';
 import LoadingScreen from './components/LoadingScreen';
 import LogoMark from './components/LogoMark';
 import PublicLayout from './components/PublicLayout';
@@ -379,7 +380,8 @@ function NotificationBell() {
       void ApiClient.markNotificationRead(item.id).catch(() => {});
     }
     setOpen(false);
-    if (item.type === 'chat_message' && item.reference_id) navigate(`/chat/${item.reference_id}`);
+    if (item.type === 'age_verification_required') navigate('/profile/edit');
+    else if (item.type === 'chat_message' && item.reference_id) navigate(`/chat/${item.reference_id}`);
     else if (item.reference_id) navigate('/wallet');
   }
 
@@ -561,6 +563,7 @@ function ProtectedPage({ children }: { children: React.ReactNode }) {
 export default function App() {
   return (
     <BrowserRouter>
+      <AgeVerificationGate />
       <Routes>
         <Route path="/" element={<HomeRoute />} />
         <Route

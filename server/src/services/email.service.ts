@@ -48,6 +48,22 @@ async function sendViaResend(input: EmailInput, apiKey: string, from: string): P
   return true;
 }
 
+function looksLikePlaceholder(value: string): boolean {
+  return /your-verified|your-brevo|replace-with|placeholder|example\.com/i.test(value);
+}
+
+/** True only when a real provider key and verified sender are configured. */
+export function isEmailConfigured(): boolean {
+  const brevoKey = String(process.env.BREVO_API_KEY || '').trim();
+  const resendKey = String(process.env.RESEND_API_KEY || '').trim();
+  const from = String(process.env.EMAIL_FROM || '').trim();
+  if (!from || (!brevoKey && !resendKey)) return false;
+  if (looksLikePlaceholder(from)) return false;
+  if (brevoKey && looksLikePlaceholder(brevoKey)) return false;
+  if (!brevoKey && resendKey && looksLikePlaceholder(resendKey)) return false;
+  return true;
+}
+
 /**
  * Send transactional notices through a free email provider.
  * BREVO_API_KEY wins (free 300/day, only a verified sender email needed);
@@ -57,7 +73,7 @@ export async function sendEmail(input: EmailInput): Promise<boolean> {
   const brevoKey = String(process.env.BREVO_API_KEY || '').trim();
   const resendKey = String(process.env.RESEND_API_KEY || '').trim();
   const from = String(process.env.EMAIL_FROM || '').trim();
-  if ((!brevoKey && !resendKey) || !from || !input.to.trim()) {
+  if (!isEmailConfigured() || !input.to.trim()) {
     console.warn('[EMAIL] Not sent: configure BREVO_API_KEY (recommended, free) or RESEND_API_KEY, EMAIL_FROM, and the recipient email.');
     return false;
   }
@@ -152,5 +168,27 @@ export async function emailPaymentDecision(input: {
     to: input.to,
     subject: `Payment ${verified ? 'verified' : 'rejected'}: ${input.orderRef}`,
     html: `<p>Hello ${escapeHtml(input.userName)},</p><p>Your payment order <strong>${escapeHtml(input.orderRef)}</strong> was ${verified ? 'verified by our admin team. Your coins are now confirmed.' : `rejected. Reason: ${escapeHtml(input.reason || 'Payment could not be confirmed.')}`}</p>`,
+  });
+}
+
+export async function emailAgeVerificationRequired(input: {
+  to: string;
+  userName: string;
+}) {
+  const base = clientBaseUrl();
+  const profileUrl = base ? `${base}/profile/edit` : '';
+  return sendEmail({
+    to: input.to,
+    subject: 'Action required: confirm your age on Mingloo',
+    html: [
+      `<p>Hello ${escapeHtml(input.userName || 'there')},</p>`,
+      '<p>Mingloo is an adults-only (18+) app. We do not have a date of birth on your account, so we need you to confirm your age to keep using it.</p>',
+      '<p>Your profile is currently hidden from other members and social features are limited until your age is confirmed. Please sign in and add your date of birth in your profile. It takes less than a minute.</p>',
+      profileUrl
+        ? `<p><a href="${escapeHtml(profileUrl)}">Confirm my age</a></p>`
+        : '<p>Sign in and open Edit profile to add your date of birth.</p>',
+      '<p>You must be at least 18 years old to use Mingloo. If you are under 18, please stop using the app and contact support so we can close your account. Your exact date of birth is never shown publicly.</p>',
+      '<p>Thank you,<br>Mingloo Team</p>',
+    ].join(''),
   });
 }

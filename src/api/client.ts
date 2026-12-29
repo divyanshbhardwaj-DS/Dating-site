@@ -16,6 +16,10 @@ export interface UserProfile {
   cover_url?: string | null;
   verified?: boolean;
   onboarded: boolean;
+  account_status?: 'active' | 'suspended' | 'banned';
+  status_reason?: string | null;
+  is_adult?: boolean;
+  minimum_age?: number;
   created_at: string;
   updated_at: string;
 }
@@ -171,6 +175,16 @@ export interface AdminUserSummary {
   age?: number | null;
   open_reports_count?: number;
   strikes?: number;
+}
+
+export interface AgeNoticeResult {
+  totalMissingAge: number;
+  notified: number;
+  notificationsSkipped: number;
+  emailConfigured: boolean;
+  emailsSent: number;
+  emailsFailed: number;
+  emailsSkipped: number;
 }
 
 export type ReportTargetType = 'user' | 'profile' | 'post' | 'comment' | 'message' | 'media';
@@ -981,6 +995,14 @@ export const ApiClient = {
     return request<DeleteUserResult>(`/admin/users/${encodeURIComponent(userId)}`, {
       method: 'DELETE',
       auth: 'admin',
+    });
+  },
+
+  adminNotifyAgeDetails(opts: { sendEmails?: boolean; skipExisting?: boolean } = {}) {
+    return request<AgeNoticeResult>('/admin/users/notify-age', {
+      method: 'POST',
+      auth: 'admin',
+      body: JSON.stringify(opts),
     });
   },
 
