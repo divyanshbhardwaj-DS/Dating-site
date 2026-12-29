@@ -566,7 +566,7 @@ export default function Profile() {
               </div>
             </div>
 
-            <div ref={menuRef} className={`relative ${isSelf ? 'grid w-full grid-cols-2 sm:flex sm:w-auto' : 'flex'} flex-wrap items-center gap-2 sm:justify-end`}>
+            <div ref={menuRef} className={`relative ${isSelf ? 'grid w-full grid-cols-2 sm:flex sm:w-auto' : 'flex w-full sm:w-auto'} flex-wrap items-center gap-2 sm:justify-end`}>
               {isSelf ? (
                 <>
                   <Link
@@ -605,7 +605,7 @@ export default function Profile() {
                     onClick={() => void handleToggleFollow()}
                     disabled={followPending}
                     aria-pressed={Boolean(user.is_following)}
-                    className={`inline-flex min-w-[112px] items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition disabled:opacity-55 ${
+                    className={`inline-flex min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-semibold transition disabled:opacity-55 sm:min-w-[112px] sm:flex-none sm:px-5 ${
                       user.is_following
                         ? 'border border-white/15 bg-white/[0.05] text-white/85 hover:border-red-400/40 hover:bg-red-500/10 hover:text-red-200'
                         : 'bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/20 hover:opacity-95'
@@ -624,7 +624,7 @@ export default function Profile() {
                     type="button"
                     onClick={() => void handleMessage()}
                     disabled={startingChat}
-                    className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-5 py-2.5 text-sm font-semibold text-white/85 transition hover:border-primary/45 hover:bg-white/[0.07] disabled:opacity-55"
+                    className="inline-flex min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-white/15 bg-white/[0.04] px-4 py-2.5 text-sm font-semibold text-white/85 transition hover:border-primary/45 hover:bg-white/[0.07] disabled:opacity-55 sm:flex-none sm:px-5"
                   >
                     {startingChat ? (
                       <Loader2 size={15} className="animate-spin" />
