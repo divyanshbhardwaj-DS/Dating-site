@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { ApiClient, type PublicUser } from '../api/client';
 import { useAuth } from '../auth/useAuth';
+import SiteFooter from '../components/SiteFooter';
 import {
   formatDistance,
   initials,
@@ -225,8 +226,9 @@ export default function Home() {
   const visibleCards = queue.slice(0, 3);
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 py-4 sm:py-6 lg:py-8">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+    <div className="flex min-h-full w-full flex-col">
+      <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-4 sm:px-6 sm:py-6 lg:py-8">
+        <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-primary/90">
             <Compass size={14} />
@@ -544,7 +546,10 @@ export default function Home() {
             </ul>
           </div>
         </aside>
+        </div>
       </div>
+
+      <SiteFooter compact showPolicies />
     </div>
   );
 }
