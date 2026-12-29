@@ -14,8 +14,8 @@ export default function SiteFooter({ compact = false, showPolicies = true }: { c
 
   if (compact) {
     return (
-      <footer className="shrink-0 border-t border-white/10 bg-surface-dark/70 backdrop-blur-xl px-3 py-1.5 text-[11px] leading-snug text-white/45">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center gap-x-3 gap-y-0.5">
+      <footer className="shrink-0 border-t border-white/10 bg-surface-dark/70 backdrop-blur-xl px-3 py-2 text-[11px] leading-snug text-white/45">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-1">
           <span className="min-w-0">
             <span className="font-display font-semibold text-white/70">{SITE_NAME}</span>
             <span className="hidden sm:inline">
@@ -27,27 +27,29 @@ export default function SiteFooter({ compact = false, showPolicies = true }: { c
             </span>
           </span>
 
-          {showPolicies && (
-            <nav className="flex flex-wrap items-center gap-x-3 gap-y-0.5" aria-label="Policy links">
-              {POLICY_LINKS.map((link) => (
-                <Link
-                  key={link.to}
-                  to={link.to}
-                  className="text-primary/85 hover:text-primary hover:underline"
-                >
-                  {link.shortLabel}
-                </Link>
-              ))}
-            </nav>
-          )}
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 sm:ml-auto">
+            {showPolicies && (
+              <nav className="flex flex-wrap items-center gap-x-3 gap-y-0.5" aria-label="Policy links">
+                {POLICY_LINKS.map((link) => (
+                  <Link
+                    key={link.to}
+                    to={link.to}
+                    className="text-primary/85 hover:text-primary hover:underline"
+                  >
+                    {link.shortLabel}
+                  </Link>
+                ))}
+              </nav>
+            )}
 
-          <a
-            href={`mailto:${SUPPORT_EMAIL}`}
-            className="sm:ml-auto inline-flex items-center gap-1 text-primary/85 hover:text-primary hover:underline break-all"
-          >
-            <Mail size={11} className="shrink-0" />
-            {SUPPORT_EMAIL}
-          </a>
+            <a
+              href={`mailto:${SUPPORT_EMAIL}`}
+              className="inline-flex items-center gap-1 text-primary/85 hover:text-primary hover:underline"
+            >
+              <Mail size={11} className="shrink-0" />
+              {SUPPORT_EMAIL}
+            </a>
+          </div>
         </div>
       </footer>
     );
