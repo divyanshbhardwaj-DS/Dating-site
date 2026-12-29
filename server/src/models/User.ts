@@ -33,6 +33,14 @@ const userSchema = new Schema(
     role: { type: String, enum: ['user', 'admin'], default: 'user' },
     onboarded: { type: Boolean, default: false },
     lastLoginAt: { type: Date, default: null },
+    /** Incremented to revoke every existing JWT for this account. */
+    tokenVersion: { type: Number, default: 0, min: 0 },
+    /** Moderation state enforced by auth, sockets, discovery and messaging. */
+    accountStatus: { type: String, enum: ['active', 'suspended', 'banned'], default: 'active' },
+    statusReason: { type: String, default: null, maxlength: 500 },
+    statusChangedAt: { type: Date, default: null },
+    statusChangedBy: { type: String, default: null, maxlength: 128 },
+    suspendedUntil: { type: Date, default: null },
   },
   {
     timestamps: true,

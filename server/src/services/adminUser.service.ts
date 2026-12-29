@@ -17,6 +17,12 @@ import { SubscriptionModel } from '../models/Subscription.js';
 import { UserModel } from '../models/User.js';
 import { WalletModel } from '../models/Wallet.js';
 import { WalletTransactionModel } from '../models/WalletTransaction.js';
+import { BlockModel } from '../models/Block.js';
+import { GooglePlayPurchaseModel } from '../models/GooglePlayPurchase.js';
+import { ModerationActionModel } from '../models/ModerationAction.js';
+import { ReportModel } from '../models/Report.js';
+import { effectiveAccountStatus } from './accountGuard.service.js';
+import { calculateAge } from '../utils/age.js';
 import { buildPagination } from '../utils/pagination.js';
 import { isObjectIdString } from '../utils/ids.js';
 import { disconnectUserSockets } from '../sockets/io.js';
@@ -47,6 +53,13 @@ export interface AdminUserSummary {
   wallet_balance: number;
   posts_count: number;
   media_count: number;
+  account_status: 'active' | 'suspended' | 'banned';
+  suspended_until: string | null;
+  status_reason: string | null;
+  date_of_birth: string | null;
+  age: number | null;
+  open_reports_count: number;
+  strikes: number;
 }
 
 /** List member accounts for the admin panel without exposing password hashes. */
@@ -79,13 +92,16 @@ export async function adminListUsers(opts: {
       .sort({ createdAt: -1, _id: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
-      .select('name username email gender verified onboarded role createdAt lastLoginAt')
+      .select(
+        'name username email gender verified onboarded role createdAt lastLoginAt accountStatus suspendedUntil statusReason dateOfBirth'
+      )
       .lean(),
     UserModel.countDocuments(filter),
   ]);
 
   const userIds = users.map((user: any) => new Types.ObjectId(String(user._id)));
-  const [walletRows, postRows, mediaRows] = userIds.length
+  const userIdStrings = users.map((user: any) => String(user._id));
+  const [walletRows, postRows, mediaRows, reportRows, strikeRows] = userIds.length
     ? await Promise.all([
         WalletModel.aggregate([
           { $match: { userId: { $in: userIds } } },
@@ -99,8 +115,21 @@ export async function adminListUsers(opts: {
           { $match: { ownerId: { $in: userIds } } },
           { $group: { _id: '$ownerId', count: { $sum: 1 } } },
         ]),
+        ReportModel.aggregate([
+          { $match: { targetUserId: { $in: userIds }, status: 'open' } },
+          { $group: { _id: '$targetUserId', count: { $sum: 1 } } },
+        ]),
+        ModerationActionModel.aggregate([
+          {
+            $match: {
+              targetUserId: { $in: userIdStrings },
+              action: { $in: ['remove_content', 'warn_user', 'suspend_user', 'ban_user'] },
+            },
+          },
+          { $group: { _id: '$targetUserId', count: { $sum: 1 } } },
+        ]),
       ])
-    : [[], [], []];
+    : [[], [], [], [], []];
 
   const balances = new Map(
     (walletRows as any[]).map((row) => [String(row._id), Number(row.balance || 0)])
@@ -110,6 +139,12 @@ export async function adminListUsers(opts: {
   );
   const mediaCounts = new Map(
     (mediaRows as any[]).map((row) => [String(row._id), Number(row.count || 0)])
+  );
+  const openReports = new Map(
+    (reportRows as any[]).map((row) => [String(row._id), Number(row.count || 0)])
+  );
+  const strikes = new Map(
+    (strikeRows as any[]).map((row) => [String(row._id), Number(row.count || 0)])
   );
 
   const serialized: AdminUserSummary[] = users.map((user: any) => {
@@ -128,6 +163,13 @@ export async function adminListUsers(opts: {
       wallet_balance: balances.get(id) || 0,
       posts_count: postCounts.get(id) || 0,
       media_count: mediaCounts.get(id) || 0,
+      account_status: effectiveAccountStatus(user),
+      suspended_until: toIso(user.suspendedUntil),
+      status_reason: user.statusReason ?? null,
+      date_of_birth: user.dateOfBirth ? new Date(user.dateOfBirth).toISOString().slice(0, 10) : null,
+      age: calculateAge(user.dateOfBirth),
+      open_reports_count: openReports.get(id) || 0,
+      strikes: strikes.get(id) || 0,
     };
   });
 
@@ -157,6 +199,10 @@ export interface DeleteUserResult {
     purchases: number;
     payment_orders: number;
     push_subscriptions: number;
+    reports: number;
+    blocks: number;
+    moderation_actions: number;
+    google_play_purchases: number;
   };
 }
 
@@ -252,15 +298,33 @@ export async function adminDeleteUser(userIdRaw: string): Promise<DeleteUserResu
   // Safety net in case a message in another chat carried this user's read receipt.
   await MessageModel.updateMany({ readBy: userId }, { $pull: { readBy: userId } });
 
-  const [walletResult, txResult, subscriptionResult, purchaseResult, orderResult, pushResult] =
-    await Promise.all([
-      WalletModel.deleteMany({ userId }),
-      WalletTransactionModel.deleteMany({ userId }),
-      SubscriptionModel.deleteMany({ userId }),
-      PurchaseModel.deleteMany({ userId }),
-      PaymentOrderModel.deleteMany({ userId }),
-      PushSubscriptionModel.deleteMany({ userId: userIdRaw }),
-    ]);
+  const reportTargetClause: any[] = [{ targetUserId: userId }];
+  if (postIds.length) reportTargetClause.push({ targetType: 'post', targetId: { $in: postIds } });
+  if (chatIds.length) reportTargetClause.push({ targetType: 'chat', targetId: { $in: chatIds } });
+
+  const [
+    walletResult,
+    txResult,
+    subscriptionResult,
+    purchaseResult,
+    orderResult,
+    pushResult,
+    reportResult,
+    blockResult,
+    moderationResult,
+    playPurchaseResult,
+  ] = await Promise.all([
+    WalletModel.deleteMany({ userId }),
+    WalletTransactionModel.deleteMany({ userId }),
+    SubscriptionModel.deleteMany({ userId }),
+    PurchaseModel.deleteMany({ userId }),
+    PaymentOrderModel.deleteMany({ userId }),
+    PushSubscriptionModel.deleteMany({ userId: userIdRaw }),
+    ReportModel.deleteMany({ $or: [{ reporterId: userId }, ...reportTargetClause] }),
+    BlockModel.deleteMany({ $or: [{ blockerId: userId }, { blockedId: userId }] }),
+    ModerationActionModel.deleteMany({ targetUserId: userIdRaw }),
+    GooglePlayPurchaseModel.deleteMany({ userId }),
+  ]);
 
   const userResult = await UserModel.deleteOne({ _id: userId });
   if (userResult.deletedCount === 0) {
@@ -293,6 +357,10 @@ export async function adminDeleteUser(userIdRaw: string): Promise<DeleteUserResu
       purchases: purchaseResult.deletedCount ?? 0,
       payment_orders: orderResult.deletedCount ?? 0,
       push_subscriptions: pushResult.deletedCount ?? 0,
+      reports: reportResult.deletedCount ?? 0,
+      blocks: blockResult.deletedCount ?? 0,
+      moderation_actions: moderationResult.deletedCount ?? 0,
+      google_play_purchases: playPurchaseResult.deletedCount ?? 0,
     },
   };
 }

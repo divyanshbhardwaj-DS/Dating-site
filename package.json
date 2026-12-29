@@ -19,7 +19,15 @@
     "server:start": "npm --prefix server run start"
   },
   "dependencies": {
+    "@capacitor/android": "^8.7.2",
+    "@capacitor/app": "^8.1.3",
+    "@capacitor/core": "^8.7.2",
+    "@capacitor/keyboard": "^8.0.7",
+    "@capacitor/network": "^8.0.2",
+    "@capacitor/splash-screen": "^8.0.3",
+    "@capacitor/status-bar": "^8.0.5",
     "@tailwindcss/vite": "^4.3.3",
+    "capacitor-plugin-cdv-purchase": "^13.20.1",
     "lucide-react": "^1.27.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
@@ -28,6 +36,7 @@
     "tailwindcss": "^4.3.3"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.7.2",
     "@types/node": "^24.13.2",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",

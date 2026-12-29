@@ -20,6 +20,15 @@ import {
 // ---------------------------------------------------------------------------
 
 export async function createOrder(req: Request, res: Response): Promise<void> {
+  // The Android app distributed through Google Play must use Play Billing and
+  // never expose the external UPI QR flow inside the app.
+  if (String(req.headers['x-client-platform'] || '').toLowerCase() === 'android') {
+    res.status(403).json({
+      error: 'USE_GOOGLE_PLAY_BILLING',
+      message: 'Coin and subscription purchases in the Android app are handled by Google Play Billing.',
+    });
+    return;
+  }
   const order = await createPaymentOrder(req.user!.id, String(req.body.planId || ''));
   // Always serialize: the document must match the shape every other payment
   // endpoint returns (snake_case, `id` instead of `_id`).

@@ -64,6 +64,7 @@ export interface Plan {
   price_cents: number;
   currency: string;
   interval: 'one_time' | 'weekly' | 'monthly';
+  google_play_product_id?: string | null;
   sort_order: number;
 }
 
@@ -82,6 +83,8 @@ export interface ActiveSubscription {
   user_id: string;
   plan_id: string;
   status: 'active' | 'cancelled' | 'expired';
+  provider?: 'upi' | 'google_play';
+  auto_renewing?: boolean;
   started_at: string;
   current_period_end: string;
   created_at: string;
@@ -161,6 +164,132 @@ export interface AdminUserSummary {
   wallet_balance: number;
   posts_count: number;
   media_count: number;
+  account_status?: 'active' | 'suspended' | 'banned';
+  suspended_until?: string | null;
+  status_reason?: string | null;
+  date_of_birth?: string | null;
+  age?: number | null;
+  open_reports_count?: number;
+  strikes?: number;
+}
+
+export type ReportTargetType = 'user' | 'profile' | 'post' | 'comment' | 'message' | 'media';
+export type ReportReason =
+  | 'harassment'
+  | 'sexual_content'
+  | 'minor_safety'
+  | 'compensated_dating'
+  | 'spam'
+  | 'scam'
+  | 'impersonation'
+  | 'violence'
+  | 'other';
+
+export interface SafetyReport {
+  id: string;
+  reporter_id: string;
+  target_user_id: string;
+  target_type: ReportTargetType;
+  target_id: string;
+  reason: ReportReason;
+  details: string | null;
+  content_snapshot?: string | null;
+  status: 'open' | 'resolved' | 'dismissed';
+  reviewed_by?: string | null;
+  reviewed_at?: string | null;
+  resolution_action: string | null;
+  resolution_note: string | null;
+  content_removed: boolean;
+  created_at: string;
+  reporter?: { id: string; display_name: string; username: string | null; email?: string | null } | null;
+  target_user?: {
+    id: string;
+    display_name: string;
+    username: string | null;
+    account_status: string;
+    suspended_until?: string | null;
+    onboarding_complete?: boolean;
+    email?: string | null;
+  } | null;
+  open_reports?: number;
+  upheld_reports?: number;
+  repeat_offender?: boolean;
+}
+
+export interface BlockedUser {
+  id: string;
+  display_name: string;
+  username: string | null;
+  avatar_url: string | null;
+  blocked_at: string;
+}
+
+export interface ModerationActionEntry {
+  id: string;
+  admin_id: string;
+  action: string;
+  report_id: string | null;
+  target_type: string;
+  target_id: string;
+  target_user_id: string | null;
+  reason: string | null;
+  metadata: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface ModerationReportsResponse {
+  reports: SafetyReport[];
+  stats: {
+    open_reports: number;
+    banned_users: number;
+    suspended_users: number;
+    repeat_offender_threshold: number;
+  };
+  pagination: PaginationMeta;
+}
+
+export interface BillingConfig {
+  provider: 'google_play';
+  enabled: boolean;
+  package_name: string | null;
+  products: Array<{
+    plan_id: string;
+    product_id: string;
+    product_type: 'inapp' | 'subs';
+    interval: 'one_time' | 'weekly' | 'monthly';
+    plan: Plan;
+  }>;
+  all_plans: Plan[];
+}
+
+export interface GooglePlayPurchaseSummary {
+  id: string;
+  plan_id: string;
+  product_id: string;
+  product_type: 'inapp' | 'subs';
+  order_id: string | null;
+  purchase_state: number | null;
+  status: string;
+  acknowledged: boolean;
+  consumed: boolean;
+  coins_credited: number;
+  credited_at: string | null;
+  expiry_time: string | null;
+  auto_renewing: boolean;
+  purchase_time: string | null;
+  last_synced_at: string | null;
+  refunded_at: string | null;
+  created_at: string | null;
+}
+
+export interface GooglePlayVerifyResult {
+  status: string;
+  credited: boolean;
+  already_credited: boolean;
+  message: string;
+  purchase: GooglePlayPurchaseSummary;
+  wallet?: WalletInfo | null;
+  subscription?: ActiveSubscription | null;
 }
 
 export interface DeleteUserResult {
@@ -186,6 +315,10 @@ export interface DeleteUserResult {
     purchases: number;
     payment_orders: number;
     push_subscriptions: number;
+    reports?: number;
+    blocks?: number;
+    moderation_actions?: number;
+    google_play_purchases?: number;
   };
 }
 
@@ -413,6 +546,7 @@ import {
   AUTH_EXPIRED_EVENT,
   AUTH_TOKEN_KEY,
 } from '../lib/auth-storage';
+import { isNativeAndroidPlatform } from '../lib/platform';
 
 export function getStoredToken(): string {
   return localStorage.getItem(AUTH_TOKEN_KEY) || '';
@@ -448,6 +582,9 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     ...(fetchOptions.headers as Record<string, string> | undefined),
   };
   if (token) headers.Authorization = `Bearer ${token}`;
+  if (!headers['x-client-platform'] && isNativeAndroidPlatform()) {
+    headers['x-client-platform'] = 'android';
+  }
 
   let res: Response;
   try {
@@ -519,6 +656,68 @@ export const ApiClient = {
       '/profiles/me',
       { method: 'PUT', body: JSON.stringify(patch) }
     );
+  },
+
+  // --- Community safety: reporting and blocking ---
+
+  reportContent(input: {
+    target_type: ReportTargetType;
+    target_id: string;
+    reason: ReportReason;
+    details?: string | null;
+  }) {
+    return request<{ report: SafetyReport; duplicate: boolean }>('/reports', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  getMyReports() {
+    return request<{ reports: SafetyReport[] }>('/reports/mine');
+  },
+
+  blockUser(userId: string) {
+    return request<{ blocked: boolean; user_id: string }>(
+      `/users/${encodeURIComponent(userId)}/block`,
+      { method: 'POST' }
+    );
+  },
+
+  unblockUser(userId: string) {
+    return request<{ blocked: boolean; user_id: string }>(
+      `/users/${encodeURIComponent(userId)}/block`,
+      { method: 'DELETE' }
+    );
+  },
+
+  listBlockedUsers() {
+    return request<{ users: BlockedUser[] }>('/users/blocked');
+  },
+
+  // --- Google Play Billing ---
+
+  getBillingConfig() {
+    return request<BillingConfig>('/billing/config');
+  },
+
+  verifyGooglePlayPurchase(input: { productId: string; purchaseToken: string; planId?: string | null }) {
+    return request<GooglePlayVerifyResult>('/billing/google/verify', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  restoreGooglePlayPurchases(
+    purchases?: Array<{ productId: string; purchaseToken: string; planId?: string | null }>
+  ) {
+    return request<{ results: Array<GooglePlayVerifyResult & { ok: boolean; error?: string }> }>(
+      '/billing/google/restore',
+      { method: 'POST', body: JSON.stringify(purchases ? { purchases } : {}) }
+    );
+  },
+
+  listGooglePlayPurchases() {
+    return request<{ purchases: GooglePlayPurchaseSummary[] }>('/billing/google/purchases');
   },
 
   checkUsername(username: string) {
@@ -781,6 +980,56 @@ export const ApiClient = {
   adminDeleteUser(userId: string) {
     return request<DeleteUserResult>(`/admin/users/${encodeURIComponent(userId)}`, {
       method: 'DELETE',
+      auth: 'admin',
+    });
+  },
+
+  adminListModerationReports(opts: { status?: string; page?: number; limit?: number } = {}) {
+    const params = new URLSearchParams();
+    if (opts.status) params.set('status', opts.status);
+    if (opts.page) params.set('page', String(opts.page));
+    if (opts.limit) params.set('limit', String(opts.limit));
+    const query = params.toString();
+    return request<ModerationReportsResponse>(`/admin/moderation/reports${query ? `?${query}` : ''}`, {
+      auth: 'admin',
+    });
+  },
+
+  adminResolveReport(
+    reportId: string,
+    input: {
+      action: 'dismiss' | 'remove_content' | 'warn' | 'suspend' | 'ban';
+      note?: string | null;
+      suspendDays?: number | null;
+      removeContent?: boolean | null;
+    }
+  ) {
+    return request<{ report: SafetyReport; removal: string | null }>(
+      `/admin/moderation/reports/${encodeURIComponent(reportId)}/resolve`,
+      { method: 'POST', body: JSON.stringify(input), auth: 'admin' }
+    );
+  },
+
+  adminListModerationActions(opts: { page?: number; limit?: number } = {}) {
+    const params = new URLSearchParams();
+    if (opts.page) params.set('page', String(opts.page));
+    if (opts.limit) params.set('limit', String(opts.limit));
+    const query = params.toString();
+    return request<{ actions: ModerationActionEntry[]; pagination: PaginationMeta }>(
+      `/admin/moderation/actions${query ? `?${query}` : ''}`,
+      { auth: 'admin' }
+    );
+  },
+
+  adminSetUserStatus(
+    userId: string,
+    input: { status: 'active' | 'suspended' | 'banned'; reason?: string | null; suspendDays?: number | null }
+  ) {
+    return request<{
+      user: { id: string; account_status: string; suspended_until: string | null; reason: string | null };
+    }>(`/admin/moderation/users/${encodeURIComponent(userId)}/status`, {
+      method: 'POST',
+      body: JSON.stringify(input),
       auth: 'admin',
     });
   },

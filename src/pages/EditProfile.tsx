@@ -24,6 +24,7 @@ import {
 import { useAuth } from '../auth/useAuth';
 import ImageCropModal from '../components/ImageCropModal';
 import UserAvatar from '../components/UserAvatar';
+import { dateOfBirthError, MIN_AGE } from '../lib/age';
 
 const USERNAME_PATTERN = /^[a-z0-9._]{3,24}$/;
 const MAX_PROFILE_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -67,18 +68,7 @@ function normalizeWebsiteInput(value: string): string | null {
 }
 
 function dobError(value: string): string | null {
-  if (!value) return null;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return 'Use the YYYY-MM-DD date format.';
-  const date = new Date(`${value}T00:00:00.000Z`);
-  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
-    return 'Enter a valid calendar date.';
-  }
-  const now = new Date();
-  let age = now.getUTCFullYear() - date.getUTCFullYear();
-  const monthDiff = now.getUTCMonth() - date.getUTCMonth();
-  if (monthDiff < 0 || (monthDiff === 0 && now.getUTCDate() < date.getUTCDate())) age -= 1;
-  if (age < 13 || age > 120) return 'Date of birth must belong to someone aged 13 to 120.';
-  return null;
+  return dateOfBirthError(value, true);
 }
 
 function validateImageFile(file: File): string | null {
@@ -370,7 +360,7 @@ export default function EditProfile() {
         username: normalizedUsername,
         bio: bio.trim(),
         gender: gender || null,
-        date_of_birth: dob || null,
+        date_of_birth: dob,
         location: location.trim(),
         website: normalizedWebsite,
         show_gender: showGender,
@@ -675,6 +665,9 @@ export default function EditProfile() {
                 />
                 <input
                   type="date"
+                  required
+                  aria-label="Date of birth"
+                  aria-required="true"
                   value={dob}
                   onChange={(event) => setDob(event.target.value)}
                   disabled={saving}
@@ -682,7 +675,7 @@ export default function EditProfile() {
                 />
               </div>
               <p className="mt-1.5 text-xs text-white/35">
-                Only your age can be shown, never your exact birth date.
+                Mingloo is for adults aged {MIN_AGE} and over. Only your age can be shown, never your exact birth date.
               </p>
             </label>
 

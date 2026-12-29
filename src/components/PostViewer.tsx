@@ -20,6 +20,7 @@ import {
 } from '../api/client';
 import { formatDateTime } from '../lib/format';
 import UserAvatar from './UserAvatar';
+import SafetyMenu, { ReportOnlyButton } from './SafetyMenu';
 
 interface PostViewerProps {
   postId: string;
@@ -440,22 +441,34 @@ export default function PostViewer({
                                 )}
                                 <span className="text-white/70">{comment.text}</span>
                               </p>
-                              {comment.can_delete && (
-                                <button
-                                  type="button"
-                                  onClick={() => void handleDeleteComment(comment.id)}
-                                  disabled={deletingCommentId === comment.id}
-                                  className="shrink-0 rounded-lg p-1 text-white/30 transition hover:bg-white/10 hover:text-red-300 disabled:opacity-40"
-                                  aria-label="Delete comment"
-                                  title="Delete comment"
-                                >
-                                  {deletingCommentId === comment.id ? (
-                                    <Loader2 size={13} className="animate-spin" />
-                                  ) : (
-                                    <Trash2 size={13} />
-                                  )}
-                                </button>
-                              )}
+                              <span className="flex shrink-0 items-center gap-0.5">
+                                {comment.can_delete ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleDeleteComment(comment.id)}
+                                    disabled={deletingCommentId === comment.id}
+                                    className="shrink-0 rounded-lg p-1 text-white/30 transition hover:bg-white/10 hover:text-red-300 disabled:opacity-40"
+                                    aria-label="Delete comment"
+                                    title="Delete comment"
+                                  >
+                                    {deletingCommentId === comment.id ? (
+                                      <Loader2 size={13} className="animate-spin" />
+                                    ) : (
+                                      <Trash2 size={13} />
+                                    )}
+                                  </button>
+                                ) : (
+                                  <ReportOnlyButton
+                                    target={{
+                                      userId: comment.author.id,
+                                      targetType: 'comment',
+                                      targetId: comment.id,
+                                      displayName: comment.author.display_name,
+                                    }}
+                                    title="Report comment"
+                                  />
+                                )}
+                              </span>
                             </div>
                             <p className="mt-0.5 text-[10px] text-white/35">
                               {formatDateTime(comment.created_at)}
@@ -552,6 +565,18 @@ export default function PostViewer({
                     <span>{post.comments_count}</span>
                   </button>
                   <span className="flex-1" />
+                  {!post.is_owner && (
+                    <SafetyMenu
+                      target={{
+                        userId: post.author.id,
+                        targetType: 'post',
+                        targetId: post.id,
+                        displayName: post.author.display_name,
+                      }}
+                      buttonClassName="rounded-xl p-1.5 text-white/45 transition hover:bg-white/10 hover:text-white"
+                      onBlocked={onClose}
+                    />
+                  )}
                   {post.is_owner && !confirmDeletePost && (
                     <button
                       type="button"

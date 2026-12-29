@@ -16,6 +16,7 @@ import {
   recordTransaction,
 } from '../services/wallet.service.js';
 import { adminDeleteUser } from '../services/adminUser.service.js';
+import { effectiveAccountStatus } from '../services/accountGuard.service.js';
 
 /** Valid bcrypt hash used only to equalize timing when an email is unknown. */
 const DUMMY_PASSWORD_HASH =
@@ -83,7 +84,11 @@ export async function register(req: Request, res: Response): Promise<void> {
     });
   }
 
-  const token = signAuthToken({ id: String(user._id), email: user.email });
+  const token = signAuthToken({
+    id: String(user._id),
+    email: user.email,
+    tokenVersion: Number((user as any).tokenVersion || 0),
+  });
   const { wallet, subscription } = await getWalletPayload(String(user._id));
   const profile = serializeProfile(user.toObject(), null);
 
@@ -110,10 +115,36 @@ export async function login(req: Request, res: Response): Promise<void> {
     throw new AppError(401, 'INVALID_CREDENTIALS', 'Invalid email or password.');
   }
 
+  // Banned / suspended members cannot sign back in even with valid credentials.
+  const accountStatus = effectiveAccountStatus(user as any);
+  if (accountStatus === 'banned') {
+    throw new AppError(
+      403,
+      'ACCOUNT_BANNED',
+      'This account has been permanently banned for violating our Community Guidelines. Contact support if you believe this is a mistake.'
+    );
+  }
+  if (accountStatus === 'suspended') {
+    const until = user.suspendedUntil ? new Date(user.suspendedUntil) : null;
+    const suffix =
+      until && !Number.isNaN(until.getTime())
+        ? ` This suspension ends on ${until.toISOString().slice(0, 10)}.`
+        : '';
+    throw new AppError(
+      403,
+      'ACCOUNT_SUSPENDED',
+      `This account is suspended for violating our Community Guidelines.${suffix}`
+    );
+  }
+
   user.lastLoginAt = new Date();
   await user.save();
 
-  const token = signAuthToken({ id: String(user._id), email: user.email });
+  const token = signAuthToken({
+    id: String(user._id),
+    email: user.email,
+    tokenVersion: Number((user as any).tokenVersion || 0),
+  });
   const { profile, wallet, subscription } = await getUserProfilePayload(String(user._id));
 
   res.json({

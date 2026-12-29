@@ -18,6 +18,8 @@ import walletRoutes from './routes/wallet.routes.js';
 import paymentRoutes from './routes/payment.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 import notificationRoutes from './routes/notification.routes.js';
+import reportsRoutes from './routes/reports.routes.js';
+import billingRoutes from './routes/billing.routes.js';
 
 export function createApp() {
   const app = express();
@@ -71,6 +73,8 @@ export function createApp() {
   app.use('/api/wallet', walletRoutes);
   app.use('/api/payments', paymentLimiter, paymentRoutes);
   app.use('/api/notifications', notificationRoutes);
+  app.use('/api/reports', reportsRoutes);
+  app.use('/api/billing', billingRoutes);
   app.use('/api/admin', paymentLimiter, adminRoutes);
 
   app.use(notFoundHandler);

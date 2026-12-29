@@ -7,7 +7,8 @@ const HELP_TOPICS = [
   'Account sign-in, registration and profile problems',
   'Payments, coin crediting, wallet transactions and subscriptions',
   'Privacy questions and account or data deletion requests',
-  'Reports of abuse, harassment or profiles that break our rules',
+  'Reports of abuse, harassment or profiles that break our rules (you can also report and block members directly in the app)',
+  'Google Play purchases, subscriptions and refunds',
   'General feedback and business enquiries',
 ];
 
@@ -126,6 +127,12 @@ export default function Contact() {
       <nav className="mt-6" aria-label="Related policies">
         <p className="text-xs uppercase tracking-[0.2em] text-white/40">Related policies</p>
         <div className="mt-3 flex flex-wrap gap-2.5">
+          <Link
+            to="/community-guidelines"
+            className="px-3.5 py-2 rounded-full text-xs border border-white/15 text-white/70 hover:border-primary/50 hover:text-white transition"
+          >
+            Community Guidelines
+          </Link>
           <Link
             to="/terms"
             className="px-3.5 py-2 rounded-full text-xs border border-white/15 text-white/70 hover:border-primary/50 hover:text-white transition"

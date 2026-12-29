@@ -3,6 +3,8 @@ import jwt, { type SignOptions } from 'jsonwebtoken';
 export interface AuthTokenPayload {
   id: string;
   email?: string;
+  /** User.tokenVersion at issue time; a mismatch revokes the token. */
+  tokenVersion: number;
 }
 
 /**
@@ -21,10 +23,11 @@ export function getJwtSecret(): string {
   return secret;
 }
 
-export function signAuthToken(user: { id: string; email: string }): string {
+export function signAuthToken(user: { id: string; email: string; tokenVersion?: number }): string {
   const expiresIn = (process.env.JWT_EXPIRES_IN?.trim() || '7d') as SignOptions['expiresIn'];
+  const tokenVersion = Number.isFinite(Number(user.tokenVersion)) ? Number(user.tokenVersion) : 0;
   return jwt.sign(
-    { id: user.id, email: user.email },
+    { id: user.id, email: user.email, tv: tokenVersion },
     getJwtSecret(),
     { subject: user.id, expiresIn, algorithm: 'HS256' }
   );
@@ -36,6 +39,7 @@ export function verifyAuthToken(token: string): AuthTokenPayload {
   }) as jwt.JwtPayload & {
     id?: string;
     email?: string;
+    tv?: number;
   };
   const id = String(decoded.sub || decoded.id || '').trim();
   if (!id) {
@@ -45,7 +49,12 @@ export function verifyAuthToken(token: string): AuthTokenPayload {
   if (decoded.scope === 'admin') {
     throw new Error('Admin tokens cannot be used as user sessions.');
   }
-  return { id, email: typeof decoded.email === 'string' ? decoded.email : undefined };
+  const tokenVersion = Number.isInteger(decoded.tv) && (decoded.tv as number) >= 0 ? (decoded.tv as number) : 0;
+  return {
+    id,
+    email: typeof decoded.email === 'string' ? decoded.email : undefined,
+    tokenVersion,
+  };
 }
 
 // ---------------------------------------------------------------------------

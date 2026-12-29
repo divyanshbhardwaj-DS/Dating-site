@@ -28,8 +28,10 @@ import {
   setAdminToken,
   type AdminUserSummary,
   type DeleteUserResult,
+  type ModerationActionEntry,
   type PaymentOrder,
   type PaymentOrderStatus,
+  type SafetyReport,
   type SiteNotification,
   type UpiAdminConfig,
 } from '../api/client';
@@ -132,11 +134,12 @@ export default function Admin() {
           <header>
             <h1 className="font-display text-2xl font-extrabold gradient-text">Admin panel</h1>
             <p className="mt-1 text-sm text-white/50">
-              Manage member accounts, UPI collection, reconciliation and payment screenshot review.
+              Manage member accounts, moderation reports, UPI collection, reconciliation and payment screenshot review.
             </p>
           </header>
 
           <UsersPanel />
+          <ModerationPanel />
           <UpiConfigPanel />
           <ReconcilePanel />
           <AdminNotifications />
@@ -1494,5 +1497,442 @@ function OrderActions({
       )}
       {busy && <Loader2 size={13} className="animate-spin text-white/50" />}
     </div>
+  );
+}
+
+const REPORT_REASON_LABELS: Record<string, string> = {
+  harassment: 'Harassment',
+  sexual_content: 'Sexual content',
+  minor_safety: 'Minor safety',
+  compensated_dating: 'Compensated dating',
+  spam: 'Spam',
+  scam: 'Scam / fraud',
+  impersonation: 'Impersonation',
+  violence: 'Violence / threats',
+  other: 'Other',
+};
+
+const REPORT_STATUS_FILTERS = [
+  { value: '', label: 'All' },
+  { value: 'open', label: 'Open' },
+  { value: 'resolved', label: 'Resolved' },
+  { value: 'dismissed', label: 'Dismissed' },
+];
+
+function ModerationPanel() {
+  const [statusFilter, setStatusFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const [reports, setReports] = useState<SafetyReport[]>([]);
+  const [stats, setStats] = useState<{
+    open_reports: number;
+    banned_users: number;
+    suspended_users: number;
+    repeat_offender_threshold: number;
+  } | null>(null);
+  const [pagination, setPagination] = useState<{
+    page: number;
+    total: number;
+    totalPages: number;
+    hasMore: boolean;
+  } | null>(null);
+  const [actions, setActions] = useState<ModerationActionEntry[]>([]);
+  const [actionsTotal, setActionsTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [choices, setChoices] = useState<Record<string, { action: string; note: string; suspendDays: string }>>({});
+
+  const loadReports = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await ApiClient.adminListModerationReports({ status: statusFilter || undefined, page, limit: 10 });
+      setReports(res.reports);
+      setStats(res.stats);
+      setPagination(res.pagination);
+    } catch (err: any) {
+      setMessage({ kind: 'err', text: err?.message || 'Could not load moderation reports.' });
+    } finally {
+      setLoading(false);
+    }
+  }, [statusFilter, page]);
+
+  const loadActions = useCallback(async () => {
+    try {
+      const res = await ApiClient.adminListModerationActions({ page: 1, limit: 25 });
+      setActions(res.actions);
+      setActionsTotal(res.pagination.total);
+    } catch {
+      // Audit log is secondary; the report queue still works.
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadReports();
+  }, [loadReports]);
+
+  useEffect(() => {
+    void loadActions();
+  }, [loadActions]);
+
+  function choiceFor(report: SafetyReport) {
+    return choices[report.id] || { action: 'dismiss', note: '', suspendDays: '7' };
+  }
+
+  function updateChoice(reportId: string, patch: Partial<{ action: string; note: string; suspendDays: string }>) {
+    setChoices((prev) => ({
+      ...prev,
+      [reportId]: { ...(prev[reportId] || { action: 'dismiss', note: '', suspendDays: '7' }), ...patch },
+    }));
+  }
+
+  async function resolveReport(report: SafetyReport) {
+    const choice = choiceFor(report);
+    setBusyId(report.id);
+    setMessage(null);
+    try {
+      const res = await ApiClient.adminResolveReport(report.id, {
+        action: choice.action as 'dismiss' | 'remove_content' | 'warn' | 'suspend' | 'ban',
+        note: choice.note.trim() || null,
+        suspendDays: choice.action === 'suspend' ? Math.max(1, Number(choice.suspendDays) || 7) : null,
+      });
+      setMessage({
+        kind: 'ok',
+        text: `Report ${res.report.status}.${res.removal ? ` ${res.removal}` : ''} Moderation action recorded in the audit log.`,
+      });
+      await Promise.all([loadReports(), loadActions()]);
+    } catch (err: any) {
+      setMessage({ kind: 'err', text: err?.message || 'Could not resolve this report.' });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function reactivateUser(report: SafetyReport) {
+    const userId = report.target_user?.id || report.target_user_id;
+    if (!userId) return;
+    setBusyId(`reactivate-${report.id}`);
+    setMessage(null);
+    try {
+      await ApiClient.adminSetUserStatus(userId, {
+        status: 'active',
+        reason: 'Account restored after moderation review',
+      });
+      setMessage({ kind: 'ok', text: 'Account restored to active. Moderation action recorded in the audit log.' });
+      await Promise.all([loadReports(), loadActions()]);
+    } catch (err: any) {
+      setMessage({ kind: 'err', text: err?.message || 'Could not restore this account.' });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <section className="glass-panel p-4 sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="font-display text-xl font-bold flex items-center gap-2">
+            <ShieldCheck size={18} className="text-primary shrink-0" />
+            Trust &amp; Safety moderation
+          </h2>
+          <p className="mt-1 text-xs text-white/45">
+            Review user reports, remove violating content, warn, suspend or ban repeat offenders. Every action is
+            written to the audit log.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            void loadReports();
+            void loadActions();
+          }}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 px-3 py-1.5 text-xs text-white/70 transition hover:border-white/30 hover:text-white"
+        >
+          <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
+          Refresh
+        </button>
+      </div>
+
+      {stats && (
+        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <div className="rounded-2xl border border-amber-400/20 bg-amber-400/10 px-3 py-2.5">
+            <p className="text-[10px] uppercase tracking-wider text-white/45">Open reports</p>
+            <p className="mt-0.5 font-display text-lg font-bold text-amber-200 tabular-nums">{stats.open_reports}</p>
+          </div>
+          <div className="rounded-2xl border border-red-400/20 bg-red-500/10 px-3 py-2.5">
+            <p className="text-[10px] uppercase tracking-wider text-white/45">Banned accounts</p>
+            <p className="mt-0.5 font-display text-lg font-bold text-red-200 tabular-nums">{stats.banned_users}</p>
+          </div>
+          <div className="rounded-2xl border border-orange-400/20 bg-orange-400/10 px-3 py-2.5">
+            <p className="text-[10px] uppercase tracking-wider text-white/45">Suspended</p>
+            <p className="mt-0.5 font-display text-lg font-bold text-orange-200 tabular-nums">{stats.suspended_users}</p>
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
+            <p className="text-[10px] uppercase tracking-wider text-white/45">Repeat offender flag</p>
+            <p className="mt-0.5 font-display text-lg font-bold text-white/85 tabular-nums">
+              ≥ {stats.repeat_offender_threshold} strikes
+            </p>
+          </div>
+        </div>
+      )}
+
+      {message && (
+        <div
+          role="status"
+          className={`mt-4 rounded-xl border px-3.5 py-2.5 text-sm ${
+            message.kind === 'ok'
+              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'
+              : 'border-red-500/30 bg-red-500/10 text-red-200'
+          }`}
+        >
+          {message.text}
+        </div>
+      )}
+
+      <div className="mt-4 flex flex-wrap gap-1.5">
+        {REPORT_STATUS_FILTERS.map((filter) => (
+          <button
+            key={filter.value}
+            type="button"
+            onClick={() => {
+              setStatusFilter(filter.value);
+              setPage(1);
+            }}
+            className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+              statusFilter === filter.value
+                ? 'border-primary/50 bg-primary/20 text-white'
+                : 'border-white/10 bg-white/[0.03] text-white/60 hover:border-white/25 hover:text-white'
+            }`}
+          >
+            {filter.label}
+          </button>
+        ))}
+      </div>
+
+      {loading && reports.length === 0 ? (
+        <div className="mt-4 flex items-center justify-center gap-2 py-8 text-sm text-white/50">
+          <Loader2 size={16} className="animate-spin" /> Loading reports...
+        </div>
+      ) : reports.length === 0 ? (
+        <p className="mt-4 rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-6 text-center text-sm text-white/45">
+          No reports in this queue.
+        </p>
+      ) : (
+        <ul className="mt-4 space-y-3">
+          {reports.map((report) => {
+            const choice = choiceFor(report);
+            const busy = busyId === report.id;
+            const status = report.target_user?.account_status;
+            return (
+              <li key={report.id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-3.5 sm:p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-[11px] font-semibold text-amber-200">
+                        {REPORT_REASON_LABELS[report.reason] || report.reason}
+                      </span>
+                      <span className="rounded-full border border-white/15 bg-white/[0.04] px-2 py-0.5 text-[11px] text-white/65 capitalize">
+                        {report.target_type}
+                      </span>
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-[11px] capitalize ${
+                          report.status === 'open'
+                            ? 'border-amber-400/30 bg-amber-400/10 text-amber-200'
+                            : report.status === 'resolved'
+                              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'
+                              : 'border-white/15 bg-white/[0.04] text-white/55'
+                        }`}
+                      >
+                        {report.status}
+                      </span>
+                      {report.repeat_offender && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-red-500/40 bg-red-500/15 px-2 py-0.5 text-[11px] font-semibold text-red-200">
+                          <AlertTriangle size={11} /> Repeat offender
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-2 text-sm font-semibold text-white/90 break-words">
+                      Target: {report.target_user?.display_name || report.target_user_id}
+                      {report.target_user?.username ? ` (@${report.target_user.username})` : ''}
+                      {status ? ` · account ${status}` : ''}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-white/45 break-words">
+                      Reported by {report.reporter?.display_name || report.reporter_id}
+                      {report.reporter?.email ? ` (${report.reporter.email})` : ''} · {formatDateTime(report.created_at)}
+                      {report.target_user?.email ? ` · Target email: ${report.target_user.email}` : ''}
+                    </p>
+                    {typeof report.open_reports === 'number' && (
+                      <p className="mt-0.5 text-[11px] text-white/45">
+                        Open reports against target: {report.open_reports} · Upheld/actions: {report.upheld_reports ?? 0}
+                      </p>
+                    )}
+                    {report.details && (
+                      <p className="mt-2 whitespace-pre-wrap break-words rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-xs leading-relaxed text-white/75">
+                        {report.details}
+                      </p>
+                    )}
+                    {report.content_snapshot && (
+                      <p className="mt-2 break-words rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-[11px] text-white/50">
+                        Content snapshot: {report.content_snapshot}
+                      </p>
+                    )}
+                    <p className="mt-1.5 break-all font-mono text-[10px] text-white/30">
+                      {report.target_type} id: {report.target_id}
+                    </p>
+                  </div>
+                  {report.status !== 'open' && (
+                    <div className="shrink-0 text-right text-[11px] text-white/45">
+                      <p className="capitalize">Action: {report.resolution_action || report.status}</p>
+                      {report.resolution_note && <p className="mt-0.5">Note: {report.resolution_note}</p>}
+                      {report.reviewed_at && <p className="mt-0.5">{formatDateTime(report.reviewed_at)}</p>}
+                    </div>
+                  )}
+                </div>
+
+                {report.status === 'open' ? (
+                  <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-white/10 pt-3">
+                    <label className="min-w-[150px] flex-1">
+                      <span className="text-[10px] uppercase tracking-wider text-white/45">Action</span>
+                      <select
+                        value={choice.action}
+                        onChange={(event) => updateChoice(report.id, { action: event.target.value })}
+                        className="glass-input mt-1 w-full !py-2 text-xs"
+                      >
+                        <option value="dismiss">Dismiss report</option>
+                        <option value="remove_content">Remove content</option>
+                        <option value="warn">Warn member</option>
+                        <option value="suspend">Suspend member</option>
+                        <option value="ban">Ban member</option>
+                      </select>
+                    </label>
+                    {choice.action === 'suspend' && (
+                      <label className="w-24">
+                        <span className="text-[10px] uppercase tracking-wider text-white/45">Days</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={365}
+                          value={choice.suspendDays}
+                          onChange={(event) => updateChoice(report.id, { suspendDays: event.target.value })}
+                          className="glass-input mt-1 w-full !py-2 text-xs"
+                        />
+                      </label>
+                    )}
+                    <label className="min-w-[180px] flex-[2]">
+                      <span className="text-[10px] uppercase tracking-wider text-white/45">Moderator note</span>
+                      <input
+                        type="text"
+                        maxLength={500}
+                        value={choice.note}
+                        onChange={(event) => updateChoice(report.id, { note: event.target.value })}
+                        placeholder="Optional note for the audit log"
+                        className="glass-input mt-1 w-full !py-2 text-xs"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => void resolveReport(report)}
+                      disabled={busy}
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white transition disabled:opacity-50 ${
+                        choice.action === 'ban' || choice.action === 'suspend'
+                          ? 'bg-red-500/80 hover:bg-red-500'
+                          : 'bg-gradient-to-r from-primary to-accent hover:opacity-95'
+                      }`}
+                    >
+                      {busy && <Loader2 size={12} className="animate-spin" />}
+                      {busy ? 'Applying...' : 'Apply action'}
+                    </button>
+                  </div>
+                ) : (
+                  status && status !== 'active' && (
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3">
+                      <p className="text-[11px] text-white/45">
+                        Target account is currently {status}
+                        {report.target_user?.suspended_until
+                          ? ` until ${formatDateTime(report.target_user.suspended_until)}`
+                          : ''}
+                        .
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => void reactivateUser(report)}
+                        disabled={busyId === `reactivate-${report.id}`}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-200 transition hover:bg-emerald-500/20 disabled:opacity-50"
+                      >
+                        {busyId === `reactivate-${report.id}` ? (
+                          <Loader2 size={12} className="animate-spin" />
+                        ) : (
+                          <CheckCircle2 size={12} />
+                        )}
+                        Restore account
+                      </button>
+                    </div>
+                  )
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {pagination && pagination.totalPages > 1 && (
+        <div className="mt-4 flex items-center justify-between gap-3 text-xs text-white/55">
+          <button
+            type="button"
+            onClick={() => setPage((value) => Math.max(1, value - 1))}
+            disabled={page <= 1 || loading}
+            className="rounded-xl border border-white/15 px-3 py-1.5 transition hover:border-white/30 hover:text-white disabled:opacity-40"
+          >
+            Previous
+          </button>
+          <span>
+            Page {pagination.page} of {pagination.totalPages} · {pagination.total} reports
+          </span>
+          <button
+            type="button"
+            onClick={() => setPage((value) => Math.min(pagination.totalPages, value + 1))}
+            disabled={!pagination.hasMore || loading}
+            className="rounded-xl border border-white/15 px-3 py-1.5 transition hover:border-white/30 hover:text-white disabled:opacity-40"
+          >
+            Next
+          </button>
+        </div>
+      )}
+
+      <div className="mt-6 border-t border-white/10 pt-4">
+        <h3 className="font-display text-base font-bold flex items-center gap-2">
+          <ClipboardList size={15} className="text-primary" />
+          Moderation audit log
+          <span className="rounded-full border border-white/15 bg-white/[0.04] px-2 py-0.5 text-[10px] font-normal text-white/50">
+            {actionsTotal}
+          </span>
+        </h3>
+        {actions.length === 0 ? (
+          <p className="mt-2 text-xs text-white/45">No moderation actions recorded yet.</p>
+        ) : (
+          <ul className="mt-2 divide-y divide-white/5">
+            {actions.map((action) => (
+              <li key={action.id} className="py-2.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-white/80 capitalize">
+                    {action.action.replace(/_/g, ' ')}
+                    <span className="ml-1.5 font-normal text-white/45">
+                      {action.target_type} {action.target_id}
+                    </span>
+                  </span>
+                  <span className="text-[11px] text-white/40">{formatDateTime(action.created_at)}</span>
+                </div>
+                <p className="mt-0.5 text-[11px] text-white/45 break-words">
+                  Admin: {action.admin_id}
+                  {action.reason ? ` · Reason: ${action.reason}` : ''}
+                  {action.metadata && typeof action.metadata === 'object' && 'removal' in action.metadata
+                    ? ` · ${String((action.metadata as any).removal)}`
+                    : ''}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
   );
 }

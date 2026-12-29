@@ -40,6 +40,7 @@ const DEFAULT_PLANS = [
     priceCents: 100,
     currency: 'inr',
     interval: 'one_time' as const,
+    googlePlayProductId: null,
     sortOrder: 0,
   },
   {
@@ -51,6 +52,7 @@ const DEFAULT_PLANS = [
     priceCents: 49900,
     currency: 'inr',
     interval: 'one_time' as const,
+    googlePlayProductId: 'mingloo_coins_500',
     sortOrder: 1,
   },
   {
@@ -62,6 +64,7 @@ const DEFAULT_PLANS = [
     priceCents: 99900,
     currency: 'inr',
     interval: 'one_time' as const,
+    googlePlayProductId: 'mingloo_coins_1200',
     sortOrder: 2,
   },
   {
@@ -73,6 +76,7 @@ const DEFAULT_PLANS = [
     priceCents: 199900,
     currency: 'inr',
     interval: 'one_time' as const,
+    googlePlayProductId: 'mingloo_coins_3000',
     sortOrder: 3,
   },
   {
@@ -84,6 +88,7 @@ const DEFAULT_PLANS = [
     priceCents: 49900,
     currency: 'inr',
     interval: 'weekly' as const,
+    googlePlayProductId: 'mingloo_weekly_300',
     sortOrder: 4,
   },
   {
@@ -95,6 +100,7 @@ const DEFAULT_PLANS = [
     priceCents: 149900,
     currency: 'inr',
     interval: 'monthly' as const,
+    googlePlayProductId: 'mingloo_monthly_1500',
     sortOrder: 5,
   },
 ];
@@ -187,6 +193,7 @@ export function serializePlan(plan: any) {
     price_cents: Number(plan.priceCents),
     currency: plan.currency || 'inr',
     interval: plan.interval,
+    google_play_product_id: plan.googlePlayProductId ?? null,
     sort_order: Number(plan.sortOrder ?? 0),
   };
 }
@@ -197,6 +204,8 @@ export function serializeSubscription(subscription: any, plan?: any) {
     user_id: String(subscription.userId),
     plan_id: String(subscription.planId),
     status: subscription.status,
+    provider: subscription.provider || 'upi',
+    auto_renewing: Boolean(subscription.autoRenewing),
     started_at: toIso(subscription.startedAt),
     current_period_end: toIso(subscription.currentPeriodEnd),
     created_at: toIso(subscription.createdAt),
@@ -305,6 +314,20 @@ export async function listPlans() {
 export async function cancelSubscription(userId: string, subscriptionId: string) {
   if (!isObjectIdString(subscriptionId)) {
     throw new AppError(404, 'SUBSCRIPTION_NOT_FOUND', 'Subscription not found.');
+  }
+  const existing = await SubscriptionModel.findOne({
+    _id: new Types.ObjectId(subscriptionId),
+    userId,
+    status: 'active',
+  })
+    .select('provider googlePlayProductId')
+    .lean();
+  if (existing && (existing as any).provider === 'google_play') {
+    throw new AppError(
+      409,
+      'GOOGLE_PLAY_SUBSCRIPTION_MANAGEMENT',
+      'This subscription is billed by Google Play. Manage or cancel it in the Google Play Store app (Payments & subscriptions → Subscriptions).'
+    );
   }
   const subscription = await SubscriptionModel.findOneAndUpdate(
     { _id: new Types.ObjectId(subscriptionId), userId, status: 'active' },

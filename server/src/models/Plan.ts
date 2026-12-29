@@ -14,6 +14,8 @@ const planSchema = new Schema(
       enum: ['one_time', 'weekly', 'monthly'],
       required: true,
     },
+    /** Product id configured in Google Play Console (null when not sold on Play). */
+    googlePlayProductId: { type: String, default: null, maxlength: 128 },
     active: { type: Boolean, default: true },
     sortOrder: { type: Number, default: 0 },
   },

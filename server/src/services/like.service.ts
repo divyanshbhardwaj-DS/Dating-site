@@ -4,6 +4,8 @@ import { ProfileLikeModel } from '../models/ProfileLike.js';
 import { UserModel } from '../models/User.js';
 import { isObjectIdString } from '../utils/ids.js';
 import { createChatMessage, createOrGetChat } from './chat.service.js';
+import { assertActiveAdultAccount, getEligibleTargetUser } from './accountGuard.service.js';
+import { assertNotBlocked } from './block.service.js';
 
 function autoGreeting(likerName: string): string {
   const first = String(likerName || '').trim().split(/\s+/)[0] || 'there';
@@ -30,6 +32,10 @@ export async function likeProfile(likerId: string, targetIdRaw: string): Promise
   if (likerId === targetIdRaw) {
     throw new AppError(400, 'INVALID_LIKE', 'You cannot like your own profile.');
   }
+
+  await assertActiveAdultAccount(likerId, { requireOnboarded: true });
+  await getEligibleTargetUser(targetIdRaw);
+  await assertNotBlocked(likerId, targetIdRaw);
 
   const [liker, target] = await Promise.all([
     UserModel.findById(likerId).select('name').lean(),

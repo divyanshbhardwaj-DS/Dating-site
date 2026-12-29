@@ -133,6 +133,41 @@ Free-tier notes: 1 GB Storage, 50 MB max object size (the app caps videos at 50 
 
 ---
 
+## 4A. Android app (Capacitor) and Google Play Billing
+
+The Android wrapper lives in `android/` and is built with Capacitor 7 (`capacitor.config.ts`, app ID `com.mingloo.app` — confirm this package name before creating the Play Console app).
+
+**Owner setup in Google Play Console / Google Cloud (required before publishing):**
+
+1. Create the app in Play Console with the same package name (`com.mingloo.app`) and upload an Android App Bundle (`.aab`) signed with your upload/release key. Keep the keystore outside the repo.
+2. Create the in-app products (one-time, consumable) and subscriptions with these exact product IDs (mapped in `server/src/services/wallet.service.ts`):
+   - One-time products: `mingloo_coins_500`, `mingloo_coins_1200`, `mingloo_coins_3000`
+   - Subscriptions: `mingloo_weekly_300` (weekly, auto-renewing), `mingloo_monthly_1500` (monthly, auto-renewing)
+   - Set prices in Play Console to match the plan prices; the app shows the localized Play price when available.
+3. Link the app to a Google Cloud project, enable the **Google Play Android Developer API**, create a service account with Play Console API access ("View financial data" / app information permissions), and download its JSON key. Set on the backend (Render):
+   - `GOOGLE_PLAY_PACKAGE_NAME=com.mingloo.app`
+   - `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON=<single-line JSON key>`
+4. Set up Real-time Developer Notifications (RTDN): create a Pub/Sub topic, grant the Play Console service account publish rights, configure the topic in Play Console, and create a push subscription pointing to `https://<api-service>.onrender.com/api/billing/google/rtdn?token=<GOOGLE_PLAY_RTDN_SECRET>`. Set `GOOGLE_PLAY_RTDN_SECRET` to the same long random value on the backend. RTDN drives subscription renewals, cancellations, refunds and revocations even when the app is not open.
+5. In Play Console: complete the **App content** declarations — age rating (dating app, 18+), target audience (adults only), Data safety (account creation, messages, photos/videos, audio, purchase history, account deletion via in-app Profile → Delete account), and provide the privacy policy URL (`/privacy`) and community guidelines URL (`/community-guidelines`). Restrict the app's availability to adults as required.
+6. Google Play's billing requirement: inside the Play-distributed app, coin packs and subscriptions must use Google Play Billing. The backend automatically rejects website UPI order creation when the request comes from Android (`x-client-platform: android` → `403 USE_GOOGLE_PLAY_BILLING`), and the Android app hides the UPI/QR flow. The website keeps the manual UPI flow.
+
+**Build commands (need Java 17+ and Android SDK / Gradle, not required on Render):**
+
+```bash
+npm install
+npm run build                 # builds web assets into dist/
+npx cap sync android          # copies web assets + plugins into android/
+cd android
+./gradlew assembleDebug       # local debug APK
+./gradlew bundleRelease       # Play Store AAB (configure signing first)
+```
+
+Open `android/` in Android Studio if you prefer. Camera, microphone and notification permissions are declared in `android/app/src/main/AndroidManifest.xml`; cleartext HTTP is disabled and the app requires the HTTPS API URL (`VITE_API_URL=https://<api-service>.onrender.com/api`) at build time.
+
+**Verification honestly pending owner setup:** live Google Play purchase verification, RTDN delivery and Play Console declarations cannot be tested until the package name, service account JSON, product IDs and Play Console app exist. Backend logic is covered by mocked API tests.
+
+---
+
 ## 5. Environment Variable Summary
 
 Backend (Render Web Service):
@@ -153,7 +188,18 @@ Frontend (Render Static Site):
 | --- | --- |
 | `VITE_API_URL` | `https://mingloo-api.onrender.com/api` |
 
+Optional for Android / Google Play (server env; see Section 4A):
+
+| Key | Purpose |
+| --- | --- |
+| `GOOGLE_PLAY_PACKAGE_NAME` | Android package name (defaults to `com.mingloo.app` in code; confirm in Play Console) |
+| `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | Service account JSON key with Play Developer API access |
+| `GOOGLE_PLAY_RTDN_SECRET` | Shared token verified on the Pub/Sub RTDN push URL |
+| `REPEAT_OFFENDER_THRESHOLD` | Upheld moderation actions before repeat-offender flag (default 3) |
+
 Full annotated templates: [`.env.example`](.env.example) and [`server/.env.example`](server/.env.example).
+
+See [`GOOGLE_PLAY_COMPLIANCE.md`](GOOGLE_PLAY_COMPLIANCE.md) for the full compliance audit status and remaining owner actions.
 
 ---
 
@@ -201,7 +247,9 @@ npm --prefix server run start
 ## 8. Operational Notes and Limitations
 
 - **Single backend instance:** Socket.IO rooms and the rate limiter / signed-URL caches are in-memory. Render's free plan runs one instance, which is fine. If you scale to multiple instances, add a Socket.IO adapter (e.g. Redis) with sticky sessions and a shared rate-limit store.
-- **Manual UPI payments:** there is no payment gateway. Coin plans are paid by scanning a UPI QR generated from the saved UPI ID; the user submits the UTR and an admin verifies the credit against the bank statement (optionally uploading a CSV) before coins are credited. Set `ADMIN_ID` and `ADMIN_PASSWORD` before accepting real money (the `/admin` panel has its own separate login; normal user accounts cannot open it), and treat a QR code, screenshot or UTR as unverified until it appears in the statement. Do not use an unapproved personal UPI account.
+- **Website manual UPI payments:** the website has no payment gateway. Coin plans on the website are paid by scanning a UPI QR generated from the saved UPI ID; the user submits the UTR or a payment screenshot (provisional credit pending admin review) and an admin verifies the credit against the bank statement (optionally uploading a CSV) before coins are credited. Set `ADMIN_ID` and `ADMIN_PASSWORD` before accepting real money (the `/admin` panel has its own separate login; normal user accounts cannot open it), and treat a QR code, screenshot or UTR as unverified until it appears in the statement. Do not use an unapproved personal UPI account.
+- **Android / Google Play Billing:** the Play-distributed Android app must sell digital coins and subscriptions only through Google Play Billing (Google Play policy). The backend verifies purchase tokens with the Google Play Developer API, credits idempotently, acknowledges/consumes purchases and handles refunds/revocations via RTDN or restore. Website UPI order creation is blocked from the Android client. Configure `GOOGLE_PLAY_*` env vars and the Play Console items described in Section 4A before release.
+- **Moderation and 18+ enforcement:** date of birth is validated server-side (18–120), and underage/incomplete accounts are excluded from discovery, matching and chat. Reports, blocks, content removal, warnings, suspension, bans, repeat-offender detection and an audit log are available in `/admin` (Trust & Safety panel). See the Community Guidelines page for the member-facing rules.
 - **Password reset:** registration/login are fully backed by JWT + bcrypt, but password-reset email delivery is not configured; users see an explanatory message.
 - **TURN for calls:** WebRTC uses public STUN servers. Users behind restrictive NATs may need a TURN server (add credentials to `ICE_SERVERS` in `src/call/CallProvider.tsx` and configure via Vite env if desired).
 - **Secrets rotation:** if `JWT_SECRET` changes, all existing sessions are invalidated (clients are signed out). If the Supabase secret key leaks, rotate it in Supabase and update Render.

@@ -5,6 +5,7 @@ import { useAuth } from '../auth/useAuth';
 import LogoMark from '../components/LogoMark';
 import SiteFooter from '../components/SiteFooter';
 import ThemeToggle from '../components/ThemeToggle';
+import { dateOfBirthError, MIN_AGE } from '../lib/age';
 
 export default function Onboarding() {
   const { profile, updateProfile, logout } = useAuth();
@@ -13,6 +14,7 @@ export default function Onboarding() {
   const [gender, setGender] = useState<'male' | 'female' | 'other' | ''>(
     (profile?.gender as any) || ''
   );
+  const [dob, setDob] = useState(profile?.date_of_birth || '');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,11 +29,17 @@ export default function Onboarding() {
       setError('Please choose your gender.');
       return;
     }
+    const birthError = dateOfBirthError(dob, true);
+    if (birthError) {
+      setError(birthError);
+      return;
+    }
     setSubmitting(true);
     try {
       await updateProfile({
         display_name: displayName,
         gender: gender as 'male' | 'female' | 'other',
+        date_of_birth: dob,
       });
       navigate('/home', { replace: true });
     } catch (err: any) {
@@ -61,7 +69,7 @@ export default function Onboarding() {
         </h1>
         <p className="mt-2 text-sm text-white/55">
           This is how you appear on Mingloo. Your gender determines whether you earn coins from
-          received gifts.
+          received gifts. Mingloo is strictly for adults aged {MIN_AGE} and over.
         </p>
 
         <div className="mt-5 flex items-start gap-3 px-4 py-3 rounded-xl bg-accent/10 border border-accent/25">
@@ -93,6 +101,22 @@ export default function Onboarding() {
                 className="glass-input w-full pl-10"
               />
             </div>
+          </label>
+
+          <label className="block">
+            <span className="text-xs uppercase tracking-wider text-white/50">Date of birth</span>
+            <input
+              type="date"
+              required
+              aria-label="Date of birth"
+              aria-required="true"
+              value={dob}
+              onChange={(e) => setDob(e.target.value)}
+              className="glass-input mt-1.5 w-full"
+            />
+            <span className="mt-1.5 block text-xs text-white/40">
+              You must be at least {MIN_AGE} years old. Your exact birth date is never shown publicly.
+            </span>
           </label>
 
           <div>

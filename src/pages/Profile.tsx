@@ -27,6 +27,8 @@ import {
   UserRound,
   Users,
   X,
+  Flag,
+  ShieldOff,
 } from 'lucide-react';
 import {
   ApiClient,
@@ -39,6 +41,7 @@ import ConnectionsModal from '../components/ConnectionsModal';
 import PostComposer from '../components/PostComposer';
 import PostViewer from '../components/PostViewer';
 import UserAvatar from '../components/UserAvatar';
+import { SafetyDialog } from '../components/SafetyMenu';
 import {
   formatDistance,
   memberSince,
@@ -119,6 +122,7 @@ export default function Profile() {
   const [accountError, setAccountError] = useState<string | null>(null);
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [safetyStep, setSafetyStep] = useState<'report' | 'block' | null>(null);
   const [connectionsType, setConnectionsType] = useState<'followers' | 'following' | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
   const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
@@ -632,21 +636,21 @@ export default function Profile() {
                 </>
               )}
 
-              <div className="relative">
+              <div className="relative flex shrink-0 items-center justify-center sm:justify-start">
                 <button
                   type="button"
                   onClick={() => setMenuOpen((open) => !open)}
                   aria-label="More profile actions"
                   aria-haspopup="menu"
                   aria-expanded={menuOpen}
-                  className="inline-flex w-full items-center justify-center rounded-full border border-white/15 bg-white/[0.04] p-2.5 text-white/70 transition hover:border-white/30 hover:text-white sm:w-auto"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-white/70 transition hover:border-white/30 hover:text-white"
                 >
                   <MoreHorizontal size={18} />
                 </button>
                 {menuOpen && (
                   <div
                     role="menu"
-                    className="app-popover absolute right-0 bottom-full z-40 mb-2 max-h-[min(62dvh,24rem)] w-56 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-white/10 bg-surface-dark p-1.5 shadow-2xl sm:bottom-auto sm:top-full sm:mb-0 sm:mt-2"
+                    className="app-popover absolute right-0 top-full z-40 mt-2 max-h-[min(62dvh,24rem)] w-56 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-white/10 bg-surface-dark p-1.5 shadow-2xl"
                   >
                     <button
                       type="button"
@@ -738,6 +742,29 @@ export default function Profile() {
                           className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-white/75 transition hover:bg-white/[0.06] hover:text-white"
                         >
                           <MessageCircle size={15} /> Send a message
+                        </button>
+                        <div className="my-1.5 border-t border-white/10" />
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setMenuOpen(false);
+                            setSafetyStep('report');
+                          }}
+                          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-white/75 transition hover:bg-white/[0.06] hover:text-white"
+                        >
+                          <Flag size={15} className="text-amber-300" /> Report profile
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setMenuOpen(false);
+                            setSafetyStep('block');
+                          }}
+                          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-red-300 transition hover:bg-red-500/10"
+                        >
+                          <ShieldOff size={15} /> Block member
                         </button>
                       </>
                     )}
@@ -1067,6 +1094,16 @@ export default function Profile() {
           onClose={() => setSelectedPostId(null)}
           onPostUpdated={handlePostUpdated}
           onPostDeleted={handlePostDeleted}
+        />
+      )}
+
+      {!isSelf && (
+        <SafetyDialog
+          open={safetyStep !== null}
+          target={{ userId: user.id, targetType: 'user', targetId: user.id, displayName: user.display_name }}
+          initialStep={safetyStep || 'report'}
+          onClose={() => setSafetyStep(null)}
+          onBlocked={() => navigate('/home', { replace: true })}
         />
       )}
 

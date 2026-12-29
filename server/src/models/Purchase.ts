@@ -7,7 +7,10 @@ const purchaseSchema = new Schema(
     coins: { type: Number, required: true },
     amountCents: { type: Number, required: true },
     paymentOrderRef: { type: String, default: null },
-    status: { type: String, enum: ['paid', 'pending', 'failed'], default: 'paid' },
+    provider: { type: String, enum: ['upi', 'google_play'], default: 'upi' },
+    googlePlayPurchaseToken: { type: String, default: null, maxlength: 4096 },
+    googlePlayOrderId: { type: String, default: null, maxlength: 256 },
+    status: { type: String, enum: ['paid', 'pending', 'failed', 'refunded', 'revoked'], default: 'paid' },
   },
   {
     timestamps: { createdAt: true, updatedAt: false },

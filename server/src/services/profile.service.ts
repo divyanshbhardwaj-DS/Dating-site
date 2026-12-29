@@ -9,6 +9,10 @@ import { isSupabaseConfigured } from '../config/supabase.js';
 import { createSignedDownloadUrl } from './storage.service.js';
 import { isObjectIdString } from '../utils/ids.js';
 import { getWalletPayload } from './wallet.service.js';
+import { MIN_AGE, isAdultDateOfBirth } from '../utils/age.js';
+import { assertNoProhibitedContent } from '../utils/contentFilter.js';
+import { getBlockedUserIds } from './block.service.js';
+import { activeAdultUserFilter, effectiveAccountStatus } from './accountGuard.service.js';
 
 export interface UserStats {
   posts: number;
@@ -182,6 +186,10 @@ export function serializeProfile(user: any, avatarUrl: string | null, coverUrl: 
     cover_url: coverUrl,
     verified: Boolean(user.verified),
     onboarded: Boolean(user.onboarded),
+    account_status: effectiveAccountStatus(user),
+    status_reason: user.statusReason ?? null,
+    is_adult: isAdultDateOfBirth(user.dateOfBirth),
+    minimum_age: MIN_AGE,
     created_at: toIso(user.createdAt),
     updated_at: toIso(user.updatedAt),
   };
@@ -295,8 +303,13 @@ async function buildPublicUser(user: any, viewerId?: string): Promise<any> {
 }
 
 export async function getPublicUsers(excludeUserId?: string) {
-  const filter: Record<string, any> = { onboarded: true };
-  if (excludeUserId) filter._id = { $ne: excludeUserId };
+  const filter: Record<string, any> = activeAdultUserFilter();
+  if (excludeUserId) {
+    const blockedIds = await getBlockedUserIds(excludeUserId);
+    const excluded = Array.from(blockedIds);
+    excluded.push(excludeUserId);
+    filter._id = { $nin: excluded };
+  }
   const users = await UserModel.find(filter).sort({ createdAt: -1 }).limit(200).lean();
   if (users.length === 0) return [];
   const ids = users.map((user) => String(user._id));
@@ -335,9 +348,18 @@ export async function getPublicUser(userId: string, viewerId?: string) {
     throw new AppError(400, 'INVALID_USER_ID', 'Invalid user id.');
   }
   const isSelf = Boolean(viewerId && viewerId === userId);
-  const user = isSelf
-    ? await UserModel.findById(userId).lean()
-    : await UserModel.findOne({ _id: userId, onboarded: true }).lean();
+  let user: any = null;
+  if (isSelf) {
+    user = await UserModel.findById(userId).lean();
+  } else {
+    if (viewerId) {
+      const blockedIds = await getBlockedUserIds(viewerId);
+      if (blockedIds.has(userId)) {
+        throw new AppError(404, 'USER_NOT_FOUND', 'User not found.');
+      }
+    }
+    user = await UserModel.findOne({ _id: userId, ...activeAdultUserFilter() }).lean();
+  }
   if (!user) throw new AppError(404, 'USER_NOT_FOUND', 'User not found.');
   return buildPublicUser(user, viewerId);
 }
@@ -410,8 +432,15 @@ function parseDateOfBirth(value: string | null | undefined): Date | null | undef
     throw new AppError(400, 'INVALID_DATE_OF_BIRTH', 'Date of birth is not a valid calendar date.');
   }
   const age = calculateAge(date);
-  if (age === null || age < 13 || age > 120) {
-    throw new AppError(400, 'INVALID_DATE_OF_BIRTH', 'Date of birth must belong to someone aged 13 to 120.');
+  if (age !== null && age < MIN_AGE) {
+    throw new AppError(
+      400,
+      'AGE_RESTRICTED',
+      `Mingloo is for adults aged ${MIN_AGE} and over. You must be at least ${MIN_AGE} years old to use this app.`
+    );
+  }
+  if (age === null || age > 120) {
+    throw new AppError(400, 'INVALID_DATE_OF_BIRTH', `Enter a valid date of birth for someone aged ${MIN_AGE} to 120.`);
   }
   return date;
 }
@@ -476,6 +505,7 @@ export async function updateUserProfile(userId: string, patch: UpdateProfilePatc
     if (displayName.length > 40) {
       throw new AppError(400, 'INVALID_DISPLAY_NAME', 'Display name must be 40 characters or fewer.');
     }
+    assertNoProhibitedContent([displayName], 'Display name');
     user.name = displayName;
   }
 
@@ -502,6 +532,7 @@ export async function updateUserProfile(userId: string, patch: UpdateProfilePatc
     if (bio.length > 150) {
       throw new AppError(400, 'INVALID_BIO', 'Bio must be 150 characters or fewer.');
     }
+    assertNoProhibitedContent([bio], 'Bio');
     user.bio = bio;
   }
 
@@ -510,10 +541,12 @@ export async function updateUserProfile(userId: string, patch: UpdateProfilePatc
     if (location.length > 80) {
       throw new AppError(400, 'INVALID_LOCATION', 'Location must be 80 characters or fewer.');
     }
+    assertNoProhibitedContent([location], 'Location');
     user.location = location;
   }
 
   if (patch.website !== undefined) {
+    assertNoProhibitedContent([patch.website], 'Website');
     user.website = normalizeWebsite(patch.website);
   }
 
@@ -523,7 +556,15 @@ export async function updateUserProfile(userId: string, patch: UpdateProfilePatc
 
   if (patch.date_of_birth !== undefined) {
     const parsed = parseDateOfBirth(patch.date_of_birth);
-    if (parsed !== undefined) {
+    if (parsed === undefined) {
+      // unchanged
+    } else if (parsed === null) {
+      throw new AppError(
+        400,
+        'DATE_OF_BIRTH_REQUIRED',
+        `Date of birth is required to confirm that you are at least ${MIN_AGE}.`
+      );
+    } else {
       user.dateOfBirth = parsed as any;
     }
   }
@@ -563,8 +604,11 @@ export async function updateUserProfile(userId: string, patch: UpdateProfilePatc
     }
   }
 
-  if (user.name.trim() && user.gender) {
+  // Onboarding is only complete once the backend has verified an 18+ DOB too.
+  if (user.name.trim() && user.gender && user.dateOfBirth && isAdultDateOfBirth(user.dateOfBirth)) {
     user.onboarded = true;
+  } else {
+    user.onboarded = false;
   }
   await user.save();
 

@@ -7,11 +7,14 @@ import {
   createOrGetChat,
   getUserChatIds,
   markMessagesRead,
-  userIsChatParticipant,
+  requireChatParticipant,
   usersShareChat,
 } from '../services/chat.service.js';
 import { verifyAuthToken } from '../utils/jwt.js';
 import { isObjectIdString } from '../utils/ids.js';
+import { isAdultDateOfBirth } from '../utils/age.js';
+import { effectiveAccountStatus, isEligibleAdultUser } from '../services/accountGuard.service.js';
+import { isBlockedBetween } from '../services/block.service.js';
 import {
   chatRoom,
   emitToUser,
@@ -82,9 +85,36 @@ export function initChatSocket(httpServer: HttpServer): SocketIOServer {
         next(new Error('UNAUTHORIZED'));
         return;
       }
-      const exists = await UserModel.exists({ _id: payload.id });
-      if (!exists) {
+      const user = await UserModel.findById(payload.id)
+        .select('tokenVersion accountStatus suspendedUntil dateOfBirth onboarded')
+        .lean();
+      if (!user) {
         next(new Error('UNAUTHORIZED'));
+        return;
+      }
+      if (Number((user as any).tokenVersion || 0) !== payload.tokenVersion) {
+        next(new Error('SESSION_REVOKED'));
+        return;
+      }
+      const status = effectiveAccountStatus(user as any);
+      if (status === 'banned') {
+        next(new Error('ACCOUNT_BANNED'));
+        return;
+      }
+      if (status === 'suspended') {
+        next(new Error('ACCOUNT_SUSPENDED'));
+        return;
+      }
+      if (!(user as any).onboarded) {
+        next(new Error('PROFILE_SETUP_REQUIRED'));
+        return;
+      }
+      if (!isAdultDateOfBirth((user as any).dateOfBirth)) {
+        next(new Error('AGE_RESTRICTED'));
+        return;
+      }
+      if (!isEligibleAdultUser(user as any)) {
+        next(new Error('AGE_RESTRICTED'));
         return;
       }
       socket.data.userId = payload.id;
@@ -116,9 +146,10 @@ export function initChatSocket(httpServer: HttpServer): SocketIOServer {
     socket.on('chat:join', async (payload: any, ack?: Ack) => {
       try {
         const chatId = String(payload?.chatId || payload?.conversationId || '');
-        const allowed = await userIsChatParticipant(chatId, userId);
-        if (!allowed) {
-          safeAck(ack, { ok: false, error: 'FORBIDDEN' });
+        try {
+          await requireChatParticipant(chatId, userId);
+        } catch (err: any) {
+          safeAck(ack, { ok: false, error: err?.code || 'FORBIDDEN' });
           return;
         }
         socket.join(chatRoom(chatId));
@@ -198,12 +229,19 @@ export function initChatSocket(httpServer: HttpServer): SocketIOServer {
         const to = String(message.to || '');
         if (!isObjectIdString(to) || to === userId) return;
         try {
-          const targetExists = await UserModel.exists({ _id: to });
-          if (!targetExists) {
+          const target = await UserModel.findById(to)
+            .select('accountStatus suspendedUntil dateOfBirth onboarded')
+            .lean();
+          if (!target || !isEligibleAdultUser(target as any)) {
             emitToUser(userId, 'call:unavailable', { to });
             return;
           }
-          // Calls are only allowed between users who already share a chat.
+          // Calls are only allowed between adult users who share a chat and
+          // have not blocked one another.
+          if (await isBlockedBetween(userId, to)) {
+            emitToUser(userId, 'call:unavailable', { to });
+            return;
+          }
           if (!(await usersShareChat(userId, to))) {
             emitToUser(userId, 'call:unavailable', { to });
             return;

@@ -29,6 +29,8 @@ import {
 } from '../utils/fileValidation.js';
 import { buildObjectKey } from '../utils/objectKey.js';
 import { isObjectIdString } from '../utils/ids.js';
+import { assertActiveAdultAccount, isEligibleAdultUser } from './accountGuard.service.js';
+import { assertNotBlocked, isBlockedBetween } from './block.service.js';
 
 export interface SerializedMedia {
   id: string;
@@ -102,6 +104,9 @@ export async function assertChatParticipant(chatId: string, userId: string): Pro
   if (!participantIds.includes(userId)) {
     throw new AppError(403, 'FORBIDDEN', 'You are not part of this chat.');
   }
+  await assertActiveAdultAccount(userId, { requireOnboarded: true });
+  const otherId = participantIds.find((id) => id !== userId);
+  if (otherId) await assertNotBlocked(userId, otherId);
 }
 
 /**
@@ -232,6 +237,7 @@ export async function createUploadTicket(input: {
   size: unknown;
 }): Promise<UploadTicket> {
   assertStorageConfigured();
+  await assertActiveAdultAccount(input.ownerId, { requireOnboarded: true });
 
   const validated = validateMediaUpload({
     scope: input.scope,
@@ -337,6 +343,7 @@ export async function completeUpload(input: {
   durationMs?: unknown;
 }): Promise<{ media: SerializedMedia; url: string; expiresIn: number }> {
   assertStorageConfigured();
+  await assertActiveAdultAccount(input.ownerId, { requireOnboarded: true });
 
   const mediaId = String(input.mediaId || '').trim();
   if (!mediaId) {
@@ -430,16 +437,47 @@ export async function getAuthorizedReadyMedia(
     throw new AppError(404, 'MEDIA_NOT_FOUND', 'Media not found or not ready.');
   }
 
-  if (String(media.ownerId) === userId) return media;
-
-  if (media.scope === 'profile' || media.scope === 'cover' || media.scope === 'gallery' || media.scope === 'post') {
+  if (String(media.ownerId) === userId) {
+    await assertActiveAdultAccount(userId);
     return media;
+  }
+
+  // Every non-owner read requires an active adult viewer.
+  await assertActiveAdultAccount(userId, { requireOnboarded: true });
+  const ownerId = String(media.ownerId);
+  if (await isBlockedBetween(userId, ownerId)) {
+    throw new AppError(403, 'FORBIDDEN', 'You are not allowed to access this media.');
+  }
+
+  if (media.scope === 'profile' || media.scope === 'cover' || media.scope === 'gallery') {
+    const owner = await UserModel.findById(ownerId)
+      .select('accountStatus suspendedUntil dateOfBirth onboarded')
+      .lean();
+    if (isEligibleAdultUser(owner as any)) return media;
+  }
+
+  if (media.scope === 'post') {
+    const [owner, post] = await Promise.all([
+      UserModel.findById(ownerId).select('accountStatus suspendedUntil dateOfBirth onboarded').lean(),
+      PostModel.findOne({ mediaIds: media._id }).select('_id userId').lean(),
+    ]);
+    if (post && String((post as any).userId) === ownerId && isEligibleAdultUser(owner as any)) {
+      return media;
+    }
   }
 
   if (media.scope === 'chat' && media.chatId && isObjectIdString(userId)) {
     const chat = await ChatModel.findById(media.chatId).select('participants').lean();
     const participantIds = (chat?.participants || []).map((id: any) => String(id));
-    if (participantIds.includes(userId)) return media;
+    if (participantIds.includes(userId) && participantIds.includes(ownerId)) {
+      const others = participantIds.filter((id) => id !== userId);
+      for (const other of others) {
+        if (await isBlockedBetween(userId, other)) {
+          throw new AppError(403, 'FORBIDDEN', 'You are not allowed to access this media.');
+        }
+      }
+      return media;
+    }
   }
 
   throw new AppError(403, 'FORBIDDEN', 'You are not allowed to access this media.');
@@ -457,6 +495,7 @@ export async function deleteMediaForUser(
   if (String(media.ownerId) !== userId) {
     throw new AppError(403, 'FORBIDDEN', 'You can only delete media that you uploaded.');
   }
+  await assertActiveAdultAccount(userId);
   if (media.scope === 'post') {
     const attached = await PostModel.exists({ mediaIds: media._id });
     if (attached) {

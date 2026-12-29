@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Link, useLocation, useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
-import { Bell, Coins, Compass, Gift, MessageCircle, ShieldCheck, Wallet, X } from 'lucide-react';
+import { Bell, Coins, Compass, Gift, MessageCircle, Wallet, X } from 'lucide-react';
 import { ApiClient, type SiteNotification } from './api/client';
 import { useAuth } from './auth/useAuth';
 import RequireAuth from './auth/RequireAuth';
@@ -33,6 +33,7 @@ const WalletPage = lazy(() => import('./pages/Wallet'));
 const AdminPage = lazy(() => import('./pages/Admin'));
 const Contact = lazy(() => import('./pages/Contact'));
 const Terms = lazy(() => import('./pages/Terms'));
+const CommunityGuidelines = lazy(() => import('./pages/CommunityGuidelines'));
 const Privacy = lazy(() => import('./pages/Privacy'));
 const RefundPolicy = lazy(() => import('./pages/RefundPolicy'));
 const ShippingPolicy = lazy(() => import('./pages/ShippingPolicy'));
@@ -64,7 +65,6 @@ function AppShell({ children }: { children: React.ReactNode }) {
   const onHome = location.pathname === '/home';
   const onChat = location.pathname.startsWith('/chat');
   const onWallet = location.pathname.startsWith('/wallet');
-  const onAdmin = location.pathname.startsWith('/admin');
   const onProfile = location.pathname.startsWith('/profile');
   const navItemClass = (active: boolean) => `flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-[10px] font-medium transition ${
     active ? 'bg-primary/20 text-white' : 'text-white/50 hover:bg-white/5 hover:text-white'
@@ -137,10 +137,6 @@ function AppShell({ children }: { children: React.ReactNode }) {
           <Link to="/wallet" title="Wallet" aria-label="Wallet" aria-current={onWallet ? 'page' : undefined} className={navItemClass(onWallet)}>
             <Wallet size={18} />
             <span>Wallet</span>
-          </Link>
-          <Link to="/admin" title="Admin panel" aria-label="Admin panel" aria-current={onAdmin ? 'page' : undefined} className={navItemClass(onAdmin)}>
-            <ShieldCheck size={18} />
-            <span>Admin</span>
           </Link>
         </div>
       </nav>
@@ -415,7 +411,7 @@ function NotificationBell() {
                     : 'Get alerts for new messages while Mingloo is open in a tab.';
 
   return (
-    <div ref={panelRef} className="shrink-0">
+    <div className="shrink-0">
       <button
         ref={triggerRef}
         type="button"
@@ -432,6 +428,7 @@ function NotificationBell() {
       </button>
       {open && createPortal(
         <div
+          ref={panelRef}
           id="notification-panel"
           role="dialog"
           aria-label="Notifications"
@@ -592,6 +589,7 @@ export default function App() {
         />
         <Route path="/contact" element={<PublicRoute><Contact /></PublicRoute>} />
         <Route path="/terms" element={<PublicRoute><Terms /></PublicRoute>} />
+        <Route path="/community-guidelines" element={<PublicRoute><CommunityGuidelines /></PublicRoute>} />
         <Route path="/privacy" element={<PublicRoute><Privacy /></PublicRoute>} />
         <Route path="/refund-policy" element={<PublicRoute><RefundPolicy /></PublicRoute>} />
         <Route path="/shipping-policy" element={<PublicRoute><ShippingPolicy /></PublicRoute>} />

@@ -4,6 +4,12 @@ import { adminLogin } from '../controllers/adminAuth.controller.js';
 import { listAdminNotifications, readAdminNotification } from '../controllers/notification.controller.js';
 import { deleteUser, listUsers } from '../controllers/adminUser.controller.js';
 import {
+  adminListModerationActionsHandler,
+  adminListReportsHandler,
+  adminResolveReportHandler,
+  adminSetUserStatusHandler,
+} from '../controllers/safety.controller.js';
+import {
   getConfig,
   listOrders,
   putConfig,
@@ -38,6 +44,19 @@ const reconcileSchema = z.object({
   csv: z.string().min(1).max(1_800_000),
 });
 
+const resolveReportSchema = z.object({
+  action: z.enum(['dismiss', 'remove_content', 'warn', 'suspend', 'ban']),
+  note: z.string().max(500).nullable().optional(),
+  suspendDays: z.number().int().min(1).max(365).nullable().optional(),
+  removeContent: z.boolean().nullable().optional(),
+});
+
+const userStatusSchema = z.object({
+  status: z.enum(['active', 'suspended', 'banned']),
+  reason: z.string().max(500).nullable().optional(),
+  suspendDays: z.number().int().min(1).max(365).nullable().optional(),
+});
+
 // Public: exchange ADMIN_ID + ADMIN_PASSWORD for a short-lived admin token.
 router.post('/login', adminLoginLimiter, validateBody(adminLoginSchema), asyncHandler(adminLogin));
 
@@ -47,6 +66,20 @@ router.use(requireAdmin);
 // Member account management (list/search and full cascade delete).
 router.get('/users', asyncHandler(listUsers));
 router.delete('/users/:userId', asyncHandler(deleteUser));
+
+// UGC moderation dashboard: report queue, actions, audit trail.
+router.get('/moderation/reports', asyncHandler(adminListReportsHandler));
+router.post(
+  '/moderation/reports/:reportId/resolve',
+  validateBody(resolveReportSchema),
+  asyncHandler(adminResolveReportHandler)
+);
+router.get('/moderation/actions', asyncHandler(adminListModerationActionsHandler));
+router.post(
+  '/moderation/users/:userId/status',
+  validateBody(userStatusSchema),
+  asyncHandler(adminSetUserStatusHandler)
+);
 
 router.get('/notifications', asyncHandler(listAdminNotifications));
 router.post('/notifications/:notificationId/read', asyncHandler(readAdminNotification));

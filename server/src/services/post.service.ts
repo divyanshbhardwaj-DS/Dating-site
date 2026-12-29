@@ -10,6 +10,9 @@ import { isObjectIdString } from '../utils/ids.js';
 import { buildPagination, type PaginationInput } from '../utils/pagination.js';
 import { createSignedDownloadUrl, deleteObjectFromStorage } from './storage.service.js';
 import { ensureUsername, resolveAvatarUrl } from './profile.service.js';
+import { assertActiveAdultAccount, getEligibleTargetUser } from './accountGuard.service.js';
+import { assertNotBlocked, getBlockedUserIds } from './block.service.js';
+import { assertNoProhibitedContent } from '../utils/contentFilter.js';
 
 const MAX_POST_MEDIA = 10;
 const MAX_CAPTION_LENGTH = 2200;
@@ -173,6 +176,8 @@ export async function createPost(
   if (caption.length > MAX_CAPTION_LENGTH) {
     throw new AppError(400, 'CAPTION_TOO_LONG', `Captions must be ${MAX_CAPTION_LENGTH} characters or fewer.`);
   }
+  await assertActiveAdultAccount(userId, { requireOnboarded: true });
+  assertNoProhibitedContent([caption], 'This caption');
   const mediaIds = normalizeMediaIds(input.mediaIds);
 
   const mediaDocs = await MediaModel.find({
@@ -227,14 +232,24 @@ async function requirePost(postId: string): Promise<any> {
   return post;
 }
 
+/** Posts are only visible when the author is an eligible adult and no block exists. */
+async function assertPostAuthorVisible(post: any, viewerId: string): Promise<void> {
+  const authorId = String(post.userId);
+  if (authorId === viewerId) return;
+  await getEligibleTargetUser(authorId);
+  await assertNotBlocked(viewerId, authorId);
+}
+
 export async function listUserPosts(userId: string, viewerId: string, pagination: PaginationInput) {
   if (!isObjectIdString(userId)) {
     throw new AppError(400, 'INVALID_USER_ID', 'Invalid user id.');
   }
-  const user =
-    userId === viewerId
-      ? await UserModel.findById(userId).select('_id').lean()
-      : await UserModel.findOne({ _id: userId, onboarded: true }).select('_id').lean();
+  await assertActiveAdultAccount(viewerId, { requireOnboarded: true });
+  if (userId !== viewerId) {
+    await getEligibleTargetUser(userId);
+    await assertNotBlocked(viewerId, userId);
+  }
+  const user = await UserModel.findById(userId).select('_id').lean();
   if (!user) throw new AppError(404, 'USER_NOT_FOUND', 'User not found.');
 
   const total = await PostModel.countDocuments({ userId: new Types.ObjectId(userId) });
@@ -250,12 +265,15 @@ export async function listUserPosts(userId: string, viewerId: string, pagination
 }
 
 export async function getPost(postId: string, viewerId: string) {
+  await assertActiveAdultAccount(viewerId, { requireOnboarded: true });
   const post = await requirePost(postId);
+  await assertPostAuthorVisible(post, viewerId);
   const [serialized] = await serializePosts([post], viewerId);
   return serialized;
 }
 
 export async function deletePost(postId: string, viewerId: string) {
+  await assertActiveAdultAccount(viewerId);
   const post = await requirePost(postId);
   if (String(post.userId) !== viewerId) {
     throw new AppError(403, 'FORBIDDEN', 'You can only delete your own posts.');
@@ -289,7 +307,9 @@ export async function deletePost(postId: string, viewerId: string) {
 }
 
 export async function likePost(postId: string, viewerId: string) {
+  await assertActiveAdultAccount(viewerId, { requireOnboarded: true });
   const post = await requirePost(postId);
+  await assertPostAuthorVisible(post, viewerId);
   try {
     await PostLikeModel.updateOne(
       { postId: post._id, userId: viewerId },
@@ -304,6 +324,7 @@ export async function likePost(postId: string, viewerId: string) {
 }
 
 export async function unlikePost(postId: string, viewerId: string) {
+  await assertActiveAdultAccount(viewerId);
   const post = await requirePost(postId);
   await PostLikeModel.deleteOne({ postId: post._id, userId: viewerId });
   const likesCount = await PostLikeModel.countDocuments({ postId: post._id });
@@ -326,9 +347,14 @@ export async function listComments(
   viewerId: string,
   pagination: PaginationInput
 ) {
+  await assertActiveAdultAccount(viewerId, { requireOnboarded: true });
   const post = await requirePost(postId);
-  const total = await CommentModel.countDocuments({ postId: post._id });
-  const comments = await CommentModel.find({ postId: post._id })
+  await assertPostAuthorVisible(post, viewerId);
+  const blockedIds = Array.from(await getBlockedUserIds(viewerId));
+  const commentFilter: Record<string, any> = { postId: post._id };
+  if (blockedIds.length) commentFilter.userId = { $nin: blockedIds };
+  const total = await CommentModel.countDocuments(commentFilter);
+  const comments = await CommentModel.find(commentFilter)
     .sort({ createdAt: 1, _id: 1 })
     .skip((pagination.page - 1) * pagination.limit)
     .limit(pagination.limit)
@@ -357,7 +383,9 @@ export async function listComments(
 }
 
 export async function createComment(postId: string, viewerId: string, rawText: unknown) {
+  await assertActiveAdultAccount(viewerId, { requireOnboarded: true });
   const post = await requirePost(postId);
+  await assertPostAuthorVisible(post, viewerId);
   const text = String(rawText ?? '').trim();
   if (!text) {
     throw new AppError(400, 'EMPTY_COMMENT', 'Comment text cannot be empty.');
@@ -365,6 +393,7 @@ export async function createComment(postId: string, viewerId: string, rawText: u
   if (text.length > MAX_COMMENT_LENGTH) {
     throw new AppError(400, 'COMMENT_TOO_LONG', `Comments must be ${MAX_COMMENT_LENGTH} characters or fewer.`);
   }
+  assertNoProhibitedContent([text], 'This comment');
   const comment = await CommentModel.create({ postId: post._id, userId: viewerId, text });
   const user = await UserModel.findById(viewerId).lean();
   if (!user) throw new AppError(404, 'USER_NOT_FOUND', 'User not found.');
@@ -378,6 +407,7 @@ export async function createComment(postId: string, viewerId: string, rawText: u
 }
 
 export async function deleteComment(postId: string, commentId: string, viewerId: string) {
+  await assertActiveAdultAccount(viewerId);
   if (!isObjectIdString(commentId)) {
     throw new AppError(400, 'INVALID_COMMENT_ID', 'Invalid comment id.');
   }

@@ -16,6 +16,7 @@ export const POLICY_UPDATED = 'December 2026';
 
 export const POLICY_LINKS: ReadonlyArray<{ to: string; label: string; shortLabel: string }> = [
   { to: '/contact', label: 'Contact Us', shortLabel: 'Contact' },
+  { to: '/community-guidelines', label: 'Community Guidelines', shortLabel: 'Guidelines' },
   { to: '/terms', label: 'Terms & Conditions', shortLabel: 'Terms' },
   { to: '/privacy', label: 'Privacy Policy', shortLabel: 'Privacy' },
   { to: '/refund-policy', label: 'Refund & Cancellation Policy', shortLabel: 'Refunds' },

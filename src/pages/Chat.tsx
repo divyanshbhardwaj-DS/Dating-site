@@ -39,6 +39,7 @@ import { useAuth } from '../auth/useAuth';
 import { useCall } from '../call/useCall';
 import { formatCoins, formatTime, genderLabel } from '../lib/format';
 import CameraCapture from '../components/CameraCapture';
+import SafetyMenu, { ReportOnlyButton } from '../components/SafetyMenu';
 
 const MEDIA_LIMITS = {
   image: 10 * 1024 * 1024,
@@ -767,6 +768,16 @@ export default function Chat() {
                       >
                         <Phone size={17} />
                       </button>
+                      <SafetyMenu
+                        target={{
+                          userId: activeConversation.other.id,
+                          targetType: 'user',
+                          targetId: activeConversation.other.id,
+                          displayName: activeConversation.other.display_name,
+                        }}
+                        buttonClassName="p-2.5 rounded-xl border border-white/10 bg-white/[0.04] text-white/70 hover:border-white/25 hover:text-white transition shrink-0"
+                        onBlocked={() => navigate('/chat', { replace: true })}
+                      />
                     </>
                   ) : (
                     <div className="h-8 w-40 rounded bg-white/5 animate-pulse" />
@@ -1256,6 +1267,18 @@ function MessageBubble({
           {formatTime(message.created_at)}
         </p>
       </div>
+      {!isOwn && (
+        <ReportOnlyButton
+          target={{
+            userId: message.sender_id,
+            targetType: 'message',
+            targetId: message.id,
+            displayName: sender?.display_name,
+          }}
+          title="Report message"
+          className="mb-1 shrink-0 rounded-lg p-1 text-white/20 transition hover:bg-white/10 hover:text-amber-200"
+        />
+      )}
     </div>
   );
 }

@@ -10,6 +10,9 @@ import { emitToChat, emitToUser, syncChatRoomMembership } from '../sockets/io.js
 import { isObjectIdString } from '../utils/ids.js';
 import { signMediaDownload } from './media.service.js';
 import { resolveAvatarUrl, serializePublicUser } from './profile.service.js';
+import { assertActiveAdultAccount, getEligibleTargetUser, isEligibleAdultUser } from './accountGuard.service.js';
+import { assertNotBlocked, getBlockedUserIds } from './block.service.js';
+import { assertNoProhibitedContent } from '../utils/contentFilter.js';
 import {
   creditWallet,
   debitWallet,
@@ -52,9 +55,15 @@ export async function requireChatParticipant(chatId: string, userId: string): Pr
   if (!chat) {
     throw new AppError(404, 'CHAT_NOT_FOUND', 'Chat not found.');
   }
-  if (!participantIds(chat).includes(userId)) {
+  const ids = participantIds(chat);
+  if (!ids.includes(userId)) {
     throw new AppError(403, 'FORBIDDEN', 'You are not part of this chat.');
   }
+  // Only active, onboarded adults can read or send messages, and a block in
+  // either direction cuts off the conversation immediately.
+  await assertActiveAdultAccount(userId, { requireOnboarded: true });
+  const otherId = ids.find((id) => id !== userId);
+  if (otherId) await assertNotBlocked(userId, otherId);
   return chat as unknown as ChatRecord;
 }
 
@@ -217,6 +226,11 @@ export async function createChatMessage(input: {
 }) {
   const chat = await requireChatParticipant(input.chatId, input.senderId);
 
+  assertNoProhibitedContent(
+    [typeof input.text === 'string' ? input.text : null],
+    'This message'
+  );
+
   let type: MessageTypeValue = 'text';
   let text = '';
   let media: any = null;
@@ -275,6 +289,9 @@ export async function createOrGetChat(userId: string, otherUserId: string) {
   if (userId === otherUserId) {
     throw new AppError(400, 'INVALID_PARTICIPANT', 'You cannot start a chat with yourself.');
   }
+  await assertActiveAdultAccount(userId, { requireOnboarded: true });
+  await getEligibleTargetUser(otherUserId);
+  await assertNotBlocked(userId, otherUserId);
   const otherUser = await UserModel.findById(otherUserId).lean();
   if (!otherUser) {
     throw new AppError(404, 'USER_NOT_FOUND', 'User not found.');
@@ -341,11 +358,33 @@ export async function serializeConversationForUser(chat: any, userId: string) {
 }
 
 export async function listConversationsForUser(userId: string) {
+  await assertActiveAdultAccount(userId, { requireOnboarded: true });
+  const blockedIds = await getBlockedUserIds(userId);
   const chats = await ChatModel.find({ participants: userId })
     .sort({ updatedAt: -1 })
     .limit(100)
     .lean();
-  return Promise.all(chats.map((chat) => serializeConversationForUser(chat, userId)));
+  const visible = chats.filter((chat) => {
+    const otherId = participantIds(chat).find((id) => id !== userId);
+    if (!otherId || blockedIds.has(otherId)) return false;
+    return true;
+  });
+  const otherIds = Array.from(
+    new Set(visible.map((chat) => participantIds(chat).find((id) => id !== userId) || '').filter(Boolean))
+  );
+  const others = otherIds.length
+    ? await UserModel.find({ _id: { $in: otherIds } })
+        .select('accountStatus suspendedUntil dateOfBirth onboarded')
+        .lean()
+    : [];
+  const eligible = new Set(
+    others.filter((user: any) => isEligibleAdultUser(user)).map((user: any) => String(user._id))
+  );
+  const filtered = visible.filter((chat) => {
+    const otherId = participantIds(chat).find((id) => id !== userId) || '';
+    return eligible.has(otherId);
+  });
+  return Promise.all(filtered.map((chat) => serializeConversationForUser(chat, userId)));
 }
 
 export async function markMessagesRead(input: {
@@ -487,6 +526,7 @@ export async function userIsChatParticipant(chatId: string, userId: string): Pro
 export async function usersShareChat(userId: string, otherUserId: string): Promise<boolean> {
   if (!isObjectIdString(userId) || !isObjectIdString(otherUserId)) return false;
   if (userId === otherUserId) return false;
+  if (await getBlockedUserIds(userId).then((ids) => ids.has(otherUserId))) return false;
   const exists = await ChatModel.exists({
     participants: { $all: [userId, otherUserId] },
   });
