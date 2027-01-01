@@ -117,7 +117,7 @@ function lastMessagePreview(last: ChatMessage | null, ownId?: string): string {
   if (!last) return 'No messages yet';
   const isOwn = last.sender_id === ownId;
   if (last.type === 'gift') {
-    return `${isOwn ? 'You sent' : 'Received'} ${last.gift_name} ${last.gift_emoji}`;
+    return `${isOwn ? 'You sent' : 'Received'} ${last.gift_emoji || 'a gift'}`;
   }
   const prefix = isOwn ? 'You: ' : '';
   if (last.type === 'image') return `${prefix}📷 Photo`;
@@ -1180,7 +1180,6 @@ function MessageBubble({
           <div className="flex items-center gap-3">
             <span className="text-4xl leading-none">{message.gift_emoji || message.content}</span>
             <div>
-              <p className="text-sm font-semibold">{message.gift_name}</p>
               <p className="text-[11px] text-amber-200/90 flex items-center gap-1">
                 <Coins size={10} />
                 {formatCoins(message.coin_cost)} coins

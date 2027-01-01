@@ -439,10 +439,7 @@ export default function GiftBox() {
                             >
                               {entry.sender.display_name}
                             </Link>{' '}
-                            <span className="text-[var(--m-text-secondary)]">sent you</span>{' '}
-                            <span className="font-medium text-[#852BEA]">
-                              {entry.gift_name}
-                            </span>
+                            <span className="text-[var(--m-text-secondary)]">sent you a gift</span>
                           </p>
                           <p className="m-body-secondary mt-0.5">{formatDateTime(entry.created_at)}</p>
                         </div>
