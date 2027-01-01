@@ -1,7 +1,7 @@
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Link, useLocation, useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
-import { Bell, Coins, Compass, Gift, MessageCircle, Wallet, X } from 'lucide-react';
+import { Bell, Coins, Compass, Gift, MessagesSquare, UserRound, Wallet, X } from 'lucide-react';
 import { ApiClient, type SiteNotification } from './api/client';
 import { useAuth } from './auth/useAuth';
 import RequireAuth from './auth/RequireAuth';
@@ -31,6 +31,7 @@ const Profile = lazyWithRetry(() => import('./pages/Profile'));
 const EditProfile = lazyWithRetry(() => import('./pages/EditProfile'));
 const Chat = lazyWithRetry(() => import('./pages/Chat'));
 const WalletPage = lazyWithRetry(() => import('./pages/Wallet'));
+const GiftBox = lazyWithRetry(() => import('./pages/GiftBox'));
 const AdminPage = lazyWithRetry(() => import('./pages/Admin'));
 const Contact = lazyWithRetry(() => import('./pages/Contact'));
 const Terms = lazyWithRetry(() => import('./pages/Terms'));
@@ -66,25 +67,51 @@ function AppShell({ children }: { children: React.ReactNode }) {
   const onHome = location.pathname === '/home';
   const onChat = location.pathname.startsWith('/chat');
   const onWallet = location.pathname.startsWith('/wallet');
-  const onProfile = location.pathname.startsWith('/profile');
-  const navItemClass = (active: boolean) => `flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-[10px] font-medium transition ${
-    active ? 'bg-primary/20 text-white' : 'text-white/50 hover:bg-white/5 hover:text-white'
-  }`;
+  const onProfile = location.pathname.startsWith('/profile') || location.pathname.startsWith('/gift-box');
+  const [chatUnread, setChatUnread] = useState(0);
+
+  const refreshNavUnread = useCallback(async () => {
+    try {
+      const result = await ApiClient.getConversations();
+      setChatUnread(
+        result.conversations.reduce((total, conversation) => total + (conversation.unread_count || 0), 0)
+      );
+    } catch {
+      // Badge count is optional and must never block navigation.
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshNavUnread();
+    const remove = addRealtimeListener((event) => {
+      const type = String(event.type || '');
+      if (type === 'notification:new' && (event.payload?.notification as any)?.type === 'chat_message') {
+        void refreshNavUnread();
+      } else if (type === 'message:read' || type === 'notification:chat_read') {
+        void refreshNavUnread();
+      }
+    });
+    const timer = window.setInterval(() => void refreshNavUnread(), 60_000);
+    return () => {
+      remove();
+      window.clearInterval(timer);
+    };
+  }, [refreshNavUnread, location.pathname]);
 
   return (
     <div className="h-[100dvh] w-full bg-bg-luxury text-white flex flex-col overflow-hidden font-sans">
       <header className="app-header shrink-0 border-b border-white/10 bg-surface-dark/70 backdrop-blur-xl">
-        <div className="max-w-7xl mx-auto px-2 sm:px-4 py-2 sm:py-2.5 flex items-center gap-1 sm:gap-3">
+        <div className="max-w-7xl mx-auto px-3 sm:px-4 py-2 flex items-center gap-2 sm:gap-3">
           <Link to="/home" className="flex items-center gap-2 shrink-0" aria-label="Mingloo home">
-            <LogoMark className="h-7 w-7 sm:h-8 sm:w-8" />
-            <span className="font-display font-bold gradient-text hidden md:inline">Mingloo</span>
+            <LogoMark className="h-8 w-8" />
+            <span className="font-display text-[19px] font-bold m-brand-text hidden sm:inline">Mingloo</span>
           </Link>
 
           <div className="flex-1 min-w-0" />
 
           <Link
             to="/wallet"
-            className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-full border border-amber-400/25 bg-amber-400/10 text-amber-200 text-xs sm:text-sm font-semibold hover:border-amber-400/50 transition min-w-0 max-w-[96px] sm:max-w-none"
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 h-9 rounded-full border border-[color:var(--m-card-border)] bg-[var(--m-card-bg)] text-[#F5A623] m-coin-text hover:border-[#F5A623] transition min-w-0 max-w-[110px] sm:max-w-none"
             title="Your coin balance"
           >
             <Coins size={15} className="shrink-0" />
@@ -97,7 +124,7 @@ function AppShell({ children }: { children: React.ReactNode }) {
 
           <Link
             to={profile?.id ? `/profile/${profile.id}` : '/onboarding'}
-            className={`shrink-0 rounded-full ring-2 transition ${onProfile ? 'ring-primary' : 'ring-transparent hover:ring-primary/50'}`}
+            className={`shrink-0 rounded-full ring-2 transition ${onProfile ? 'ring-[#852BEA]' : 'ring-transparent hover:ring-[#B65AEF]/60'}`}
             title="View my profile"
             aria-label="View my profile"
           >
@@ -125,17 +152,34 @@ function AppShell({ children }: { children: React.ReactNode }) {
 
       <nav className="app-bottom-nav shrink-0 border-t border-white/10 bg-surface-dark/90 px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur-xl" aria-label="Primary navigation">
         <div className="mx-auto flex w-full max-w-xl items-center justify-around gap-1">
-          <Link to="/home" title="Discover" aria-label="Discover" aria-current={onHome ? 'page' : undefined} className={navItemClass(onHome)}>
-            <Compass size={18} />
+          <Link to="/home" title="Discover" aria-label="Discover" aria-current={onHome ? 'page' : undefined} className="app-nav-item">
+            <Compass size={19} />
             <span>Discover</span>
           </Link>
-          <Link to="/chat" title="Chat" aria-label="Chat" aria-current={onChat ? 'page' : undefined} className={navItemClass(onChat)}>
-            <MessageCircle size={18} />
+          <Link to="/chat" title="Chat" aria-label={`Chat${chatUnread ? `, ${chatUnread} unread` : ''}`} aria-current={onChat ? 'page' : undefined} className="app-nav-item">
+            <span className="relative">
+              <MessagesSquare size={19} />
+              {chatUnread > 0 && (
+                <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#F044A6] px-1 text-[9px] font-bold leading-none text-[#FFFFFF]">
+                  {chatUnread > 99 ? '99+' : chatUnread}
+                </span>
+              )}
+            </span>
             <span>Chat</span>
           </Link>
-          <Link to="/wallet" title="Wallet" aria-label="Wallet" aria-current={onWallet ? 'page' : undefined} className={navItemClass(onWallet)}>
-            <Wallet size={18} />
+          <Link to="/wallet" title="Wallet" aria-label="Wallet" aria-current={onWallet ? 'page' : undefined} className="app-nav-item">
+            <Wallet size={19} />
             <span>Wallet</span>
+          </Link>
+          <Link
+            to={profile?.id ? `/profile/${profile.id}` : '/onboarding'}
+            title="Profile"
+            aria-label="Profile"
+            aria-current={onProfile ? 'page' : undefined}
+            className="app-nav-item"
+          >
+            <UserRound size={19} />
+            <span>Profile</span>
           </Link>
         </div>
       </nav>
@@ -416,7 +460,7 @@ function NotificationBell() {
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((value) => !value)}
-        className={`relative rounded-xl p-2 transition ${open ? 'bg-primary/15 text-white' : 'text-white/55 hover:bg-white/10 hover:text-white'}`}
+        className={`relative m-icon-btn h-9 w-9 ${open ? 'border-[#852BEA]' : ''}`}
         title="Notifications"
         aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`}
         aria-expanded={open}
@@ -424,7 +468,7 @@ function NotificationBell() {
         aria-controls="notification-panel"
       >
         <Bell size={16} />
-        {unread > 0 && <span className="on-brand absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-primary text-[9px] leading-4 text-center font-bold text-white">{unread > 99 ? '99+' : unread}</span>}
+        {unread > 0 && <span className="on-brand absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-[#F044A6] text-[9px] leading-4 text-center font-bold text-[#FFFFFF]">{unread > 99 ? '99+' : unread}</span>}
       </button>
       {open && createPortal(
         <div
@@ -530,7 +574,7 @@ function NotificationBell() {
                 className={`flex w-full items-start gap-3 border-b border-white/5 px-4 py-3 text-left transition hover:bg-white/[0.05] ${item.read_at ? 'opacity-65' : 'bg-primary/[0.06]'}`}
               >
                 <span className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl ${item.read_at ? 'bg-white/5 text-white/45' : 'bg-primary/15 text-primary'}`}>
-                  {item.type === 'chat_message' ? <MessageCircle size={15} /> : <Bell size={15} />}
+                  {item.type === 'chat_message' ? <MessagesSquare size={15} /> : <Bell size={15} />}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center justify-between gap-2">
@@ -548,6 +592,15 @@ function NotificationBell() {
       )}
     </div>
   );
+}
+
+function MyProfileRedirect() {
+  const { profile } = useAuth();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (profile?.id) navigate(`/profile/${profile.id}`, { replace: true });
+  }, [navigate, profile?.id]);
+  return <LoadingScreen message="Opening your profile..." />;
 }
 
 function ProtectedPage({ children }: { children: React.ReactNode }) {
@@ -595,8 +648,10 @@ export default function App() {
         <Route path="/refund-policy" element={<PublicRoute><RefundPolicy /></PublicRoute>} />
         <Route path="/shipping-policy" element={<PublicRoute><ShippingPolicy /></PublicRoute>} />
         <Route path="/home" element={<ProtectedPage><Page><Home /></Page></ProtectedPage>} />
+        <Route path="/profile" element={<ProtectedPage><Page><MyProfileRedirect /></Page></ProtectedPage>} />
         <Route path="/profile/edit" element={<ProtectedPage><Page><EditProfile /></Page></ProtectedPage>} />
         <Route path="/profile/:userId" element={<ProtectedPage><Page><Profile /></Page></ProtectedPage>} />
+        <Route path="/gift-box" element={<ProtectedPage><Page><GiftBox /></Page></ProtectedPage>} />
         <Route path="/chat" element={<ProtectedPage><Page><Chat /></Page></ProtectedPage>} />
         <Route path="/chat/:conversationId" element={<ProtectedPage><Page><Chat /></Page></ProtectedPage>} />
         <Route path="/wallet" element={<ProtectedPage><Page><WalletPage /></Page></ProtectedPage>} />

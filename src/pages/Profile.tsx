@@ -6,8 +6,10 @@ import {
   BadgeCheck,
   CalendarDays,
   CheckCircle2,
+  ChevronRight,
   Compass,
   Copy,
+  Gift,
   Heart,
   Layers,
   Link2,
@@ -21,6 +23,7 @@ import {
   Plus,
   RefreshCw,
   ShieldCheck,
+  Star,
   Trash2,
   UserCheck,
   UserPlus,
@@ -32,6 +35,7 @@ import {
 } from 'lucide-react';
 import {
   ApiClient,
+  type GiftBoxResponse,
   type PaginationMeta,
   type Post,
   type PublicUser,
@@ -40,6 +44,7 @@ import { useAuth } from '../auth/useAuth';
 import ConnectionsModal from '../components/ConnectionsModal';
 import PostComposer from '../components/PostComposer';
 import PostViewer from '../components/PostViewer';
+import SendGiftModal from '../components/SendGiftModal';
 import UserAvatar from '../components/UserAvatar';
 import { SafetyDialog } from '../components/SafetyMenu';
 import {
@@ -47,7 +52,7 @@ import {
   memberSince,
   simulatedDistanceKm,
 } from '../lib/discovery';
-import { genderLabel } from '../lib/format';
+import { formatCoins, genderLabel } from '../lib/format';
 
 const POSTS_PAGE_SIZE = 12;
 
@@ -126,6 +131,9 @@ export default function Profile() {
   const [connectionsType, setConnectionsType] = useState<'followers' | 'following' | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
   const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
+  const [sendGiftOpen, setSendGiftOpen] = useState(false);
+  const [giftBox, setGiftBox] = useState<GiftBoxResponse | null>(null);
+  const [giftBoxLoading, setGiftBoxLoading] = useState(false);
   const [toast, setToast] = useState<string | null>(
     typeof (location.state as any)?.toast === 'string' ? (location.state as any).toast : null
   );
@@ -139,6 +147,30 @@ export default function Profile() {
     () => posts.find((post) => post.id === selectedPostId) || null,
     [posts, selectedPostId]
   );
+
+  // Real Gift Box preview for the signed-in member's own profile.
+  useEffect(() => {
+    if (!user || !isSelf) {
+      setGiftBox(null);
+      setGiftBoxLoading(false);
+      return;
+    }
+    let active = true;
+    setGiftBoxLoading(true);
+    ApiClient.getGiftBox()
+      .then((result) => {
+        if (active) setGiftBox(result);
+      })
+      .catch(() => {
+        if (active) setGiftBox(null);
+      })
+      .finally(() => {
+        if (active) setGiftBoxLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user, isSelf]);
 
   // Load the public profile, then its first page of real posts.
   useEffect(() => {
@@ -155,6 +187,7 @@ export default function Profile() {
     setConnectionsType(null);
     setComposerOpen(false);
     setMenuOpen(false);
+    setSendGiftOpen(false);
 
     if (!userId) {
       setError('This profile link is incomplete.');
@@ -496,7 +529,7 @@ export default function Profile() {
         <button
           type="button"
           onClick={goBack}
-          className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-2 text-sm text-white/65 transition hover:border-white/25 hover:text-white"
+          className="m-btn-secondary !min-h-[38px] !px-4 text-xs"
         >
           <ArrowLeft size={15} />
           Back
@@ -509,8 +542,8 @@ export default function Profile() {
       </div>
 
       {/* Profile header */}
-      <section className="profile-hero-card mt-4 rounded-[28px] border border-white/10 bg-surface-dark/70 shadow-[0_30px_80px_-40px_rgba(0,0,0,0.95)]">
-        <div className="profile-cover relative h-40 w-full overflow-hidden rounded-t-[27px] bg-gradient-to-br from-primary/40 via-fuchsia-500/20 to-accent/35 sm:h-56 lg:h-64">
+      <section className="profile-hero-card m-card mt-4 !p-0 overflow-hidden !rounded-[20px]">
+        <div className="profile-cover relative h-40 w-full overflow-hidden bg-gradient-to-br from-primary/40 via-fuchsia-500/20 to-accent/35 sm:h-56 lg:h-64">
           {user.cover_url ? (
             <img
               src={user.cover_url}
@@ -524,7 +557,7 @@ export default function Profile() {
               <span className="pointer-events-none absolute bottom-0 left-1/3 h-40 w-64 rounded-full bg-sky-500/20 blur-3xl" />
             </>
           )}
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-surface-dark via-black/10 to-black/10" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[rgba(39,20,59,0.35)] via-transparent to-transparent" />
         </div>
 
         <div className="relative px-4 pb-5 sm:px-7 sm:pb-6">
@@ -536,11 +569,11 @@ export default function Profile() {
                   avatarUrl={user.avatar_url}
                   seed={user.id}
                   size="2xl"
-                  className="shadow-2xl ring-4 ring-surface-dark"
+                  className="shadow-xl ring-4 ring-[var(--m-card-bg)]"
                 />
                 {user.verified && (
                   <span
-                    className="absolute bottom-1 right-1 rounded-full bg-surface-dark p-1.5"
+                    className="absolute bottom-1 right-1 rounded-full bg-[var(--m-card-bg)] p-1.5"
                     title="Verified member"
                   >
                     <BadgeCheck size={22} className="text-sky-400" />
@@ -549,18 +582,37 @@ export default function Profile() {
               </div>
               <div className="min-w-0 sm:pb-1.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="break-words font-display text-2xl font-extrabold sm:text-3xl">
+                  <h1 className="m-profile-name break-words">
                     {user.display_name}
                   </h1>
                   {user.verified && (
                     <BadgeCheck
-                      size={20}
+                      size={19}
                       className="shrink-0 text-sky-400"
                       aria-label="Verified account"
                     />
                   )}
                 </div>
-                <p className="mt-0.5 text-sm text-white/45">
+                <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px]">
+                  <span className="inline-flex items-center gap-1 font-medium text-[#FFB900]">
+                    <Star size={13} className="fill-[#FFB900] text-[#FFB900]" />
+                    {typeof user.rating === 'number'
+                      ? `${user.rating.toFixed(1)}${user.rating_count ? ` (${user.rating_count})` : ''}`
+                      : 'No ratings yet'}
+                  </span>
+                  {user.is_online ? (
+                    <span className="inline-flex items-center gap-1.5 font-medium text-[#19C878]">
+                      <span className="m-online-dot m-online-dot-pulse" />
+                      Online
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 text-[var(--m-text-secondary)]">
+                      <span className="inline-block h-2 w-2 rounded-full bg-[#A9A2B1]" />
+                      Offline
+                    </span>
+                  )}
+                </div>
+                <p className="m-body-secondary mt-1 text-[12px]">
                   @{user.username || 'member'}
                 </p>
               </div>
@@ -571,7 +623,7 @@ export default function Profile() {
                 <>
                   <Link
                     to="/profile/edit"
-                    className="inline-flex min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-white/15 bg-white/[0.05] px-4 sm:px-5 py-2.5 text-sm font-semibold text-white/90 transition hover:border-primary/45 hover:bg-primary/10"
+                    className="m-btn-secondary min-w-0 whitespace-nowrap !px-4"
                   >
                     <Pencil size={15} />
                     Edit profile
@@ -579,7 +631,7 @@ export default function Profile() {
                   <button
                     type="button"
                     onClick={() => setComposerOpen(true)}
-                    className="inline-flex min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-r from-primary to-accent px-4 sm:px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/20 transition hover:opacity-95"
+                    className="m-btn-primary min-w-0 whitespace-nowrap !px-4"
                   >
                     <Plus size={16} />
                     New post
@@ -588,7 +640,7 @@ export default function Profile() {
                     type="button"
                     onClick={() => void handleLogout()}
                     disabled={signingOut || deletingAccount}
-                    className="inline-flex min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-white/15 bg-white/[0.04] px-4 sm:px-5 py-2.5 text-sm font-semibold text-white/85 transition hover:border-white/30 hover:bg-white/[0.07] disabled:opacity-55"
+                    className="m-btn-secondary min-w-0 whitespace-nowrap !px-4"
                   >
                     {signingOut ? (
                       <Loader2 size={15} className="animate-spin" />
@@ -605,10 +657,8 @@ export default function Profile() {
                     onClick={() => void handleToggleFollow()}
                     disabled={followPending}
                     aria-pressed={Boolean(user.is_following)}
-                    className={`inline-flex min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-semibold transition disabled:opacity-55 sm:min-w-[112px] sm:flex-none sm:px-5 ${
-                      user.is_following
-                        ? 'border border-white/15 bg-white/[0.05] text-white/85 hover:border-red-400/40 hover:bg-red-500/10 hover:text-red-200'
-                        : 'bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/20 hover:opacity-95'
+                    className={`min-w-0 flex-1 whitespace-nowrap !px-4 sm:min-w-[104px] sm:flex-none ${
+                      user.is_following ? 'm-btn-secondary' : 'm-btn-primary'
                     }`}
                   >
                     {followPending ? (
@@ -624,7 +674,7 @@ export default function Profile() {
                     type="button"
                     onClick={() => void handleMessage()}
                     disabled={startingChat}
-                    className="inline-flex min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-white/15 bg-white/[0.04] px-4 py-2.5 text-sm font-semibold text-white/85 transition hover:border-primary/45 hover:bg-white/[0.07] disabled:opacity-55 sm:flex-none sm:px-5"
+                    className="m-btn-secondary min-w-0 flex-1 whitespace-nowrap !px-4 sm:flex-none"
                   >
                     {startingChat ? (
                       <Loader2 size={15} className="animate-spin" />
@@ -632,6 +682,15 @@ export default function Profile() {
                       <MessageCircle size={15} />
                     )}
                     {startingChat ? 'Opening...' : 'Message'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSendGiftOpen(true)}
+                    className="m-btn-secondary min-w-0 flex-1 whitespace-nowrap !px-4 sm:flex-none"
+                    title={`Send a gift to ${user.display_name}`}
+                  >
+                    <Gift size={15} />
+                    Send Gift
                   </button>
                 </>
               )}
@@ -643,7 +702,7 @@ export default function Profile() {
                   aria-label="More profile actions"
                   aria-haspopup="menu"
                   aria-expanded={menuOpen}
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-white/70 transition hover:border-white/30 hover:text-white"
+                  className="m-icon-btn h-10 w-10"
                 >
                   <MoreHorizontal size={18} />
                 </button>
@@ -852,7 +911,7 @@ export default function Profile() {
               )}
             </div>
 
-            <div className="grid grid-cols-3 gap-2 rounded-2xl border border-white/10 bg-white/[0.03] p-2.5 sm:gap-3 sm:p-3.5">
+            <div className="grid grid-cols-3 gap-2 rounded-2xl border border-[color:var(--m-card-border)] bg-[var(--m-lavender)] p-2.5 sm:gap-3 sm:p-3.5">
               <button
                 type="button"
                 onClick={() =>
@@ -861,10 +920,10 @@ export default function Profile() {
                 className="rounded-xl px-1 py-2 text-center transition hover:bg-white/[0.05]"
                 aria-label={`${stats.posts} posts`}
               >
-                <span className="block font-display text-xl font-extrabold text-white sm:text-2xl">
+                <span className="block text-[19px] font-bold leading-tight text-[var(--m-text-heading)]">
                   {stats.posts}
                 </span>
-                <span className="mt-0.5 block text-[11px] uppercase tracking-wider text-white/40">
+                <span className="mt-0.5 block text-[11px] text-[var(--m-text-secondary)]">
                   Posts
                 </span>
               </button>
@@ -874,10 +933,10 @@ export default function Profile() {
                 className="rounded-xl px-1 py-2 text-center transition hover:bg-white/[0.05]"
                 aria-label={`${stats.followers} followers. Open followers list.`}
               >
-                <span className="block font-display text-xl font-extrabold text-white sm:text-2xl">
+                <span className="block text-[19px] font-bold leading-tight text-[var(--m-text-heading)]">
                   {stats.followers}
                 </span>
-                <span className="mt-0.5 block text-[11px] uppercase tracking-wider text-white/40">
+                <span className="mt-0.5 block text-[11px] text-[var(--m-text-secondary)]">
                   Followers
                 </span>
               </button>
@@ -887,10 +946,10 @@ export default function Profile() {
                 className="rounded-xl px-1 py-2 text-center transition hover:bg-white/[0.05]"
                 aria-label={`${stats.following} following. Open following list.`}
               >
-                <span className="block font-display text-xl font-extrabold text-white sm:text-2xl">
+                <span className="block text-[19px] font-bold leading-tight text-[var(--m-text-heading)]">
                   {stats.following}
                 </span>
-                <span className="mt-0.5 block text-[11px] uppercase tracking-wider text-white/40">
+                <span className="mt-0.5 block text-[11px] text-[var(--m-text-secondary)]">
                   Following
                 </span>
               </button>
@@ -898,6 +957,84 @@ export default function Profile() {
           </div>
         </div>
       </section>
+
+      {/* My Gift Box preview (own profile only, backed by real received gifts) */}
+      {isSelf && (
+        <section className="m-card mt-4" aria-label="My Gift Box">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#F5EAFE] text-[#852BEA]" aria-hidden="true">
+                <Gift size={16} />
+              </span>
+              <div className="min-w-0">
+                <h2 className="m-section-title text-[15px]">My Gift Box</h2>
+                <p className="m-body-secondary">
+                  {giftBox
+                    ? `${formatCoins(giftBox.summary.total_received)} gifts received`
+                    : 'Gifts you receive in chat appear here'}
+                </p>
+              </div>
+            </div>
+            <Link
+              to="/gift-box"
+              className="m-link inline-flex shrink-0 items-center gap-1 text-[12px] font-semibold"
+            >
+              View All
+              <ChevronRight size={14} />
+            </Link>
+          </div>
+
+          {giftBoxLoading ? (
+            <div className="mt-3 grid grid-cols-4 gap-2">
+              {Array.from({ length: 4 }).map((_, index) => (
+                <div key={index} className="h-[78px] animate-pulse rounded-2xl bg-[var(--m-lavender)]" />
+              ))}
+            </div>
+          ) : giftBox && giftBox.gifts.length > 0 ? (
+            <>
+              <div className="mt-3 grid grid-cols-4 gap-2">
+                {giftBox.gifts.slice(0, 4).map((gift) => (
+                  <div
+                    key={`${gift.gift_id}-${gift.name}`}
+                    className="flex min-w-0 flex-col items-center rounded-2xl border border-[color:var(--m-card-border)] bg-[#FFFCFF] px-1.5 py-2.5 text-center"
+                  >
+                    <span className="emoji text-[26px] leading-none" aria-hidden="true">{gift.emoji}</span>
+                    <span className="m-body-secondary mt-1.5 w-full truncate text-[10px] text-[var(--m-text-primary)]">
+                      {gift.name}
+                    </span>
+                    <span className="mt-0.5 text-[11px] font-semibold text-[#852BEA]">×{gift.count}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#F5EAFE] px-3 py-2">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#382449]">
+                  <Star size={12} className="fill-[#FFB900] text-[#FFB900]" />
+                  {typeof giftBox.summary.rating === 'number'
+                    ? `${giftBox.summary.rating.toFixed(1)} rating`
+                    : 'No ratings yet'}
+                </span>
+                <Link
+                  to="/gift-box?tab=ranking"
+                  className="m-link inline-flex items-center gap-1 text-[11px] font-semibold"
+                >
+                  🏆 Gift Leaderboard
+                  <ChevronRight size={13} />
+                </Link>
+              </div>
+            </>
+          ) : (
+            <div className="mt-3 flex flex-col items-center rounded-2xl border border-dashed border-[color:var(--m-card-border)] px-4 py-5 text-center">
+              <span className="text-2xl" aria-hidden="true">🎁</span>
+              <p className="m-body-secondary mt-1.5">
+                No gifts received yet. Open a chat and send a gift to get started.
+              </p>
+              <Link to="/chat" className="m-btn-secondary mt-3 !min-h-[36px] !px-4 text-xs">
+                Open chats
+              </Link>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Posts gallery */}
       <section className="mt-7" aria-label="Posts">
@@ -1104,6 +1241,14 @@ export default function Profile() {
           initialStep={safetyStep || 'report'}
           onClose={() => setSafetyStep(null)}
           onBlocked={() => navigate('/home', { replace: true })}
+        />
+      )}
+
+      {!isSelf && sendGiftOpen && (
+        <SendGiftModal
+          recipient={user}
+          onClose={() => setSendGiftOpen(false)}
+          onSent={() => setToast(`Gift sent to ${user.display_name}.`)}
         />
       )}
 

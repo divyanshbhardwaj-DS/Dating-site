@@ -6,7 +6,6 @@ import { SubscriptionModel } from '../models/Subscription.js';
 import { WalletModel } from '../models/Wallet.js';
 import { WalletTransactionModel } from '../models/WalletTransaction.js';
 import { emitToUser } from '../sockets/io.js';
-import { isObjectIdString } from '../utils/ids.js';
 import {
   getGooglePlayApi,
   getGooglePlayPackageName,

@@ -19,6 +19,7 @@ const walletTransactionSchema = new Schema(
 );
 
 walletTransactionSchema.index({ userId: 1, createdAt: -1 });
+walletTransactionSchema.index({ referenceId: 1, kind: 1 });
 walletTransactionSchema.index(
   { kind: 1, referenceId: 1 },
   { unique: true, partialFilterExpression: { kind: 'payment_reversal', referenceId: { $type: 'string' } } }

@@ -38,6 +38,8 @@ const messageSchema = new Schema(
 // Chat history lookup, sender lookups and timestamp ordering.
 messageSchema.index({ chatId: 1, createdAt: 1 });
 messageSchema.index({ chatId: 1, senderId: 1 });
+messageSchema.index({ chatId: 1, senderId: 1, readBy: 1 });
+messageSchema.index({ type: 1, createdAt: -1 });
 messageSchema.index({ createdAt: -1 });
 messageSchema.index({ mediaId: 1 });
 

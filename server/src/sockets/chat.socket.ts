@@ -19,6 +19,8 @@ import {
   chatRoom,
   emitToUser,
   isUserOnline,
+  markUserConnected,
+  markUserDisconnected,
   setIO,
   userRoom,
 } from './io.js';
@@ -134,6 +136,7 @@ export function initChatSocket(httpServer: HttpServer): SocketIOServer {
 
     // Personal room for notifications/calls + every authorized chat room.
     socket.join(userRoom(userId));
+    markUserConnected(userId);
     try {
       const chatIds = await getUserChatIds(userId);
       for (const chatId of chatIds) socket.join(chatRoom(chatId));
@@ -264,6 +267,7 @@ export function initChatSocket(httpServer: HttpServer): SocketIOServer {
 
     socket.on('disconnect', () => {
       // Room memberships are cleaned up automatically by Socket.IO on disconnect.
+      markUserDisconnected(userId);
     });
   });
 

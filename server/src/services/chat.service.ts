@@ -327,7 +327,11 @@ export async function createOrGetChat(userId: string, otherUserId: string) {
   return { chat, otherUser };
 }
 
-export async function serializeConversationForUser(chat: any, userId: string) {
+export async function serializeConversationForUser(
+  chat: any,
+  userId: string,
+  extras: { unreadCount?: number } = {}
+) {
   const ids = participantIds(chat);
   const otherId = ids.find((id) => id !== userId) || '';
   const otherUser = isObjectIdString(otherId)
@@ -352,6 +356,7 @@ export async function serializeConversationForUser(chat: any, userId: string) {
     other,
     last_message: lastMessage,
     last_message_at: toIso(lastMessage?.created_at || chat.updatedAt || chat.createdAt),
+    unread_count: Math.max(0, Number(extras.unreadCount || 0)),
     created_at: toIso(chat.createdAt),
     updated_at: toIso(chat.updatedAt || chat.createdAt),
   };
@@ -384,7 +389,32 @@ export async function listConversationsForUser(userId: string) {
     const otherId = participantIds(chat).find((id) => id !== userId) || '';
     return eligible.has(otherId);
   });
-  return Promise.all(filtered.map((chat) => serializeConversationForUser(chat, userId)));
+
+  // Real unread counts: messages from the other participant that this user has
+  // not read yet. One aggregate covers every visible conversation.
+  const unreadByChat = new Map<string, number>();
+  if (filtered.length > 0) {
+    const viewerObjectId = new Types.ObjectId(userId);
+    const unreadRows = await MessageModel.aggregate([
+      {
+        $match: {
+          chatId: { $in: filtered.map((chat) => chat._id) },
+          senderId: { $ne: viewerObjectId },
+          readBy: { $ne: viewerObjectId },
+        },
+      },
+      { $group: { _id: '$chatId', count: { $sum: 1 } } },
+    ]);
+    for (const row of unreadRows) {
+      unreadByChat.set(String(row._id), Number(row.count || 0));
+    }
+  }
+
+  return Promise.all(
+    filtered.map((chat) =>
+      serializeConversationForUser(chat, userId, { unreadCount: unreadByChat.get(String(chat._id)) || 0 })
+    )
+  );
 }
 
 export async function markMessagesRead(input: {
@@ -444,6 +474,7 @@ export async function sendGiftMessage(senderId: string, chatId: string, giftId: 
   const senderWallet = await debitWallet(senderId, cost);
   let recipientCredited = false;
   let recipientBalance = 0;
+  let createdMessageId: string | null = null;
 
   try {
     if (recipient.gender === 'female') {
@@ -463,13 +494,17 @@ export async function sendGiftMessage(senderId: string, chatId: string, giftId: 
       coinCost: cost,
       readBy: [senderId],
     });
+    createdMessageId = String(message._id);
 
+    // Reference the gift message id so a refund or reversal can be recorded
+    // against a specific gift and excluded from Gift Box totals/leaderboards.
+    const giftReference = String(message._id);
     await recordTransaction({
       userId: senderId,
       amount: -cost,
       kind: 'gift_sent',
       description: `Sent ${gift.name} ${gift.emoji}`,
-      referenceId: String(chat._id),
+      referenceId: giftReference,
     });
     if (recipientCredited) {
       await recordTransaction({
@@ -477,7 +512,7 @@ export async function sendGiftMessage(senderId: string, chatId: string, giftId: 
         amount: cost,
         kind: 'gift_received',
         description: `Received ${gift.name} ${gift.emoji}`,
-        referenceId: String(chat._id),
+        referenceId: giftReference,
       });
     }
 
@@ -503,6 +538,11 @@ export async function sendGiftMessage(senderId: string, chatId: string, giftId: 
       recipientCredited,
     };
   } catch (err) {
+    // Roll back the gift message too, so a failed transfer can never appear
+    // as a received gift in Gift Box totals or the leaderboard.
+    if (createdMessageId) {
+      await MessageModel.deleteOne({ _id: createdMessageId }).catch(() => {});
+    }
     // Compensate the wallet transfer if message persistence failed.
     await creditWallet(senderId, cost).catch(() => {});
     if (recipientCredited) {

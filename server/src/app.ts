@@ -15,6 +15,7 @@ import profileRoutes from './routes/profile.routes.js';
 import usersRoutes from './routes/users.routes.js';
 import postsRoutes from './routes/posts.routes.js';
 import walletRoutes from './routes/wallet.routes.js';
+import giftRoutes from './routes/gift.routes.js';
 import paymentRoutes from './routes/payment.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 import notificationRoutes from './routes/notification.routes.js';
@@ -71,6 +72,7 @@ export function createApp() {
   app.use('/api/users', usersRoutes);
   app.use('/api/posts', postsRoutes);
   app.use('/api/wallet', walletRoutes);
+  app.use('/api/gifts', giftRoutes);
   app.use('/api/payments', paymentLimiter, paymentRoutes);
   app.use('/api/notifications', notificationRoutes);
   app.use('/api/reports', reportsRoutes);

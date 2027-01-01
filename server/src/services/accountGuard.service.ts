@@ -129,7 +129,7 @@ export async function getEligibleTargetUser(targetId: string): Promise<any> {
     throw new AppError(400, 'INVALID_USER_ID', 'Invalid user id.');
   }
   const user = await UserModel.findById(targetId)
-    .select('accountStatus suspendedUntil dateOfBirth onboarded tokenVersion name email gender bio')
+    .select('accountStatus suspendedUntil dateOfBirth onboarded tokenVersion name email gender bio username verified avatarUrl profileImageId')
     .lean();
   if (!user || effectiveAccountStatus(user as any) !== 'active') {
     throw new AppError(404, 'USER_NOT_FOUND', 'User not found.');

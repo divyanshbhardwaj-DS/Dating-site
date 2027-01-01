@@ -13,6 +13,7 @@ import { MIN_AGE, isAdultDateOfBirth } from '../utils/age.js';
 import { assertNoProhibitedContent } from '../utils/contentFilter.js';
 import { getBlockedUserIds } from './block.service.js';
 import { activeAdultUserFilter, effectiveAccountStatus } from './accountGuard.service.js';
+import { isUserOnlineSync } from '../sockets/io.js';
 
 export interface UserStats {
   posts: number;
@@ -190,6 +191,12 @@ export function serializeProfile(user: any, avatarUrl: string | null, coverUrl: 
     status_reason: user.statusReason ?? null,
     is_adult: isAdultDateOfBirth(user.dateOfBirth),
     minimum_age: MIN_AGE,
+    is_online: isUserOnlineSync(String(user._id)),
+    // No member-rating product exists yet. Keep the field nullable so the UI
+    // never shows an invented rating; it will display automatically if a real
+    // rating source is added later.
+    rating: null as number | null,
+    rating_count: 0,
     created_at: toIso(user.createdAt),
     updated_at: toIso(user.updatedAt),
   };
@@ -229,6 +236,9 @@ export function serializePublicUser(
     stats: normalizeStats(extras.stats),
     is_following: Boolean(extras.isFollowing),
     is_self: isSelf,
+    is_online: isUserOnlineSync(String(user._id)),
+    rating: null as number | null,
+    rating_count: 0,
   };
 }
 

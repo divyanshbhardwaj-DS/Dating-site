@@ -6,14 +6,14 @@ import {
   Coins,
   Download,
   FileText,
+  Gift as GiftIcon,
   Image as ImageIcon,
-  MessageCircle,
   Mic,
+  MessagesSquare,
   Paperclip,
   Phone,
   Search,
   Send,
-  Smile,
   Sparkles,
   Square,
   UserRound,
@@ -40,6 +40,8 @@ import { useCall } from '../call/useCall';
 import { formatCoins, formatTime, genderLabel } from '../lib/format';
 import CameraCapture from '../components/CameraCapture';
 import SafetyMenu, { ReportOnlyButton } from '../components/SafetyMenu';
+import SendGiftModal from '../components/SendGiftModal';
+import UserAvatar from '../components/UserAvatar';
 
 const MEDIA_LIMITS = {
   image: 10 * 1024 * 1024,
@@ -128,7 +130,7 @@ function lastMessagePreview(last: ChatMessage | null, ownId?: string): string {
 export default function Chat() {
   const { conversationId } = useParams<{ conversationId?: string }>();
   const navigate = useNavigate();
-  const { profile, wallet, setWalletBalance } = useAuth();
+  const { profile } = useAuth();
   const { startCall } = useCall();
 
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
@@ -140,7 +142,6 @@ export default function Chat() {
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [giftPickerOpen, setGiftPickerOpen] = useState(false);
-  const [sendingGiftId, setSendingGiftId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<'chats' | 'people'>('chats');
   const [search, setSearch] = useState('');
@@ -300,6 +301,8 @@ export default function Chat() {
     if (!q) return conversations;
     return conversations.filter((c) => c.other.display_name.toLowerCase().includes(q));
   }, [conversations, search]);
+
+  const onlineUsers = useMemo(() => users.filter((user) => user.is_online), [users]);
 
   async function handleStartConversation(user: PublicUser) {
     setError(null);
@@ -543,26 +546,6 @@ export default function Chat() {
     }
   }
 
-  async function handleSendGift(gift: Gift) {
-    if (!conversationId || sendingGiftId) return;
-    setSendingGiftId(gift.id);
-    setError(null);
-    try {
-      const res = await ApiClient.sendGift(conversationId, gift.id);
-      appendMessage(res.message);
-      setWalletBalance(res.senderBalance);
-      setGiftPickerOpen(false);
-      void refreshConversations();
-    } catch (err: any) {
-      setError(err?.message || 'Gift could not be sent.');
-    } finally {
-      setSendingGiftId(null);
-    }
-  }
-
-  const balance = wallet?.balance ?? 0;
-  const recipientEarns = activeConversation?.other.gender === 'female';
-
   return (
     <div className="h-full w-full bg-bg-luxury text-white flex flex-col overflow-hidden">
       <div className="flex-1 min-h-0 max-w-7xl w-full mx-auto md:p-4">
@@ -573,41 +556,86 @@ export default function Chat() {
               conversationId ? 'hidden md:flex' : 'flex'
             }`}
           >
-            <div className="p-4 border-b border-white/10">
-              <div className="flex items-center justify-between mb-3">
-                <h2 className="font-display text-lg font-bold flex items-center gap-2">
-                  <MessageCircle size={18} className="text-primary" />
-                  Chats
+            <div className="p-4 border-b border-[color:var(--m-card-border)]">
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <h2 className="m-title flex items-center gap-2">
+                  <MessagesSquare size={20} className="text-[#852BEA]" />
+                  Chat
                 </h2>
               </div>
 
-              <div className="relative">
-                <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/35" />
+              <div className="relative m-search-wrap">
+                <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#852BEA]" />
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder={tab === 'chats' ? 'Search chats' : 'Search people'}
-                  className="glass-input w-full !py-2 !rounded-xl pl-9 text-sm"
+                  className="m-input w-full !pl-10"
                 />
               </div>
 
-              <div className="mt-3 grid grid-cols-2 gap-1 p-1 rounded-xl bg-white/5">
+              <div className="mt-3 flex gap-2">
                 <button
+                  type="button"
                   onClick={() => setTab('chats')}
-                  className={`py-1.5 rounded-lg text-xs font-medium transition ${
-                    tab === 'chats' ? 'chat-tab-active bg-primary/25 text-white' : 'text-white/50 hover:text-white'
-                  }`}
+                  className={`m-tab flex-1 ${tab === 'chats' ? 'm-tab-active' : ''}`}
+                  aria-pressed={tab === 'chats'}
                 >
                   Chats
                 </button>
                 <button
+                  type="button"
                   onClick={() => setTab('people')}
-                  className={`py-1.5 rounded-lg text-xs font-medium transition ${
-                    tab === 'people' ? 'chat-tab-active bg-primary/25 text-white' : 'text-white/50 hover:text-white'
-                  }`}
+                  className={`m-tab flex-1 ${tab === 'people' ? 'm-tab-active' : ''}`}
+                  aria-pressed={tab === 'people'}
                 >
                   People ({users.length})
                 </button>
+              </div>
+
+              <div className="mt-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="m-body-secondary flex items-center gap-1.5">
+                    <span className="m-online-dot" />
+                    Online now
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setTab('people')}
+                    className="m-link text-[11px] font-semibold"
+                  >
+                    See All
+                  </button>
+                </div>
+                {onlineUsers.length > 0 ? (
+                  <div className="scrollbar-none mt-2 flex gap-3 overflow-x-auto pb-1">
+                    {onlineUsers.slice(0, 12).map((onlineUser) => (
+                      <button
+                        key={onlineUser.id}
+                        type="button"
+                        onClick={() => void handleStartConversation(onlineUser)}
+                        className="flex w-14 shrink-0 flex-col items-center gap-1 text-center"
+                        title={`Chat with ${onlineUser.display_name}`}
+                      >
+                        <span className="relative inline-flex">
+                          <UserAvatar
+                            name={onlineUser.display_name}
+                            avatarUrl={onlineUser.avatar_url}
+                            seed={onlineUser.id}
+                            size="md"
+                            className="ring-2 ring-[#E9D5FF]"
+                          />
+                          <span className="m-online-dot m-online-dot-pulse absolute -bottom-0.5 -right-0.5" />
+                        </span>
+                        <span className="m-body-secondary w-full truncate text-[10px] text-[var(--m-text-primary)]">
+                          {onlineUser.display_name.split(' ')[0]}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="m-body-secondary mt-2 text-[11px]">No one is online right now.</p>
+                )}
               </div>
             </div>
 
@@ -626,37 +654,57 @@ export default function Chat() {
                     {filteredConversations.map((conversation) => {
                       const active = conversation.id === conversationId;
                       const last = conversation.last_message;
+                      const unread = conversation.unread_count || 0;
                       return (
                         <li key={conversation.id}>
                           <div
-                            className={`chat-row w-full px-4 py-3 flex items-center gap-3 border-b border-white/5 transition ${
-                              active ? 'chat-row-active bg-primary/15' : 'hover:bg-white/5'
+                            className={`chat-row w-full px-4 py-3 flex items-center gap-3 border-b border-[color:var(--m-card-border)] transition ${
+                              active ? 'chat-row-active' : 'hover:bg-[var(--m-lavender)]'
                             }`}
                           >
                             <Link
                               to={`/profile/${conversation.other.id}`}
-                              className="shrink-0 rounded-full transition hover:opacity-85"
+                              className="relative shrink-0 rounded-full transition hover:opacity-85"
                               title={`View ${conversation.other.display_name}'s profile`}
                             >
                               <Avatar user={conversation.other} />
+                              <span
+                                className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[var(--m-card-bg)] ${
+                                  conversation.other.is_online ? 'bg-[#19C878]' : 'bg-[#A9A2B1]'
+                                }`}
+                                aria-hidden="true"
+                              />
                             </Link>
                             <button
+                              type="button"
                               onClick={() => navigate(`/chat/${conversation.id}`)}
                               className="min-w-0 flex-1 text-left"
                             >
                               <div className="flex items-center justify-between gap-2">
-                                <span className="font-medium truncate">{conversation.other.display_name}</span>
-                                <span className="text-[10px] text-white/35 shrink-0">
+                                <span className="truncate text-[13px] font-semibold text-[var(--m-text-heading)]">
+                                  {conversation.other.display_name}
+                                </span>
+                                <span className="shrink-0 text-[10px] text-[var(--m-text-muted)]">
                                   {formatTime(conversation.last_message_at)}
                                 </span>
                               </div>
-                              <p className="text-xs text-white/45 truncate mt-0.5">
-                                {lastMessagePreview(last, profile?.id)}
+                              <div className="mt-0.5 flex items-center justify-between gap-2">
+                                <p className="m-body-secondary truncate">
+                                  {lastMessagePreview(last, profile?.id)}
+                                </p>
+                                {unread > 0 && (
+                                  <span className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-[#852BEA] px-1 text-[9px] font-bold leading-none text-[#FFFFFF]">
+                                    {unread > 99 ? '99+' : unread}
+                                  </span>
+                                )}
+                              </div>
+                              <p className={`mt-0.5 text-[10px] ${conversation.other.is_online ? 'text-[#19C878]' : 'text-[var(--m-text-muted)]'}`}>
+                                {conversation.other.is_online ? 'Online' : 'Offline'}
                               </p>
                             </button>
                             <Link
                               to={`/profile/${conversation.other.id}`}
-                              className="shrink-0 rounded-lg p-1.5 text-white/30 transition hover:bg-white/10 hover:text-white"
+                              className="shrink-0 rounded-lg p-1.5 text-[var(--m-text-muted)] transition hover:bg-[var(--m-lavender)] hover:text-[#852BEA]"
                               aria-label={`View ${conversation.other.display_name}'s profile`}
                             >
                               <UserRound size={15} />
@@ -675,26 +723,37 @@ export default function Chat() {
                 <ul>
                   {filteredUsers.map((user) => (
                     <li key={user.id}>
-                      <div className="chat-row w-full px-4 py-3 flex items-center gap-3 border-b border-white/5 transition hover:bg-white/5">
+                      <div className="chat-row w-full px-4 py-3 flex items-center gap-3 border-b border-[color:var(--m-card-border)] transition hover:bg-[var(--m-lavender)]">
                         <Link
                           to={`/profile/${user.id}`}
-                          className="shrink-0 rounded-full transition hover:opacity-85"
+                          className="relative shrink-0 rounded-full transition hover:opacity-85"
                           title={`View ${user.display_name}'s profile`}
                         >
                           <Avatar user={user} />
+                          <span
+                            className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[var(--m-card-bg)] ${
+                              user.is_online ? 'bg-[#19C878]' : 'bg-[#A9A2B1]'
+                            }`}
+                            aria-hidden="true"
+                          />
                         </Link>
                         <button
+                          type="button"
                           onClick={() => void handleStartConversation(user)}
                           className="min-w-0 flex-1 text-left"
                         >
                           <div className="flex items-center gap-2">
-                            <span className="font-medium truncate">{user.display_name}</span>
+                            <span className="truncate text-[13px] font-semibold text-[var(--m-text-heading)]">
+                              {user.display_name}
+                            </span>
                           </div>
-                          <p className="text-xs text-white/40">{genderLabel(user.gender)}</p>
+                          <p className={`mt-0.5 text-[11px] ${user.is_online ? 'text-[#19C878]' : 'text-[var(--m-text-secondary)]'}`}>
+                            {user.is_online ? 'Online' : genderLabel(user.gender)}
+                          </p>
                         </button>
                         <Link
                           to={`/profile/${user.id}`}
-                          className="shrink-0 rounded-lg p-1.5 text-white/30 transition hover:bg-white/10 hover:text-white"
+                          className="shrink-0 rounded-lg p-1.5 text-[var(--m-text-muted)] transition hover:bg-[var(--m-lavender)] hover:text-[#852BEA]"
                           aria-label={`View ${user.display_name}'s profile`}
                         >
                           <UserRound size={15} />
@@ -715,21 +774,21 @@ export default function Chat() {
           >
             {!conversationId ? (
               <div className="flex-1 flex flex-col items-center justify-center text-center p-8">
-                <div className="w-16 h-16 rounded-2xl bg-primary/15 border border-primary/25 flex items-center justify-center mb-4">
-                  <MessageCircle size={28} className="text-primary" />
+                <div className="w-16 h-16 rounded-2xl bg-[#F5EAFE] border border-[#E7D5F8] flex items-center justify-center mb-4">
+                  <MessagesSquare size={28} className="text-[#852BEA]" />
                 </div>
-                <h2 className="font-display text-xl font-bold">Pick a conversation</h2>
-                <p className="mt-2 text-sm text-white/45 max-w-xs">
+                <h2 className="m-section-title">Pick a conversation</h2>
+                <p className="m-body-secondary mt-2 max-w-xs">
                   Choose an existing chat or find someone new in the People tab to start talking.
                 </p>
               </div>
             ) : (
               <>
                 {/* Thread header */}
-                <header className="px-4 py-3 border-b border-white/10 flex items-center gap-3 shrink-0">
+                <header className="px-4 py-3 border-b border-[color:var(--m-card-border)] bg-[var(--m-card-bg)] flex items-center gap-3 shrink-0">
                   <button
                     onClick={() => navigate('/chat')}
-                    className="md:hidden p-2 -ml-1 rounded-xl hover:bg-white/10"
+                    className="m-icon-btn h-9 w-9 md:hidden"
                     aria-label="Back to conversations"
                   >
                     <ArrowLeft size={18} />
@@ -743,9 +802,14 @@ export default function Chat() {
                       >
                         <Avatar user={activeConversation.other} />
                         <div className="min-w-0 flex-1">
-                          <p className="font-medium truncate">{activeConversation.other.display_name}</p>
-                          <p className="text-xs text-white/40 break-words">
-                            {genderLabel(activeConversation.other.gender)}
+                          <p className="truncate text-[13px] font-semibold text-[var(--m-text-heading)]">
+                            {activeConversation.other.display_name}
+                          </p>
+                          <p className={`flex items-center gap-1.5 text-[11px] ${activeConversation.other.is_online ? 'text-[#19C878]' : 'text-[var(--m-text-secondary)]'}`}>
+                            <span className={`inline-block h-2 w-2 rounded-full ${activeConversation.other.is_online ? 'bg-[#19C878]' : 'bg-[#A9A2B1]'}`} />
+                            {activeConversation.other.is_online
+                              ? 'Online'
+                              : `Offline · ${genderLabel(activeConversation.other.gender)}`}
                           </p>
                         </div>
                       </Link>
@@ -762,7 +826,7 @@ export default function Chat() {
                           )
                         }
                         disabled={!connected}
-                        className="p-2.5 rounded-xl border border-emerald-400/25 bg-emerald-400/10 text-emerald-200 hover:border-emerald-400/60 hover:bg-emerald-400/15 transition disabled:opacity-40 shrink-0"
+                        className="m-icon-btn h-10 w-10 !border-emerald-300 !bg-emerald-50 !text-emerald-600 disabled:opacity-40"
                         title={connected ? 'Start video call' : 'Connecting to realtime...'}
                         aria-label="Start video call"
                       >
@@ -775,7 +839,7 @@ export default function Chat() {
                           targetId: activeConversation.other.id,
                           displayName: activeConversation.other.display_name,
                         }}
-                        buttonClassName="p-2.5 rounded-xl border border-white/10 bg-white/[0.04] text-white/70 hover:border-white/25 hover:text-white transition shrink-0"
+                        buttonClassName="m-icon-btn h-10 w-10 shrink-0"
                         onBlocked={() => navigate('/chat', { replace: true })}
                       />
                     </>
@@ -783,64 +847,6 @@ export default function Chat() {
                     <div className="h-8 w-40 rounded bg-white/5 animate-pulse" />
                   )}
                 </header>
-
-                {/* Gift picker */}
-                {giftPickerOpen && (
-                  <div className="border-b border-white/10 bg-surface-dark/80 p-4 shrink-0">
-                    <div className="flex items-start justify-between gap-3 mb-3">
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold">Send an emoji gift</p>
-                        <p className="text-xs text-white/45 break-words">
-                          Sender pays the coin cost.{' '}
-                          {recipientEarns
-                            ? `${activeConversation?.other.display_name} receives the full amount instantly.`
-                            : 'This recipient is not female, so no coins are credited.'}
-                        </p>
-                      </div>
-                      <button
-                        onClick={() => setGiftPickerOpen(false)}
-                        className="p-1.5 rounded-lg text-white/40 hover:text-white hover:bg-white/10"
-                        aria-label="Close gift picker"
-                      >
-                        <X size={16} />
-                      </button>
-                    </div>
-                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                      {gifts.map((gift) => {
-                        const affordable = balance >= gift.coin_cost;
-                        const busy = sendingGiftId === gift.id;
-                        return (
-                          <button
-                            key={gift.id}
-                            disabled={!affordable || !!sendingGiftId}
-                            onClick={() => void handleSendGift(gift)}
-                            className={`p-3 rounded-2xl border text-center transition ${
-                              affordable
-                                ? 'border-white/10 bg-white/[0.04] hover:border-primary/50 hover:bg-primary/10'
-                                : 'border-white/5 bg-white/[0.02] opacity-45 cursor-not-allowed'
-                            }`}
-                            title={affordable ? `Send ${gift.name}` : 'Not enough coins'}
-                          >
-                            <div className="text-3xl leading-none">{gift.emoji}</div>
-                            <div className="mt-2 text-xs font-medium">{gift.name}</div>
-                            <div className="mt-1 text-[11px] text-amber-300 flex items-center justify-center gap-1">
-                              <Coins size={10} />
-                              {busy ? '...' : formatCoins(gift.coin_cost)}
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {gifts.some((g) => balance < g.coin_cost) && (
-                      <p className="mt-3 text-xs text-white/45">
-                        Need more coins?{' '}
-                        <Link to="/wallet" className="text-primary hover:underline">
-                          Top up in your wallet
-                        </Link>
-                      </p>
-                    )}
-                  </div>
-                )}
 
                 {/* Messages */}
                 <div className="chat-wallpaper flex-1 overflow-y-auto p-4 space-y-3 min-h-0">
@@ -923,7 +929,7 @@ export default function Chat() {
                   onChange={(e) => handleFilePicked(e, 'document')}
                 />
 
-                <form onSubmit={handleSendText} className="p-2.5 sm:p-3 border-t border-white/10 flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2 shrink-0">
+                <form onSubmit={handleSendText} className="p-2.5 sm:p-3 border-t border-[color:var(--m-card-border)] bg-[var(--m-card-bg)] flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2 shrink-0">
                   {recording ? (
                     <>
                       <div className="flex-1 min-w-0 flex items-center gap-3 px-4 py-2.5 rounded-2xl border border-red-500/30 bg-red-500/10">
@@ -961,15 +967,13 @@ export default function Chat() {
                           setAttachMenuOpen(false);
                         }}
                         disabled={!activeConversation}
-                        className={`p-2.5 sm:p-3 rounded-2xl border transition shrink-0 ${
-                          giftPickerOpen
-                            ? 'border-primary/60 bg-primary/20 text-primary'
-                            : 'border-white/10 bg-white/[0.03] text-white/60 hover:text-white hover:border-white/25'
-                        } disabled:opacity-40`}
+                        className={`m-icon-btn !h-10 !w-10 disabled:opacity-40 ${
+                          giftPickerOpen ? '!border-[#852BEA] !bg-[#EAD8FB]' : ''
+                        }`}
                         title="Send emoji gift"
                         aria-label="Send emoji gift"
                       >
-                        <Smile size={18} />
+                        <GiftIcon size={18} />
                       </button>
                       <div className="relative shrink-0" ref={attachMenuRef}>
                         <button
@@ -979,11 +983,9 @@ export default function Chat() {
                             setGiftPickerOpen(false);
                           }}
                           disabled={!activeConversation || !!uploading}
-                          className={`p-2.5 sm:p-3 rounded-2xl border transition ${
-                            attachMenuOpen
-                              ? 'border-primary/60 bg-primary/20 text-primary'
-                              : 'border-white/10 bg-white/[0.03] text-white/60 hover:text-white hover:border-white/25'
-                          } disabled:opacity-40`}
+                          className={`m-icon-btn !h-10 !w-10 disabled:opacity-40 ${
+                            attachMenuOpen ? '!border-[#852BEA] !bg-[#EAD8FB]' : ''
+                          }`}
                           title="Attach camera, image, video or file"
                           aria-label="Attach media"
                           aria-haspopup="menu"
@@ -1076,7 +1078,7 @@ export default function Chat() {
                         onChange={(e) => setDraft(e.target.value)}
                         placeholder="Type a message..."
                         maxLength={2000}
-                        className="glass-input order-2 sm:order-none basis-[160px] min-w-0 flex-1 !rounded-2xl"
+                        className="m-input order-2 sm:order-none basis-[160px] min-w-0 flex-1"
                       />
                       <button
                         type="submit"
@@ -1096,6 +1098,19 @@ export default function Chat() {
                     onSend={(file, durationMs) => {
                       const isVideo = file.type.startsWith('video/');
                       void uploadMediaFile(file, isVideo ? 'video' : 'image', durationMs, conversationId);
+                    }}
+                  />
+                )}
+
+                {giftPickerOpen && activeConversation && (
+                  <SendGiftModal
+                    recipient={activeConversation.other}
+                    conversationId={activeConversation.id}
+                    gifts={gifts}
+                    onClose={() => setGiftPickerOpen(false)}
+                    onSent={(result) => {
+                      appendMessage(result.message as ChatMessage);
+                      void refreshConversations();
                     }}
                   />
                 )}

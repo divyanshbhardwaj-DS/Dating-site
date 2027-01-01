@@ -20,6 +20,9 @@ export interface UserProfile {
   status_reason?: string | null;
   is_adult?: boolean;
   minimum_age?: number;
+  is_online?: boolean;
+  rating?: number | null;
+  rating_count?: number;
   created_at: string;
   updated_at: string;
 }
@@ -413,6 +416,9 @@ export interface PublicUser {
   stats?: ProfileStats;
   is_following?: boolean;
   is_self?: boolean;
+  is_online?: boolean;
+  rating?: number | null;
+  rating_count?: number;
 }
 
 export interface UserCard {
@@ -476,7 +482,85 @@ export interface ConversationSummary {
   other: PublicUser;
   last_message: ChatMessage | null;
   last_message_at: string;
+  unread_count?: number;
   created_at: string;
+}
+
+export type LeaderboardPeriod = 'weekly' | 'monthly' | 'all_time';
+
+export interface GiftBoxGift {
+  gift_id: string;
+  name: string;
+  emoji: string;
+  count: number;
+  coin_cost: number;
+  total_coins: number;
+  last_received_at: string;
+}
+
+export interface GiftBoxResponse {
+  user: {
+    id: string;
+    display_name: string;
+    username: string | null;
+    avatar_url: string | null;
+    verified: boolean;
+  };
+  is_self: boolean;
+  summary: {
+    total_received: number;
+    total_coins: number;
+    unique_gifts: number;
+    rating: number | null;
+    rating_count: number;
+  };
+  gifts: GiftBoxGift[];
+}
+
+export interface GiftHistoryEntry {
+  id: string;
+  gift_id: string | null;
+  gift_name: string;
+  gift_emoji: string;
+  coin_cost: number;
+  created_at: string;
+  sender: {
+    id: string;
+    display_name: string;
+    username: string | null;
+    avatar_url: string | null;
+    verified: boolean;
+  };
+}
+
+export interface GiftHistoryResponse {
+  history: GiftHistoryEntry[];
+  pagination: PaginationMeta;
+}
+
+export interface GiftLeaderboardEntry {
+  rank: number;
+  user_id: string;
+  username: string | null;
+  display_name: string;
+  avatar_url: string | null;
+  verified: boolean;
+  gift_count: number;
+  total_coins: number;
+  unique_senders: number;
+  reached_at: string;
+  is_current_user: boolean;
+}
+
+export interface GiftLeaderboardResponse {
+  period: LeaderboardPeriod;
+  period_start: string | null;
+  period_end: string | null;
+  timezone: string;
+  ranking_rule: string;
+  entries: GiftLeaderboardEntry[];
+  pagination: PaginationMeta;
+  current_user: GiftLeaderboardEntry | null;
 }
 
 export interface SiteNotification {
@@ -895,6 +979,21 @@ export const ApiClient = {
 
   getGifts() {
     return request<{ gifts: Gift[] }>('/wallet/gifts');
+  },
+
+  getGiftBox(userId?: string) {
+    const query = userId ? `?userId=${encodeURIComponent(userId)}` : '';
+    return request<GiftBoxResponse>(`/gifts/box${query}`);
+  },
+
+  getGiftHistory(page = 1, limit = 20) {
+    return request<GiftHistoryResponse>(`/gifts/history?page=${page}&limit=${limit}`);
+  },
+
+  getGiftLeaderboard(period: LeaderboardPeriod = 'weekly', page = 1, limit = 20) {
+    return request<GiftLeaderboardResponse>(
+      `/gifts/leaderboard?period=${period}&page=${page}&limit=${limit}`
+    );
   },
 
   getPlans() {

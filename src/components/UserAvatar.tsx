@@ -6,7 +6,7 @@ const SIZE_CLASSES: Record<string, string> = {
   sm: 'h-9 w-9 text-xs',
   md: 'h-11 w-11 text-sm',
   lg: 'h-16 w-16 text-lg',
-  xl: 'h-24 w-24 text-2xl',
+  xl: 'h-20 w-20 text-2xl',
   '2xl': 'h-28 w-28 text-4xl sm:h-36 sm:w-36 sm:text-5xl',
 };
 

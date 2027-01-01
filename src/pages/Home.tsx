@@ -8,6 +8,7 @@ import {
   RefreshCw,
   RotateCcw,
   Sparkles,
+  Star,
   UserRound,
   X,
 } from 'lucide-react';
@@ -76,9 +77,11 @@ export default function Home() {
   const [pending, setPending] = useState(false);
   const [startingChatId, setStartingChatId] = useState<string | null>(null);
   const [drag, setDrag] = useState({ x: 0, y: 0, active: false });
+  const [likePulse, setLikePulse] = useState(false);
 
   const dragStart = useRef<{ x: number; y: number; pointerId: number } | null>(null);
   const swipeTimer = useRef<number | null>(null);
+  const heartTimer = useRef<number | null>(null);
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -104,6 +107,7 @@ export default function Home() {
   useEffect(() => {
     return () => {
       if (swipeTimer.current !== null) window.clearTimeout(swipeTimer.current);
+      if (heartTimer.current !== null) window.clearTimeout(heartTimer.current);
     };
   }, []);
 
@@ -134,7 +138,15 @@ export default function Home() {
     (direction: SwipeDirection) => {
       if (!active || pending) return;
       const swipedUser = active;
-      if (direction === 'like') void recordProfileLike(swipedUser);
+      if (direction === 'like') {
+        void recordProfileLike(swipedUser);
+        setLikePulse(true);
+        if (heartTimer.current !== null) window.clearTimeout(heartTimer.current);
+        heartTimer.current = window.setTimeout(() => {
+          setLikePulse(false);
+          heartTimer.current = null;
+        }, 420);
+      }
       setPending(true);
       setExit({ id: swipedUser.id, direction });
       swipeTimer.current = window.setTimeout(() => {
@@ -228,31 +240,30 @@ export default function Home() {
   return (
     <div className="flex min-h-full w-full flex-col">
       <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-4 sm:px-6 sm:py-6 lg:py-8">
-        <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-primary/90">
-            <Compass size={14} />
+        <header className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.16em] text-[#852BEA]">
+            <Compass size={13} />
             Discover
           </p>
-          <h1 className="mt-2 font-display text-3xl sm:text-4xl font-extrabold">
-            People <span className="gradient-text">near you</span>
-          </h1>
-          <p className="mt-2 max-w-xl text-sm text-white/55">
+          <h1 className="m-title mt-1">People near you</h1>
+          <p className="m-body-secondary mt-1 max-w-xl">
             Swipe through Mingloo profiles within 10 km.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary">
+          <span className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#E7D5F8] bg-[#F5EAFE] px-3 text-[11px] font-medium text-[#852BEA]">
             <MapPin size={13} />
             Within 10 km
           </span>
           <button
             type="button"
             onClick={() => void loadUsers()}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-white/65 transition hover:border-white/25 hover:text-white"
+            className="m-icon-btn h-9 w-9"
+            title="Refresh people nearby"
+            aria-label="Refresh people nearby"
           >
-            <RefreshCw size={13} />
-            Refresh
+            <RefreshCw size={15} />
           </button>
         </div>
       </header>
@@ -269,28 +280,28 @@ export default function Home() {
       <div className="mt-6 grid gap-6 md:grid-cols-[minmax(0,1fr)_280px] lg:grid-cols-[minmax(0,1fr)_300px]">
         <section aria-label="Swipe deck" className="min-w-0">
           {loading ? (
-            <div className="mx-auto h-[clamp(260px,calc(100dvh-450px),420px)] w-full max-w-[400px] animate-pulse rounded-[32px] border border-white/10 bg-white/[0.04] sm:h-[clamp(320px,calc(100dvh-395px),560px)]" />
+            <div className="mx-auto h-[clamp(300px,calc(100dvh-420px),480px)] w-full max-w-[400px] animate-pulse rounded-[15px] border border-[color:var(--m-card-border)] bg-[var(--m-card-bg)] sm:h-[clamp(340px,calc(100dvh-380px),560px)]" />
           ) : users.length === 0 ? (
-            <div className="glass-panel mx-auto flex min-h-[280px] max-w-[440px] flex-col items-center justify-center p-6 text-center sm:min-h-[420px] sm:p-8">
-              <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/25 bg-primary/15">
-                <UserRound size={24} className="text-primary" />
+            <div className="m-card mx-auto flex min-h-[280px] max-w-[440px] flex-col items-center justify-center p-6 text-center sm:min-h-[420px] sm:p-8">
+              <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F5EAFE]">
+                <UserRound size={24} className="text-[#852BEA]" />
               </div>
-              <h2 className="font-display text-xl font-bold">No one else has joined yet</h2>
-              <p className="mt-2 text-sm text-white/55">
+              <h2 className="m-section-title">No one else has joined yet</h2>
+              <p className="m-body-secondary mt-2">
                 When another member completes their profile they will appear here.
               </p>
               <div className="mt-5 flex flex-wrap justify-center gap-2">
                 <button
                   type="button"
                   onClick={() => void loadUsers()}
-                  className="rounded-full bg-gradient-to-r from-primary to-accent px-5 py-2.5 text-sm font-semibold"
+                  className="m-btn-primary"
                 >
                   Check again
                 </button>
                 {profile && (
                   <Link
                     to={`/profile/${profile.id}`}
-                    className="rounded-full border border-white/15 px-5 py-2.5 text-sm font-medium text-white/75 hover:border-white/30"
+                    className="m-btn-secondary"
                   >
                     View my profile
                   </Link>
@@ -298,26 +309,26 @@ export default function Home() {
               </div>
             </div>
           ) : queue.length === 0 ? (
-            <div className="glass-panel mx-auto flex min-h-[280px] max-w-[440px] flex-col items-center justify-center p-6 text-center sm:min-h-[420px] sm:p-8">
-              <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-accent/25 bg-accent/15">
-                <Sparkles size={24} className="text-accent" />
+            <div className="m-card mx-auto flex min-h-[280px] max-w-[440px] flex-col items-center justify-center p-6 text-center sm:min-h-[420px] sm:p-8">
+              <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F5EAFE]">
+                <Sparkles size={24} className="text-[#E638B8]" />
               </div>
-              <h2 className="font-display text-xl font-bold">You&apos;ve seen everyone nearby</h2>
-              <p className="mt-2 text-sm text-white/55">
+              <h2 className="m-section-title">You&apos;ve seen everyone nearby</h2>
+              <p className="m-body-secondary mt-2">
                 Start over to revisit profiles, or open your chats to keep a conversation going.
               </p>
               <div className="mt-5 flex flex-wrap justify-center gap-2">
                 <button
                   type="button"
                   onClick={resetDeck}
-                  className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-primary to-accent px-5 py-2.5 text-sm font-semibold"
+                  className="m-btn-primary"
                 >
                   <RotateCcw size={15} />
                   Start over
                 </button>
                 <Link
                   to="/chat"
-                  className="inline-flex items-center gap-2 rounded-full border border-white/15 px-5 py-2.5 text-sm font-medium text-white/75 hover:border-white/30"
+                  className="m-btn-secondary"
                 >
                   <MessageCircle size={15} />
                   Open chats
@@ -326,7 +337,7 @@ export default function Home() {
             </div>
           ) : (
             <>
-              <div className="relative mx-auto h-[clamp(260px,calc(100dvh-450px),420px)] w-full max-w-[400px] select-none sm:h-[clamp(320px,calc(100dvh-395px),560px)]">
+              <div className="relative mx-auto h-[clamp(300px,calc(100dvh-420px),480px)] w-full max-w-[400px] select-none sm:h-[clamp(340px,calc(100dvh-380px),560px)]">
                 {visibleCards
                   .slice()
                   .reverse()
@@ -348,7 +359,7 @@ export default function Home() {
                     return (
                       <article
                         key={user.id}
-                        className={`swipe-card absolute inset-0 overflow-hidden rounded-[32px] border border-white/12 bg-surface-dark shadow-[0_30px_80px_-30px_rgba(0,0,0,0.9)] ${
+                        className={`swipe-card on-brand absolute inset-0 overflow-hidden rounded-[15px] border border-white/40 bg-surface-dark shadow-[0_12px_34px_rgba(101,40,150,0.22)] ${
                           drag.active && isTop
                             ? ''
                             : 'transition-[transform,opacity] duration-300 ease-out'
@@ -387,17 +398,26 @@ export default function Home() {
                           </div>
                         )}
 
-                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-black/10" />
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-black/15" />
 
-                        <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-4">
-                          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/35 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-md">
-                            <MapPin size={13} className="text-accent" />
-                            {formatDistance(distance)}
+                        <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-3">
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/35 px-2.5 py-1.5 text-[11px] font-medium text-white backdrop-blur-md">
+                            {user.is_online ? (
+                              <>
+                                <span className="m-online-dot m-online-dot-pulse !shadow-none" style={{ boxShadow: 'none' }} />
+                                Online
+                              </>
+                            ) : (
+                              <>
+                                <span className="inline-block h-2 w-2 rounded-full bg-[#A9A2B1]" />
+                                Offline
+                              </>
+                            )}
                           </span>
                           <Link
                             to={`/profile/${user.id}`}
                             onPointerDown={(event) => event.stopPropagation()}
-                            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/35 text-white backdrop-blur-md transition hover:border-primary/60 hover:bg-primary/25"
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/35 text-white backdrop-blur-md transition hover:border-white/60 hover:bg-black/50"
                             aria-label={`View ${user.display_name}'s profile`}
                             title="View profile"
                           >
@@ -406,29 +426,49 @@ export default function Home() {
                         </div>
 
                         {isTop && drag.x > 40 && (
-                          <span className="absolute left-5 top-24 -rotate-12 rounded-xl border-2 border-emerald-400/80 px-4 py-1.5 text-lg font-black uppercase tracking-widest text-emerald-300">
+                          <span className="absolute left-5 top-24 -rotate-12 rounded-xl border-2 border-[#19C878] px-4 py-1.5 text-lg font-black uppercase tracking-widest text-[#19C878]">
                             Like
                           </span>
                         )}
                         {isTop && drag.x < -40 && (
-                          <span className="absolute right-5 top-24 rotate-12 rounded-xl border-2 border-rose-400/80 px-4 py-1.5 text-lg font-black uppercase tracking-widest text-rose-300">
+                          <span className="absolute right-5 top-24 rotate-12 rounded-xl border-2 border-[#FF6B86] px-4 py-1.5 text-lg font-black uppercase tracking-widest text-[#FF6B86]">
                             Pass
                           </span>
                         )}
 
-                        <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6">
-                          <h2 className="font-display text-3xl font-extrabold leading-tight break-words">
-                            {user.display_name}
-                          </h2>
-                          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/75">
-                            <span>{genderLabel(user.gender)}</span>
-                            {user.created_at && (
-                              <>
-                                <span aria-hidden="true" className="text-white/30">
-                                  ·
+                        <div className="absolute inset-x-0 bottom-0 p-4">
+                          <div className="flex items-end justify-between gap-3">
+                            <div className="min-w-0">
+                              <h2 className="truncate text-[19px] font-bold leading-tight text-white">
+                                {user.display_name}
+                              </h2>
+                              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-white/80">
+                                <span className="inline-flex items-center gap-1">
+                                  <Star size={12} className="fill-[#FFB900] text-[#FFB900]" />
+                                  {typeof user.rating === 'number'
+                                    ? `${user.rating.toFixed(1)}${user.rating_count ? ` (${user.rating_count})` : ''}`
+                                    : 'No ratings yet'}
                                 </span>
-                                <span>Member since {memberSince(user.created_at)}</span>
-                              </>
+                                <span aria-hidden="true" className="text-white/40">·</span>
+                                <span className="inline-flex items-center gap-1">
+                                  <MapPin size={11} />
+                                  {formatDistance(distance)}
+                                </span>
+                              </div>
+                              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-white/65">
+                                <span>{genderLabel(user.gender)}</span>
+                                {user.created_at && (
+                                  <>
+                                    <span aria-hidden="true" className="text-white/40">·</span>
+                                    <span>Member since {memberSince(user.created_at)}</span>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                            {user.is_online && (
+                              <span className="mb-0.5 shrink-0 rounded-full bg-[rgba(25,200,120,0.2)] px-2 py-1 text-[10px] font-semibold text-[#7DF0B8] backdrop-blur-md">
+                                Active now
+                              </span>
                             )}
                           </div>
                         </div>
@@ -437,20 +477,20 @@ export default function Home() {
                   })}
               </div>
 
-              <div className="mt-4 sm:mt-5 flex items-center justify-center gap-4">
+              <div className="mt-3 flex items-center justify-center gap-4 sm:gap-5">
                 <button
                   type="button"
                   onClick={() => commitSwipe('pass')}
                   disabled={pending}
-                  className="swipe-action-btn inline-flex h-14 w-14 items-center justify-center rounded-full border border-rose-400/30 bg-rose-500/10 text-rose-300 transition hover:scale-105 hover:border-rose-400/60 hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="swipe-action-btn inline-flex h-16 w-16 items-center justify-center rounded-full border-2 border-[#FFD1DC] bg-[#FFFFFF] text-[#E74764] shadow-[0_8px_20px_rgba(231,71,100,0.18)] transition hover:scale-105 hover:border-[#E74764] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
                   aria-label={active ? `Pass on ${active.display_name}` : 'Pass'}
                   title="Pass (←)"
                 >
-                  <X size={24} />
+                  <X size={27} strokeWidth={2.6} />
                 </button>
                 <Link
                   to={active ? `/profile/${active.id}` : '/'}
-                  className="swipe-action-btn inline-flex h-12 w-12 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-white/70 transition hover:border-primary/50 hover:text-white"
+                  className="swipe-action-btn m-card inline-flex !h-12 !w-12 items-center justify-center !rounded-full !p-0 !text-[#852BEA] transition hover:border-[#852BEA] active:scale-95"
                   aria-label={active ? `View ${active.display_name}'s profile` : 'View profile'}
                   title="View profile"
                 >
@@ -460,14 +500,14 @@ export default function Home() {
                   type="button"
                   onClick={() => commitSwipe('like')}
                   disabled={pending}
-                  className="swipe-action-btn inline-flex h-14 w-14 items-center justify-center rounded-full border border-emerald-400/30 bg-emerald-500/10 text-emerald-300 transition hover:scale-105 hover:border-emerald-400/60 hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="m-gradient-primary swipe-action-btn inline-flex h-16 w-16 items-center justify-center rounded-full shadow-[0_8px_22px_rgba(230,56,184,0.34)] transition hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
                   aria-label={active ? `Like ${active.display_name}` : 'Like'}
                   title="Like (→)"
                 >
-                  <Heart size={24} />
+                  <Heart size={27} fill="currentColor" className={likePulse ? 'm-heart-pop' : ''} />
                 </button>
               </div>
-              <p className="mt-3 text-center text-xs text-white/40">
+              <p className="m-body-secondary mt-2 text-center">
                 Drag the card or use ← / → to pass or like.
               </p>
             </>
