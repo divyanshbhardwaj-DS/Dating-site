@@ -3,7 +3,6 @@ import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Clock3,
-  Coins,
   Crown,
   Gift as GiftIcon,
   Loader2,
@@ -383,18 +382,15 @@ export default function GiftBox() {
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   {box.gifts.map((gift) => (
                     <div
-                      key={`${gift.gift_id}-${gift.name}`}
-                      className="m-card m-card-interactive flex flex-col items-center px-3 py-4 text-center"
+                      key={`${gift.gift_id}-${gift.emoji}`}
+                      title={`${gift.name} · ×${formatCoins(gift.count)}`}
+                      aria-label={`${gift.name}, received ${formatCoins(gift.count)} times`}
+                      className="m-card m-card-interactive relative flex items-center justify-center px-3 py-5 text-center"
                     >
-                      <span className="emoji text-[34px] leading-none" aria-hidden="true">{gift.emoji}</span>
-                      <p className="m-card-title mt-2 max-w-full truncate text-[13px]">{gift.name}</p>
-                      <p className="m-rank-text mt-1 text-[#852BEA]">
+                      <span className="emoji text-[38px] leading-none" aria-hidden="true">{gift.emoji}</span>
+                      <span className="absolute right-2 top-2 inline-flex min-w-6 items-center justify-center rounded-full bg-[#F5EAFE] px-1.5 py-0.5 text-[10px] font-bold text-[#852BEA]">
                         ×{formatCoins(gift.count)}
-                      </p>
-                      <p className="m-body-secondary mt-1 inline-flex items-center gap-1">
-                        <Coins size={11} className="text-[#F5A623]" />
-                        {formatCoins(gift.total_coins)}
-                      </p>
+                      </span>
                     </div>
                   ))}
                 </div>

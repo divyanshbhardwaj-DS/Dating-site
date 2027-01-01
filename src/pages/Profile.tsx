@@ -22,7 +22,6 @@ import {
   Play,
   Plus,
   RefreshCw,
-  ShieldCheck,
   Star,
   Trash2,
   UserCheck,
@@ -523,9 +522,134 @@ export default function Profile() {
   const distance = simulatedDistanceKm(user.id);
   const since = memberSince(user.created_at);
 
+  const profileMenu = menuOpen ? (
+    <div
+      role="menu"
+      className="app-popover absolute right-0 top-full z-50 mt-2 max-h-[min(62dvh,24rem)] w-56 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-white/10 bg-surface-dark p-1.5 shadow-2xl"
+    >
+      <button
+        type="button"
+        role="menuitem"
+        onClick={() => void handleCopyLink()}
+        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-white/75 transition hover:bg-white/[0.06] hover:text-white"
+      >
+        <Copy size={15} /> Copy profile link
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        onClick={() => {
+          setMenuOpen(false);
+          setConnectionsType('followers');
+        }}
+        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-white/75 transition hover:bg-white/[0.06] hover:text-white"
+      >
+        <Users size={15} /> View followers
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        onClick={() => {
+          setMenuOpen(false);
+          setConnectionsType('following');
+        }}
+        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-white/75 transition hover:bg-white/[0.06] hover:text-white"
+      >
+        <UserRound size={15} /> View following
+      </button>
+      {isSelf && (
+        <>
+          <div className="my-1.5 border-t border-white/10" />
+          <Link
+            to="/profile/edit"
+            role="menuitem"
+            onClick={() => setMenuOpen(false)}
+            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-white/75 transition hover:bg-white/[0.06] hover:text-white"
+          >
+            <Pencil size={15} /> Edit profile
+          </Link>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setMenuOpen(false);
+              setComposerOpen(true);
+            }}
+            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-white/75 transition hover:bg-white/[0.06] hover:text-white"
+          >
+            <Plus size={15} /> Create a post
+          </button>
+          <div className="my-1.5 border-t border-white/10" />
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => void handleLogout()}
+            disabled={signingOut || deletingAccount}
+            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-white/75 transition hover:bg-white/[0.06] hover:text-white disabled:opacity-55"
+          >
+            <LogOut size={15} /> Logout
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => void handleDeleteAccount()}
+            disabled={deletingAccount || signingOut}
+            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-red-300 transition hover:bg-red-500/10 disabled:opacity-55"
+          >
+            {deletingAccount ? (
+              <Loader2 size={15} className="animate-spin" />
+            ) : (
+              <Trash2 size={15} />
+            )}
+            {deletingAccount ? 'Deleting account...' : 'Delete account permanently'}
+          </button>
+        </>
+      )}
+      {!isSelf && (
+        <>
+          <div className="my-1.5 border-t border-white/10" />
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setMenuOpen(false);
+              void handleMessage();
+            }}
+            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-white/75 transition hover:bg-white/[0.06] hover:text-white"
+          >
+            <MessageCircle size={15} /> Send a message
+          </button>
+          <div className="my-1.5 border-t border-white/10" />
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setMenuOpen(false);
+              setSafetyStep('report');
+            }}
+            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-white/75 transition hover:bg-white/[0.06] hover:text-white"
+          >
+            <Flag size={15} className="text-amber-300" /> Report profile
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setMenuOpen(false);
+              setSafetyStep('block');
+            }}
+            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-red-300 transition hover:bg-red-500/10"
+          >
+            <ShieldOff size={15} /> Block member
+          </button>
+        </>
+      )}
+    </div>
+  ) : null;
+
   return (
     <div className="mx-auto w-full max-w-5xl px-4 pb-16 pt-4 sm:px-6 sm:pt-6">
-      <div className="flex items-center justify-between gap-3">
+      <div className="relative z-30 flex items-center justify-between gap-3">
         <button
           type="button"
           onClick={goBack}
@@ -534,11 +658,19 @@ export default function Profile() {
           <ArrowLeft size={15} />
           Back
         </button>
-        {isSelf && (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary">
-            <ShieldCheck size={13} /> Your profile
-          </span>
-        )}
+        <div ref={menuRef} className="relative shrink-0">
+          <button
+            type="button"
+            onClick={() => setMenuOpen((open) => !open)}
+            aria-label="Profile options"
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            className="m-icon-btn h-10 w-10"
+          >
+            <MoreHorizontal size={19} />
+          </button>
+          {profileMenu}
+        </div>
       </div>
 
       {/* Profile header */}
@@ -562,8 +694,8 @@ export default function Profile() {
 
         <div className="relative px-4 pb-5 sm:px-7 sm:pb-6">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div className="-mt-14 flex min-w-0 flex-col gap-3 sm:-mt-20 sm:flex-row sm:items-end sm:gap-5">
-              <div className="relative shrink-0">
+            <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:gap-5">
+              <div className="relative -mt-14 shrink-0 sm:-mt-20">
                 <UserAvatar
                   name={user.display_name}
                   avatarUrl={user.avatar_url}
@@ -580,7 +712,7 @@ export default function Profile() {
                   </span>
                 )}
               </div>
-              <div className="min-w-0 sm:pb-1.5">
+              <div className="min-w-0 sm:pt-[56px]">
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="m-profile-name break-words">
                     {user.display_name}
@@ -618,7 +750,7 @@ export default function Profile() {
               </div>
             </div>
 
-            <div ref={menuRef} className={`relative ${isSelf ? 'grid w-full grid-cols-2 sm:flex sm:w-auto' : 'flex w-full sm:w-auto'} flex-wrap items-center gap-2 sm:justify-end`}>
+            <div className={`${isSelf ? 'grid w-full grid-cols-2 sm:flex sm:w-auto' : 'flex w-full sm:w-auto'} flex-wrap items-center gap-2 sm:justify-end`}>
               {isSelf ? (
                 <>
                   <Link
@@ -635,19 +767,6 @@ export default function Profile() {
                   >
                     <Plus size={16} />
                     New post
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleLogout()}
-                    disabled={signingOut || deletingAccount}
-                    className="m-btn-secondary min-w-0 whitespace-nowrap !px-4"
-                  >
-                    {signingOut ? (
-                      <Loader2 size={15} className="animate-spin" />
-                    ) : (
-                      <LogOut size={15} />
-                    )}
-                    {signingOut ? 'Logging out...' : 'Logout'}
                   </button>
                 </>
               ) : (
@@ -694,142 +813,6 @@ export default function Profile() {
                   </button>
                 </>
               )}
-
-              <div className="relative flex shrink-0 items-center justify-center sm:justify-start">
-                <button
-                  type="button"
-                  onClick={() => setMenuOpen((open) => !open)}
-                  aria-label="More profile actions"
-                  aria-haspopup="menu"
-                  aria-expanded={menuOpen}
-                  className="m-icon-btn h-10 w-10"
-                >
-                  <MoreHorizontal size={18} />
-                </button>
-                {menuOpen && (
-                  <div
-                    role="menu"
-                    className="app-popover absolute right-0 top-full z-40 mt-2 max-h-[min(62dvh,24rem)] w-56 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-white/10 bg-surface-dark p-1.5 shadow-2xl"
-                  >
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => void handleCopyLink()}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-white/75 transition hover:bg-white/[0.06] hover:text-white"
-                    >
-                      <Copy size={15} /> Copy profile link
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        setConnectionsType('followers');
-                      }}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-white/75 transition hover:bg-white/[0.06] hover:text-white"
-                    >
-                      <Users size={15} /> View followers
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        setConnectionsType('following');
-                      }}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-white/75 transition hover:bg-white/[0.06] hover:text-white"
-                    >
-                      <UserRound size={15} /> View following
-                    </button>
-                    {isSelf && (
-                      <>
-                        <div className="my-1.5 border-t border-white/10" />
-                        <Link
-                          to="/profile/edit"
-                          role="menuitem"
-                          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-white/75 transition hover:bg-white/[0.06] hover:text-white"
-                        >
-                          <Pencil size={15} /> Edit profile
-                        </Link>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setMenuOpen(false);
-                            setComposerOpen(true);
-                          }}
-                          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-white/75 transition hover:bg-white/[0.06] hover:text-white"
-                        >
-                          <Plus size={15} /> Create a post
-                        </button>
-                        <div className="my-1.5 border-t border-white/10" />
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => void handleLogout()}
-                          disabled={signingOut || deletingAccount}
-                          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-white/75 transition hover:bg-white/[0.06] hover:text-white disabled:opacity-55"
-                        >
-                          <LogOut size={15} /> Logout
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => void handleDeleteAccount()}
-                          disabled={deletingAccount || signingOut}
-                          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-red-300 transition hover:bg-red-500/10 disabled:opacity-55"
-                        >
-                          {deletingAccount ? (
-                            <Loader2 size={15} className="animate-spin" />
-                          ) : (
-                            <Trash2 size={15} />
-                          )}
-                          {deletingAccount ? 'Deleting account...' : 'Delete account permanently'}
-                        </button>
-                      </>
-                    )}
-                    {!isSelf && (
-                      <>
-                        <div className="my-1.5 border-t border-white/10" />
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setMenuOpen(false);
-                            void handleMessage();
-                          }}
-                          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-white/75 transition hover:bg-white/[0.06] hover:text-white"
-                        >
-                          <MessageCircle size={15} /> Send a message
-                        </button>
-                        <div className="my-1.5 border-t border-white/10" />
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setMenuOpen(false);
-                            setSafetyStep('report');
-                          }}
-                          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-white/75 transition hover:bg-white/[0.06] hover:text-white"
-                        >
-                          <Flag size={15} className="text-amber-300" /> Report profile
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setMenuOpen(false);
-                            setSafetyStep('block');
-                          }}
-                          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-red-300 transition hover:bg-red-500/10"
-                        >
-                          <ShieldOff size={15} /> Block member
-                        </button>
-                      </>
-                    )}
-                  </div>
-                )}
-              </div>
             </div>
           </div>
 
@@ -995,14 +978,15 @@ export default function Profile() {
               <div className="mt-3 grid grid-cols-4 gap-2">
                 {giftBox.gifts.slice(0, 4).map((gift) => (
                   <div
-                    key={`${gift.gift_id}-${gift.name}`}
-                    className="flex min-w-0 flex-col items-center rounded-2xl border border-[color:var(--m-card-border)] bg-[#FFFCFF] px-1.5 py-2.5 text-center"
+                    key={`${gift.gift_id}-${gift.emoji}`}
+                    title={`${gift.name} · ×${formatCoins(gift.count)}`}
+                    aria-label={`${gift.name}, received ${formatCoins(gift.count)} times`}
+                    className="relative flex min-w-0 items-center justify-center rounded-2xl border border-[color:var(--m-card-border)] bg-[#FFFCFF] px-1.5 py-3 text-center"
                   >
-                    <span className="emoji text-[26px] leading-none" aria-hidden="true">{gift.emoji}</span>
-                    <span className="m-body-secondary mt-1.5 w-full truncate text-[10px] text-[var(--m-text-primary)]">
-                      {gift.name}
+                    <span className="emoji text-[28px] leading-none" aria-hidden="true">{gift.emoji}</span>
+                    <span className="absolute right-1 top-1 inline-flex min-w-4 items-center justify-center rounded-full bg-[#F5EAFE] px-1 py-0.5 text-[9px] font-bold leading-none text-[#852BEA]">
+                      ×{formatCoins(gift.count)}
                     </span>
-                    <span className="mt-0.5 text-[11px] font-semibold text-[#852BEA]">×{gift.count}</span>
                   </div>
                 ))}
               </div>

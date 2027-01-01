@@ -169,7 +169,7 @@ export default function UpiPaymentModal({ order, onClose, onOrderChange, onSubmi
 
         {/* Status banner */}
         {order.status === 'verified' && (
-          <div className="mt-4 px-4 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-sm text-emerald-200 flex items-start gap-2">
+          <div className="mt-4 px-4 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-sm text-[var(--m-text-primary)] flex items-start gap-2">
             <BadgeCheck size={16} className="mt-0.5 shrink-0" />
             <span>
               Payment verified and {formatCoins(order.coins)} coins were credited to your wallet.
@@ -178,7 +178,7 @@ export default function UpiPaymentModal({ order, onClose, onOrderChange, onSubmi
           </div>
         )}
         {order.status === 'provisional' && (
-          <div className="mt-4 px-4 py-3 rounded-xl bg-violet-500/10 border border-violet-400/30 text-sm text-violet-100 flex items-start gap-2">
+          <div className="mt-4 px-4 py-3 rounded-xl bg-violet-500/10 border border-violet-400/30 text-sm text-[var(--m-text-primary)] flex items-start gap-2">
             <ShieldCheck size={16} className="mt-0.5 shrink-0" />
             <span>
               {formatCoins(order.coins)} coins were added to your wallet provisionally{order.interval !== 'one_time' ? ` and your ${order.plan_name} plan is active provisionally` : ''}. An admin is checking your screenshot against the bank payment. If no matching payment is found, these coins{order.interval !== 'one_time' ? ' and the subscription' : ''} will be reversed.
@@ -186,7 +186,7 @@ export default function UpiPaymentModal({ order, onClose, onOrderChange, onSubmi
           </div>
         )}
         {order.status === 'rejected' && (
-          <div className="mt-4 px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/30 text-sm text-red-200 flex items-start gap-2">
+          <div className="mt-4 px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/30 text-sm text-[var(--m-text-primary)] flex items-start gap-2">
             <AlertTriangle size={16} className="mt-0.5 shrink-0" />
             <span>
               This order was rejected{order.reject_reason ? `: ${order.reject_reason}` : '.'}{order.reversed_at ? ` The provisional ${formatCoins(order.coins)}-coin credit${order.interval !== 'one_time' ? ' and subscription were' : ' was'} reversed.` : ' No coins were credited.'}
@@ -195,7 +195,7 @@ export default function UpiPaymentModal({ order, onClose, onOrderChange, onSubmi
           </div>
         )}
         {order.status === 'expired' && (
-          <div className="mt-4 px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-sm text-amber-200 flex items-start gap-2">
+          <div className="mt-4 px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-sm text-[var(--m-text-primary)] flex items-start gap-2">
             <Clock size={16} className="mt-0.5 shrink-0" />
             <span>
               This order expired. If you already paid, upload the payment screenshot below for a late review.
@@ -238,7 +238,7 @@ export default function UpiPaymentModal({ order, onClose, onOrderChange, onSubmi
                   </div>
                 )}
 
-                <div className="w-full rounded-xl border border-white/10 bg-black/25 px-3 py-2.5 text-center">
+                <div className="w-full rounded-xl border border-[var(--m-card-border)] bg-[var(--m-input-bg)] px-3 py-2.5 text-center">
                   <p className="text-[11px] uppercase tracking-[0.18em] text-white/40">UPI ID</p>
                   <p className="mt-0.5 font-mono text-sm text-white break-all">{order.upi_vpa || '—'}</p>
                   {order.payee_name && (
@@ -284,7 +284,7 @@ export default function UpiPaymentModal({ order, onClose, onOrderChange, onSubmi
             </div>}
 
             {error && (
-              <div className="mt-3 px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/30 text-sm text-red-200">
+              <div className="mt-3 px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/30 text-sm text-[var(--m-text-primary)]">
                 {error}
               </div>
             )}
@@ -300,7 +300,7 @@ export default function UpiPaymentModal({ order, onClose, onOrderChange, onSubmi
                 accept="image/png,image/jpeg,image/webp,image/gif,image/heic,image/heif,image/avif"
                 onChange={(event) => setProofFile(event.target.files?.[0] || null)}
                 disabled={submitting}
-                className="mt-2 block w-full rounded-xl bg-black/30 border border-white/12 px-3 py-2.5 text-xs text-white/70 file:mr-3 file:rounded-lg file:border-0 file:bg-primary/20 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
+                className="mt-2 block w-full rounded-xl bg-[var(--m-input-bg)] border border-[var(--m-card-border)] px-3 py-2.5 text-xs text-white/70 file:mr-3 file:rounded-lg file:border-0 file:bg-primary/20 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
               />
               {proofFile && <p className="mt-1 text-[11px] text-white/45 truncate">{proofFile.name} · {(proofFile.size / (1024 * 1024)).toFixed(1)} MB</p>}
               {submitting && <p className="mt-2 text-xs text-white/55">Uploading screenshot {uploadProgress}%…</p>}
@@ -314,7 +314,7 @@ export default function UpiPaymentModal({ order, onClose, onOrderChange, onSubmi
                 placeholder="e.g. 415823679012"
                 maxLength={64}
                 autoComplete="off"
-                className="mt-2 w-full px-3.5 py-3 rounded-xl bg-black/30 border border-white/12 text-sm font-mono text-white placeholder:text-white/30 focus:border-primary/60 focus:outline-none"
+                className="mt-2 w-full px-3.5 py-3 rounded-xl bg-[var(--m-input-bg)] border border-[var(--m-card-border)] text-sm font-mono text-white placeholder:text-white/30 focus:border-primary/60 focus:outline-none"
               />
               <div className="mt-3 flex items-center gap-2">
                 <button

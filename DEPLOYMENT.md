@@ -231,6 +231,7 @@ cp .env.example .env          # fill in values
 npm run lint                  # oxlint
 npm run build                 # frontend type-check + build
 npm --prefix server run build # backend TypeScript build
+npm --prefix server test      # integration/API suite (in-memory MongoDB; never production)
 npm run dev:all               # API on :5000, Vite on :5173
 ```
 

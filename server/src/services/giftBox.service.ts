@@ -395,11 +395,26 @@ export async function getGiftLeaderboard(
     },
     { $addFields: { unique_senders: { $size: '$senders' } } },
     {
+      // $documentNumber only accepts a single top-level sort field. Encode
+      // the full ranking tuple as an embedded document so BSON comparison
+      // applies all four tie-breakers in one stable sort key:
+      // count DESC, total coins DESC, reached_at ASC, user id ASC.
+      $addFields: {
+        _rankKey: {
+          c: { $multiply: ['$gift_count', -1] },
+          v: { $multiply: ['$total_coins', -1] },
+          t: '$reached_at',
+          u: '$_id',
+        },
+      },
+    },
+    {
       $setWindowFields: {
-        sortBy: { gift_count: -1, total_coins: -1, reached_at: 1, _id: 1 },
+        sortBy: { _rankKey: 1 },
         output: { rank: { $documentNumber: {} } },
       },
     },
+    { $unset: '_rankKey' },
     {
       $facet: {
         entries: [{ $sort: { rank: 1 } }, { $skip: skip }, { $limit: limit }],

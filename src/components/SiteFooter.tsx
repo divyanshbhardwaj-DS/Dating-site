@@ -14,16 +14,16 @@ export default function SiteFooter({ compact = false, showPolicies = true }: { c
 
   if (compact) {
     return (
-      <footer className="shrink-0 border-t border-white/10 bg-surface-dark/70 backdrop-blur-xl px-3 py-2 text-[11px] leading-snug text-white/45">
+      <footer className="site-footer site-footer-brand force-dark shrink-0 border-t border-white/10 px-3 py-2 text-[11px] leading-snug text-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="min-w-0">
-            <span className="font-display font-semibold text-white/70">{SITE_NAME}</span>
+          <span className="min-w-0 text-white">
+            <span className="font-display font-semibold text-white">{SITE_NAME}</span>
             <span className="hidden sm:inline">
-              {' '}· Operated by <span className="text-white/65">{SITE_OPERATOR}</span> · © {year} All rights
+              {' '}· Operated by <span className="text-white">{SITE_OPERATOR}</span> · © {year} All rights
               reserved.
             </span>
             <span className="sm:hidden">
-              {' '}· © {year} · <span className="text-white/60">{SITE_OPERATOR}</span>
+              {' '}· © {year} · <span className="text-white">{SITE_OPERATOR}</span>
             </span>
           </span>
 
@@ -34,7 +34,7 @@ export default function SiteFooter({ compact = false, showPolicies = true }: { c
                   <Link
                     key={link.to}
                     to={link.to}
-                    className="text-primary/85 hover:text-primary hover:underline"
+                    className="text-white transition hover:text-white/80 hover:underline"
                   >
                     {link.shortLabel}
                   </Link>
@@ -44,7 +44,7 @@ export default function SiteFooter({ compact = false, showPolicies = true }: { c
 
             <a
               href={`mailto:${SUPPORT_EMAIL}`}
-              className="inline-flex items-center gap-1 text-primary/85 hover:text-primary hover:underline"
+              className="inline-flex items-center gap-1 text-white transition hover:text-white/80 hover:underline"
             >
               <Mail size={11} className="shrink-0" />
               {SUPPORT_EMAIL}
@@ -56,28 +56,28 @@ export default function SiteFooter({ compact = false, showPolicies = true }: { c
   }
 
   return (
-    <footer className="site-footer relative z-10 w-full border-t border-white/10 bg-surface-dark/40 px-4 sm:px-6 py-8 text-sm text-white/50">
+    <footer className="site-footer site-footer-brand force-dark relative z-10 w-full border-t border-white/10 px-4 sm:px-6 py-8 text-sm text-white/85">
       <div className={`max-w-6xl mx-auto grid gap-8 sm:grid-cols-2 ${showPolicies ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>
         <div>
           <div className="flex items-center gap-2">
             <LogoMark className="h-8 w-8" />
-            <span className="font-display font-bold text-base gradient-text">{SITE_NAME}</span>
+            <span className="font-display font-bold text-base text-white">{SITE_NAME}</span>
           </div>
-          <p className="mt-3 text-xs leading-relaxed text-white/45 max-w-xs">{SITE_DESCRIPTION}</p>
-          <p className="mt-3 text-xs">
-            Operated by <span className="text-white/70">{SITE_OPERATOR}</span>
+          <p className="mt-3 text-xs leading-relaxed text-white/80 max-w-xs">{SITE_DESCRIPTION}</p>
+          <p className="mt-3 text-xs text-white/80">
+            Operated by <span className="text-white">{SITE_OPERATOR}</span>
           </p>
         </div>
 
         {showPolicies && (
           <div>
-            <p className="font-display font-semibold text-sm text-white/80">Policies &amp; support</p>
+            <p className="font-display font-semibold text-sm text-white">Policies &amp; support</p>
             <ul className="mt-3 space-y-2 text-xs">
               {POLICY_LINKS.map((link) => (
                 <li key={link.to}>
                   <Link
                     to={link.to}
-                    className="text-white/55 hover:text-primary hover:underline transition"
+                    className="text-white/85 hover:text-white hover:underline transition"
                   >
                     {link.label}
                   </Link>
@@ -88,24 +88,24 @@ export default function SiteFooter({ compact = false, showPolicies = true }: { c
         )}
 
         <div>
-          <p className="font-display font-semibold text-sm text-white/80">Contact us</p>
-          <p className="mt-3 text-xs leading-relaxed">
+          <p className="font-display font-semibold text-sm text-white">Contact us</p>
+          <p className="mt-3 text-xs leading-relaxed text-white/80">
             Business, payment and support queries:
           </p>
           <a
             href={`mailto:${SUPPORT_EMAIL}`}
-            className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-primary/90 hover:text-primary hover:underline"
+            className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-white hover:text-white/80 hover:underline"
           >
             <Mail size={13} />
             {SUPPORT_EMAIL}
           </a>
-          <p className="mt-3 text-xs leading-relaxed text-white/40">
+          <p className="mt-3 text-xs leading-relaxed text-white/75">
             Mingloo is a dating and social networking platform. Support is provided by email.
           </p>
         </div>
       </div>
 
-      <p className="max-w-6xl mx-auto mt-6 pt-4 border-t border-white/5 text-[11px] text-white/35">
+      <p className="max-w-6xl mx-auto mt-6 pt-4 border-t border-white/15 text-[11px] text-white/80">
         © {year} {SITE_NAME}. All rights reserved. · Operated by {SITE_OPERATOR}.
       </p>
     </footer>

@@ -852,8 +852,13 @@ export async function handleGooglePlayRtdn(payload: any) {
     if (!doc) return { ok: true, handled: false };
     const notificationType = Number(note.notificationType);
     if (notificationType === 12) {
-      await reversePurchase({ doc, orderId: null, status: 'revoked', reasonLabel: 'revoked' });
-      return { ok: true, handled: true };
+      const reversed = await reversePurchase({
+        doc,
+        orderId: null,
+        status: 'revoked',
+        reasonLabel: 'revoked',
+      });
+      return { ok: true, handled: true, ...reversed };
     }
     if (notificationType === 13) {
       await GooglePlayPurchaseModel.updateOne(
@@ -879,13 +884,13 @@ export async function handleGooglePlayRtdn(payload: any) {
     if (!doc) return { ok: true, handled: false };
     // refundType: 1 = full refund, 2 = partial refund (quantity-based).
     const isRevocation = Number(note.refundType) === 1;
-    await reversePurchase({
+    const reversed = await reversePurchase({
       doc,
       orderId: note.orderId ? String(note.orderId) : null,
       status: isRevocation ? 'refunded' : 'revoked',
       reasonLabel: isRevocation ? 'refunded' : 'revoked',
     });
-    return { ok: true, handled: true };
+    return { ok: true, handled: true, ...reversed };
   }
 
   return { ok: true, handled: false };

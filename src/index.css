@@ -506,7 +506,14 @@ h1, h2, h3, h4, h5, h6 {
   --ink-rgb: 255 255 255;
 }
 
-:root[data-theme='light'] :is(.from-primary.to-accent, .bg-red-500, .bg-red-600, .bg-emerald-500) {
+/* Photo/gradient cards keep white headings even in the light theme,
+   where the global heading rule otherwise paints them dark ink. */
+.force-dark :is(h1, h2, h3, h4, h5, h6),
+.on-brand :is(h1, h2, h3, h4, h5, h6) {
+  color: #ffffff;
+}
+
+:root[data-theme='light'] :is(.from-primary.to-accent, .bg-primary, .bg-accent, .bg-red-500, .bg-red-600, .bg-emerald-500, .bg-emerald-600, .bg-green-500) {
   --ink-rgb: 255 255 255;
   color: #ffffff;
 }
@@ -587,6 +594,12 @@ h1, h2, h3, h4, h5, h6 {
 :root[data-theme='light'] .site-footer {
   background: rgba(255, 255, 255, 0.55);
   border-top-color: rgba(56, 38, 113, 0.1);
+}
+
+.site-footer.site-footer-brand,
+:root[data-theme='light'] .site-footer.site-footer-brand {
+  background: linear-gradient(110deg, #27143B 0%, #451A82 55%, #7A27D6 100%);
+  border-top-color: rgba(255, 255, 255, 0.14);
 }
 
 /* Lift low-opacity ink slightly on pale surfaces while keeping

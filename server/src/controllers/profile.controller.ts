@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { assertActiveAdultAccount } from '../services/accountGuard.service.js';
 import { likeProfile } from '../services/like.service.js';
 import {
   checkUsernameAvailability,
@@ -39,11 +40,13 @@ export async function usernameAvailable(req: Request, res: Response): Promise<vo
 }
 
 export async function listUsers(req: Request, res: Response): Promise<void> {
+  await assertActiveAdultAccount(req.user!.id);
   const users = await getPublicUsers(req.user!.id);
   res.json({ users });
 }
 
 export async function getUser(req: Request, res: Response): Promise<void> {
+  await assertActiveAdultAccount(req.user!.id);
   const raw = req.params.userId;
   const userId = Array.isArray(raw) ? raw[0] : raw;
   const user = await getPublicUser(String(userId || ''), req.user!.id);

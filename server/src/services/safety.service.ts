@@ -21,7 +21,7 @@ import { getBlockedUserIds } from './block.service.js';
 
 const REPEAT_OFFENDER_THRESHOLD = (() => {
   const raw = Number.parseInt(process.env.REPEAT_OFFENDER_THRESHOLD || '', 10);
-  return Number.isFinite(raw) && raw >= 2 && raw <= 20 ? raw : 2;
+  return Number.isFinite(raw) && raw >= 2 && raw <= 20 ? raw : 3;
 })();
 
 export type ReportTargetType = (typeof REPORT_TARGET_TYPES)[number];

@@ -16,6 +16,7 @@ function toIso(value: unknown): string {
 }
 
 const DEFAULT_GIFTS = [
+  // Existing catalog kept for compatibility
   { _id: 'rose', name: 'Rose', emoji: '🌹', coinCost: 10, sortOrder: 1 },
   { _id: 'heart', name: 'Heart', emoji: '💖', coinCost: 25, sortOrder: 2 },
   { _id: 'teddy', name: 'Teddy', emoji: '🧸', coinCost: 50, sortOrder: 3 },
@@ -28,6 +29,63 @@ const DEFAULT_GIFTS = [
   { _id: 'tongue', name: 'Tongue', emoji: '👅', coinCost: 149, sortOrder: 10 },
   { _id: 'wet', name: 'Wet', emoji: '💦', coinCost: 199, sortOrder: 11 },
   { _id: 'naughty', name: 'Naughty', emoji: '😈', coinCost: 250, sortOrder: 12 },
+  // Hearts & love
+  { _id: 'red-heart', name: 'Red Heart', emoji: '❤️', coinCost: 15, sortOrder: 13 },
+  { _id: 'ribbon-heart', name: 'Ribbon Heart', emoji: '💝', coinCost: 20, sortOrder: 14 },
+  { _id: 'two-hearts', name: 'Two Hearts', emoji: '💕', coinCost: 35, sortOrder: 15 },
+  { _id: 'growing-heart', name: 'Growing Heart', emoji: '💗', coinCost: 40, sortOrder: 16 },
+  { _id: 'beating-heart', name: 'Beating Heart', emoji: '💓', coinCost: 45, sortOrder: 17 },
+  { _id: 'heart-arrow', name: 'Heart Arrow', emoji: '💘', coinCost: 55, sortOrder: 18 },
+  { _id: 'revolving-hearts', name: 'Revolving Hearts', emoji: '💞', coinCost: 60, sortOrder: 19 },
+  { _id: 'love-letter', name: 'Love Letter', emoji: '💌', coinCost: 75, sortOrder: 20 },
+  // Flowers & nature
+  { _id: 'tulip', name: 'Tulip', emoji: '🌷', coinCost: 20, sortOrder: 21 },
+  { _id: 'sunflower', name: 'Sunflower', emoji: '🌻', coinCost: 25, sortOrder: 22 },
+  { _id: 'hibiscus', name: 'Hibiscus', emoji: '🌺', coinCost: 35, sortOrder: 23 },
+  { _id: 'bouquet', name: 'Bouquet', emoji: '💐', coinCost: 80, sortOrder: 24 },
+  { _id: 'blossom', name: 'Blossom', emoji: '🌸', coinCost: 30, sortOrder: 25 },
+  { _id: 'lotus', name: 'Lotus', emoji: '🪷', coinCost: 65, sortOrder: 26 },
+  { _id: 'daisy', name: 'Daisy', emoji: '🌼', coinCost: 20, sortOrder: 27 },
+  { _id: 'clover', name: 'Clover', emoji: '🍀', coinCost: 15, sortOrder: 28 },
+  { _id: 'herb', name: 'Herb', emoji: '🌿', coinCost: 10, sortOrder: 29 },
+  // Cute gifts
+  { _id: 'bear', name: 'Bear', emoji: '🐻', coinCost: 40, sortOrder: 30 },
+  { _id: 'panda', name: 'Panda', emoji: '🐼', coinCost: 60, sortOrder: 31 },
+  { _id: 'bunny', name: 'Bunny', emoji: '🐰', coinCost: 45, sortOrder: 32 },
+  { _id: 'cat', name: 'Cat', emoji: '🐱', coinCost: 35, sortOrder: 33 },
+  { _id: 'puppy', name: 'Puppy', emoji: '🐶', coinCost: 35, sortOrder: 34 },
+  { _id: 'chick', name: 'Chick', emoji: '🐥', coinCost: 30, sortOrder: 35 },
+  { _id: 'hatching-chick', name: 'Hatching Chick', emoji: '🐣', coinCost: 35, sortOrder: 36 },
+  { _id: 'ribbon', name: 'Ribbon', emoji: '🎀', coinCost: 25, sortOrder: 37 },
+  { _id: 'magic-wand', name: 'Magic Wand', emoji: '🪄', coinCost: 70, sortOrder: 38 },
+  // Luxury & premium
+  { _id: 'trophy', name: 'Trophy', emoji: '🏆', coinCost: 150, sortOrder: 39 },
+  { _id: 'first-medal', name: 'First Medal', emoji: '🥇', coinCost: 120, sortOrder: 40 },
+  { _id: 'money-bag', name: 'Money Bag', emoji: '💰', coinCost: 180, sortOrder: 41 },
+  { _id: 'coin', name: 'Coin', emoji: '🪙', coinCost: 50, sortOrder: 42 },
+  { _id: 'sparkles', name: 'Sparkles', emoji: '✨', coinCost: 90, sortOrder: 43 },
+  { _id: 'glowing-star', name: 'Glowing Star', emoji: '🌟', coinCost: 110, sortOrder: 44 },
+  { _id: 'gift-box', name: 'Gift Box', emoji: '🎁', coinCost: 75, sortOrder: 45 },
+  // Fun & celebration
+  { _id: 'birthday-cake', name: 'Birthday Cake', emoji: '🎂', coinCost: 60, sortOrder: 46 },
+  { _id: 'chocolate', name: 'Chocolate', emoji: '🍫', coinCost: 35, sortOrder: 47 },
+  { _id: 'strawberry', name: 'Strawberry', emoji: '🍓', coinCost: 25, sortOrder: 48 },
+  { _id: 'cherries', name: 'Cherries', emoji: '🍒', coinCost: 30, sortOrder: 49 },
+  { _id: 'lollipop', name: 'Lollipop', emoji: '🍭', coinCost: 20, sortOrder: 50 },
+  { _id: 'candy', name: 'Candy', emoji: '🍬', coinCost: 15, sortOrder: 51 },
+  { _id: 'donut', name: 'Donut', emoji: '🍩', coinCost: 25, sortOrder: 52 },
+  { _id: 'cake-slice', name: 'Cake Slice', emoji: '🍰', coinCost: 40, sortOrder: 53 },
+  { _id: 'party-popper', name: 'Party Popper', emoji: '🎉', coinCost: 55, sortOrder: 54 },
+  { _id: 'confetti', name: 'Confetti', emoji: '🎊', coinCost: 65, sortOrder: 55 },
+  // Special romantic gifts
+  { _id: 'couple', name: 'Couple', emoji: '💑', coinCost: 80, sortOrder: 56 },
+  { _id: 'smiling-hearts', name: 'Smiling Hearts', emoji: '🥰', coinCost: 45, sortOrder: 57 },
+  { _id: 'heart-eyes', name: 'Heart Eyes', emoji: '😍', coinCost: 45, sortOrder: 58 },
+  { _id: 'kiss-face', name: 'Kiss Face', emoji: '😘', coinCost: 35, sortOrder: 59 },
+  { _id: 'kiss-couple', name: 'Kiss Couple', emoji: '💏', coinCost: 90, sortOrder: 60 },
+  { _id: 'butterfly', name: 'Butterfly', emoji: '🦋', coinCost: 30, sortOrder: 61 },
+  { _id: 'crescent-moon', name: 'Crescent Moon', emoji: '🌙', coinCost: 40, sortOrder: 62 },
+  { _id: 'star', name: 'Star', emoji: '⭐', coinCost: 20, sortOrder: 63 },
 ];
 
 const DEFAULT_PLANS = [

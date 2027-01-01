@@ -286,7 +286,7 @@ function AdminLogin({ onSuccess }: { onSuccess: (token: string) => void }) {
                 placeholder="Admin ID"
                 autoComplete="username"
                 autoFocus
-                className="mt-2 w-full px-3.5 py-3 rounded-xl bg-black/30 border border-white/12 text-sm text-white placeholder:text-white/30 focus:border-primary/60 focus:outline-none"
+                className="glass-input mt-2 w-full px-3.5 py-3 rounded-xl text-sm focus:outline-none"
               />
             </div>
 
@@ -304,7 +304,7 @@ function AdminLogin({ onSuccess }: { onSuccess: (token: string) => void }) {
                 onChange={(event) => setPassword(event.target.value)}
                 placeholder="Password"
                 autoComplete="current-password"
-                className="mt-2 w-full px-3.5 py-3 rounded-xl bg-black/30 border border-white/12 text-sm text-white placeholder:text-white/30 focus:border-primary/60 focus:outline-none"
+                className="glass-input mt-2 w-full px-3.5 py-3 rounded-xl text-sm focus:outline-none"
               />
             </div>
           </div>
@@ -485,7 +485,7 @@ function UsersPanel() {
             placeholder="Search name, username, email or user ID"
             aria-label="Search member accounts"
             autoComplete="off"
-            className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-black/30 border border-white/12 text-sm text-white placeholder:text-white/30 focus:border-primary/60 focus:outline-none"
+            className="glass-input w-full pl-9 pr-3 py-2.5 rounded-xl text-sm focus:outline-none"
           />
         </div>
         <button
@@ -632,7 +632,7 @@ function UsersPanel() {
                   </button>
                 </div>
 
-                <div className="rounded-xl border border-white/5 bg-black/20 px-3 py-2">
+                <div className="rounded-xl border border-white/5 bg-[var(--m-input-bg)] px-3 py-2">
                   <p className="text-[10px] uppercase tracking-[0.16em] text-white/35">Email</p>
                   <p className="mt-0.5 text-xs text-white/70 break-all">{user.email || '—'}</p>
                 </div>
@@ -787,7 +787,7 @@ function DeleteUserDialog({
           autoComplete="off"
           autoFocus
           disabled={busy}
-          className="mt-2 w-full px-3.5 py-3 rounded-xl bg-black/30 border border-white/12 text-sm font-mono text-white placeholder:text-white/25 focus:border-red-400/60 focus:outline-none disabled:opacity-60"
+          className="glass-input mt-2 w-full px-3.5 py-3 rounded-xl text-sm font-mono focus:outline-none disabled:opacity-60"
         />
 
         {error && (
@@ -923,7 +923,7 @@ function UpiConfigPanel() {
               onChange={(event) => setVpa(event.target.value)}
               placeholder="yourname@bank"
               autoComplete="off"
-              className="mt-2 w-full px-3.5 py-3 rounded-xl bg-black/30 border border-white/12 text-sm font-mono text-white placeholder:text-white/30 focus:border-primary/60 focus:outline-none"
+              className="glass-input mt-2 w-full px-3.5 py-3 rounded-xl text-sm font-mono focus:outline-none"
             />
           </div>
           <div>
@@ -936,7 +936,7 @@ function UpiConfigPanel() {
               onChange={(event) => setName(event.target.value)}
               placeholder="As shown in the UPI app"
               autoComplete="off"
-              className="mt-2 w-full px-3.5 py-3 rounded-xl bg-black/30 border border-white/12 text-sm text-white placeholder:text-white/30 focus:border-primary/60 focus:outline-none"
+              className="glass-input mt-2 w-full px-3.5 py-3 rounded-xl text-sm focus:outline-none"
             />
           </div>
 
@@ -1105,7 +1105,7 @@ function ReconcilePanel() {
         onChange={(event) => setCsv(event.target.value)}
         placeholder={'UTR,Amount\n415823679012,"₹499.00"\n415823679013,"₹199.00"'}
         rows={5}
-        className="mt-3 w-full px-3.5 py-3 rounded-xl bg-black/30 border border-white/12 text-xs font-mono text-white placeholder:text-white/30 focus:border-primary/60 focus:outline-none resize-y"
+        className="glass-input mt-3 w-full px-3.5 py-3 rounded-xl text-xs font-mono focus:outline-none resize-y"
       />
 
       {error && (
@@ -1422,7 +1422,7 @@ function OrdersPanel() {
                   )}
                 </div>
 
-                <div className="rounded-xl border border-white/5 bg-black/20 px-3 py-2">
+                <div className="rounded-xl border border-white/5 bg-[var(--m-input-bg)] px-3 py-2">
                   <p className="text-[10px] uppercase tracking-[0.16em] text-white/35">Customer</p>
                   <p className="mt-0.5 text-xs text-white/70 break-all">
                     {order.user_email || order.user_id}
@@ -1430,13 +1430,13 @@ function OrdersPanel() {
                 </div>
 
                 {order.proof_url && (
-                  <a href={order.proof_url} target="_blank" rel="noreferrer" className="block rounded-xl border border-white/10 bg-black/20 p-2 hover:border-primary/40 transition">
+                  <a href={order.proof_url} target="_blank" rel="noreferrer" className="block rounded-xl border border-white/10 bg-[var(--m-input-bg)] p-2 hover:border-primary/40 transition">
                     <span className="block text-[10px] uppercase tracking-[0.16em] text-white/35 mb-2">Payment screenshot</span>
                     <img src={order.proof_url} alt={`Payment proof for ${order.order_ref}`} className="max-h-64 w-full object-contain rounded-lg bg-black/30" />
                   </a>
                 )}
 
-                <div className="rounded-xl border border-white/5 bg-black/20 px-3 py-2">
+                <div className="rounded-xl border border-white/5 bg-[var(--m-input-bg)] px-3 py-2">
                   <p className="text-[10px] uppercase tracking-[0.16em] text-white/35">UTR</p>
                   {order.utr ? (
                     <p className="mt-0.5 font-mono text-xs text-white/75 break-all">{order.utr}</p>
@@ -1819,12 +1819,12 @@ function ModerationPanel() {
                       </p>
                     )}
                     {report.details && (
-                      <p className="mt-2 whitespace-pre-wrap break-words rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-xs leading-relaxed text-white/75">
+                      <p className="mt-2 whitespace-pre-wrap break-words rounded-xl border border-white/10 bg-[var(--m-input-bg)] px-3 py-2 text-xs leading-relaxed text-white/75">
                         {report.details}
                       </p>
                     )}
                     {report.content_snapshot && (
-                      <p className="mt-2 break-words rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-[11px] text-white/50">
+                      <p className="mt-2 break-words rounded-xl border border-white/10 bg-[var(--m-input-bg)] px-3 py-2 text-[11px] text-white/50">
                         Content snapshot: {report.content_snapshot}
                       </p>
                     )}

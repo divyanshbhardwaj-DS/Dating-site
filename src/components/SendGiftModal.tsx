@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Coins, Gift as GiftIcon, Loader2, X } from 'lucide-react';
+import { Check, Coins, Gift as GiftIcon, Loader2, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ApiClient, type Gift } from '../api/client';
 import { useAuth } from '../auth/useAuth';
@@ -188,20 +188,22 @@ export default function SendGiftModal({
                       setError(null);
                     }}
                     aria-pressed={isSelected}
-                    className={`m-gift-option relative flex flex-col items-center rounded-2xl border px-2 py-3 text-center ${
+                    title={`${gift.name} · ${formatCoins(gift.coin_cost)} coins`}
+                    aria-label={`${gift.name}, ${formatCoins(gift.coin_cost)} coins${canAfford ? '' : ', not enough coins'}`}
+                    className={`m-gift-option relative flex h-[70px] items-center justify-center rounded-2xl border p-2 text-center ${
                       isSelected
                         ? 'm-gift-option-selected border-[#852BEA] bg-[#F5EAFE]'
                         : 'border-[color:var(--m-card-border)] bg-[var(--m-card-bg)] hover:border-[#DCC6F5]'
                     }`}
                   >
-                    <span className="emoji text-[30px] leading-none" aria-hidden="true">{gift.emoji}</span>
-                    <span className="m-body mt-2 max-w-full truncate text-[12px] font-medium">{gift.name}</span>
-                    <span className={`mt-1 inline-flex items-center gap-1 text-[11px] font-semibold ${canAfford ? 'text-[#F5A623]' : 'text-[#E74764]'}`}>
-                      <Coins size={11} />
-                      {formatCoins(gift.coin_cost)}
-                    </span>
-                    {isSelected && !canAfford && (
-                      <span className="mt-1 text-[10px] font-medium text-[#E74764]">Not enough coins</span>
+                    <span className="emoji text-[34px] leading-none" aria-hidden="true">{gift.emoji}</span>
+                    {isSelected && (
+                      <span
+                        className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#852BEA] text-white"
+                        aria-hidden="true"
+                      >
+                        <Check size={10} strokeWidth={3.2} />
+                      </span>
                     )}
                   </button>
                 );
