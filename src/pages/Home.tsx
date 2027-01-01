@@ -436,7 +436,7 @@ export default function Home() {
                           </span>
                         )}
 
-                        <div className="absolute inset-x-0 bottom-0 p-4">
+                        <div className="on-brand absolute inset-x-0 bottom-0 p-4">
                           <div className="flex items-end justify-between gap-3">
                             <div className="min-w-0">
                               <h2 className="truncate text-[19px] font-bold leading-tight text-white">
