@@ -950,10 +950,16 @@ export const ApiClient = {
   },
 
   /** Send a chat message referencing media already uploaded+completed in Supabase Storage. */
-  sendUploadedMedia(conversationId: string, mediaId: string) {
+  sendUploadedMedia(conversationId: string, mediaId: string, content?: string) {
     return request<{ message: ChatMessage; conversation: unknown }>(
       `/chats/conversations/${conversationId}/messages`,
-      { method: 'POST', body: JSON.stringify({ mediaId }) }
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          mediaId,
+          ...(content && content.trim() ? { content: content.trim() } : {}),
+        }),
+      }
     );
   },
 

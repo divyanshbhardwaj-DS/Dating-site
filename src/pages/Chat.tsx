@@ -2,22 +2,22 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
-  Camera,
   Coins,
   Download,
   FileText,
-  Gift as GiftIcon,
-  Image as ImageIcon,
+  Headphones,
   Mic,
   MessagesSquare,
   Paperclip,
+  Pause,
   Phone,
+  Play,
   Search,
   Send,
+  Smile,
   Sparkles,
   Square,
   UserRound,
-  Video,
   X,
 } from 'lucide-react';
 import {
@@ -39,6 +39,8 @@ import { useAuth } from '../auth/useAuth';
 import { useCall } from '../call/useCall';
 import { formatCoins, formatTime, genderLabel } from '../lib/format';
 import CameraCapture from '../components/CameraCapture';
+import ChatAttachmentSheet from '../components/chat/ChatAttachmentSheet';
+import ChatEmojiPicker from '../components/chat/ChatEmojiPicker';
 import SafetyMenu, { ReportOnlyButton } from '../components/SafetyMenu';
 import SendGiftModal from '../components/SendGiftModal';
 import UserAvatar from '../components/UserAvatar';
@@ -51,6 +53,55 @@ const MEDIA_LIMITS = {
   document: 10 * 1024 * 1024,
 };
 const MAX_RECORDING_MS = 5 * 60 * 1000;
+
+type AttachmentKind = 'image' | 'video' | 'document' | 'audio';
+
+interface PendingAttachment {
+  id: string;
+  file: File;
+  kind: AttachmentKind;
+  url: string;
+  durationMs?: number;
+  conversationId: string;
+}
+
+interface PendingVoice {
+  id: string;
+  file: File;
+  url: string;
+  durationMs: number;
+  conversationId: string;
+}
+
+const ALLOWED_CHAT_MIME: Record<AttachmentKind | 'voice', string[]> = {
+  image: ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp', 'image/heic', 'image/heif', 'image/avif'],
+  video: ['video/mp4', 'video/webm', 'video/quicktime', 'video/ogg', 'video/x-matroska'],
+  audio: ['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/x-m4a', 'audio/mpeg', 'audio/wav', 'audio/x-wav', 'audio/aac'],
+  voice: ['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/x-m4a'],
+  document: [
+    'application/pdf',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/vnd.ms-excel',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'application/vnd.ms-powerpoint',
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    'text/plain',
+    'text/csv',
+    'application/zip',
+    'application/json',
+  ],
+};
+
+const DOCUMENT_ACCEPT =
+  '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.json,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,text/csv,application/zip,application/json';
+
+function makeLocalId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
 
 const MIME_BY_EXTENSION: Record<string, string> = {
   jpg: 'image/jpeg',
@@ -152,15 +203,25 @@ export default function Chat() {
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
   const [recording, setRecording] = useState(false);
   const [recordingMs, setRecordingMs] = useState(0);
+  const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
+  const [pendingAttachment, setPendingAttachment] = useState<PendingAttachment | null>(null);
+  const [pendingVoice, setPendingVoice] = useState<PendingVoice | null>(null);
+  const [voicePreviewPlaying, setVoicePreviewPlaying] = useState(false);
 
   const activeConversationRef = useRef<string | undefined>(conversationId);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const messageSeq = useRef(0);
+  const sendLockRef = useRef(false);
 
-  const attachMenuRef = useRef<HTMLDivElement | null>(null);
-  const imageInputRef = useRef<HTMLInputElement | null>(null);
-  const videoInputRef = useRef<HTMLInputElement | null>(null);
+  const composerAreaRef = useRef<HTMLDivElement | null>(null);
+  const textInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const draftSelectionRef = useRef({ start: 0, end: 0 });
+  const mediaInputRef = useRef<HTMLInputElement | null>(null);
   const docInputRef = useRef<HTMLInputElement | null>(null);
+  const audioInputRef = useRef<HTMLInputElement | null>(null);
+  const voicePreviewAudioRef = useRef<HTMLAudioElement | null>(null);
+  const pendingAttachmentRef = useRef<PendingAttachment | null>(null);
+  const pendingVoiceRef = useRef<PendingVoice | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const recordingStreamRef = useRef<MediaStream | null>(null);
   const recordedChunksRef = useRef<Blob[]>([]);
@@ -170,6 +231,7 @@ export default function Chat() {
   const discardRecordingRef = useRef(false);
   const recordingTimerRef = useRef<number | null>(null);
   const recordingTimeoutRef = useRef<number | null>(null);
+  const startingRecordingRef = useRef(false);
 
   useEffect(() => {
     activeConversationRef.current = conversationId;
@@ -261,16 +323,22 @@ export default function Chat() {
     };
   }, [appendMessage, refreshConversations]);
 
-  // Close attachment menu on outside click / Escape.
+  // Close composer popups on outside click or Escape. Clicks inside the popup
+  // or on its toggle stay open; clicking the message input dismisses it.
   useEffect(() => {
-    if (!attachMenuOpen) return;
+    if (!attachMenuOpen && !emojiPickerOpen) return;
     const onPointerDown = (event: MouseEvent) => {
-      if (attachMenuRef.current && !attachMenuRef.current.contains(event.target as Node)) {
-        setAttachMenuOpen(false);
-      }
+      const target = event.target as Element | null;
+      if (!target || typeof target.closest !== 'function') return;
+      if (target.closest('.wa-attach-sheet, .wa-emoji-picker, [data-composer-toggle]')) return;
+      setAttachMenuOpen(false);
+      setEmojiPickerOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setAttachMenuOpen(false);
+      if (event.key === 'Escape') {
+        setAttachMenuOpen(false);
+        setEmojiPickerOpen(false);
+      }
     };
     document.addEventListener('mousedown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
@@ -278,12 +346,21 @@ export default function Chat() {
       document.removeEventListener('mousedown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [attachMenuOpen]);
+  }, [attachMenuOpen, emojiPickerOpen]);
 
   useEffect(() => {
     setAttachMenuOpen(false);
+    setEmojiPickerOpen(false);
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length, conversationId]);
+
+  // Keep the message textarea sized to its content on desktop and mobile.
+  useEffect(() => {
+    const el = textInputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.max(40, Math.min(el.scrollHeight, 108))}px`;
+  }, [draft, conversationId, pendingVoice]);
 
   const activeConversation = useMemo(
     () => conversations.find((c) => c.id === conversationId) || null,
@@ -316,85 +393,176 @@ export default function Chat() {
     }
   }
 
-  const uploadMediaFile = useCallback(
-    async (file: File, kindLabel: string, durationMs?: number, targetConversationId?: string) => {
-      const convId = targetConversationId || conversationId;
-      if (!convId) return;
-      const category = categoryForFile(file, kindLabel, durationMs);
-      const limit = MEDIA_LIMITS[category];
-      if (file.size > limit) {
-        setError(
-          `${kindLabel === 'voice message' ? 'Voice messages' : category === 'image' ? 'Images' : category === 'video' ? 'Videos' : 'Files'} must be ${
-            Math.round(limit / (1024 * 1024))
-          } MB or smaller.`
-        );
-        return;
-      }
+  function replacePendingAttachment(next: PendingAttachment | null) {
+    const prev = pendingAttachmentRef.current;
+    if (prev && prev.url !== next?.url) {
+      URL.revokeObjectURL(prev.url);
+    }
+    pendingAttachmentRef.current = next;
+    setPendingAttachment(next);
+  }
 
-      setUploading(kindLabel);
-      setUploadProgress(0);
-      setError(null);
-      let uploadedMediaId: string | null = null;
-      try {
-        const fileName = file.name || `upload-${Date.now()}`;
-        // Direct-to-Supabase signed upload, then attach the completed media to
-        // a chat message by mediaId. The file never passes through Express.
-        const uploaded = await uploadFileDirect(
-          {
-            scope: 'chat',
-            chatId: convId,
-            category,
-            fileName,
-            contentType: mimeTypeForFile(file),
-            size: file.size,
-          },
-          file,
-          durationMs,
-          (percent) => setUploadProgress(percent)
-        );
-        uploadedMediaId = uploaded.media.id;
-        const res = await ApiClient.sendUploadedMedia(convId, uploaded.media.id);
-        uploadedMediaId = null;
-        if (convId === activeConversationRef.current) appendMessage(res.message);
-        void refreshConversations();
-      } catch (err: any) {
-        // If the object uploaded successfully but the message could not be
-        // created, remove the orphaned media record/object.
-        if (uploadedMediaId) {
-          void ApiClient.deleteMedia(uploadedMediaId).catch(() => {});
-        }
-        setError(err?.message || `Could not send ${kindLabel}.`);
-      } finally {
-        setUploading(null);
-        setUploadProgress(null);
+  function replacePendingVoice(next: PendingVoice | null) {
+    const prev = pendingVoiceRef.current;
+    if (prev && prev.url !== next?.url) {
+      const audio = voicePreviewAudioRef.current;
+      if (audio) {
+        audio.pause();
+        audio.currentTime = 0;
       }
-    },
-    [conversationId, appendMessage, refreshConversations]
-  );
+      URL.revokeObjectURL(prev.url);
+    }
+    if (!next || prev?.url !== next.url) {
+      setVoicePreviewPlaying(false);
+    }
+    pendingVoiceRef.current = next;
+    setPendingVoice(next);
+  }
+
+  function attachmentKindLabel(kind: AttachmentKind | 'voice'): string {
+    if (kind === 'image') return 'Images';
+    if (kind === 'video') return 'Videos';
+    if (kind === 'audio') return 'Audio files';
+    if (kind === 'voice') return 'Voice messages';
+    return 'Documents';
+  }
+
+  function stageAttachment(
+    file: File,
+    kind: AttachmentKind,
+    durationMs?: number,
+    targetConversationId?: string
+  ) {
+    const convId = targetConversationId || conversationId;
+    if (!convId || uploading || sending) return;
+
+    if (!file || file.size <= 0) {
+      setError('That file is empty. Choose another file.');
+      return;
+    }
+
+    const mime = mimeTypeForFile(file);
+    if (!ALLOWED_CHAT_MIME[kind].includes(mime)) {
+      if (kind === 'document') {
+        setError('Unsupported document type. Choose a PDF, Office file, TXT, CSV, ZIP, or JSON file.');
+      } else if (kind === 'audio') {
+        setError('Unsupported audio type. Choose an MP3, M4A, WAV, OGG, AAC, or WebM audio file.');
+      } else if (kind === 'video') {
+        setError('Unsupported video type. Choose an MP4, WebM, MOV, OGG, or MKV video.');
+      } else {
+        setError('Unsupported image type. Choose a JPEG, PNG, GIF, WebP, HEIC, or AVIF image.');
+      }
+      return;
+    }
+
+    const limit = MEDIA_LIMITS[kind];
+    if (file.size > limit) {
+      const limitMb = Math.round(limit / (1024 * 1024));
+      setError(`${attachmentKindLabel(kind)} must be ${limitMb} MB or smaller.`);
+      return;
+    }
+
+    replacePendingAttachment({
+      id: makeLocalId(),
+      file,
+      kind,
+      url: URL.createObjectURL(file),
+      durationMs: kind === 'video' ? durationMs : undefined,
+      conversationId: convId,
+    });
+    setAttachMenuOpen(false);
+    setEmojiPickerOpen(false);
+    setError(null);
+  }
 
   function handleFilePicked(
-    e: React.ChangeEvent<HTMLInputElement>,
-    kind: 'image' | 'video' | 'document'
+    event: React.ChangeEvent<HTMLInputElement>,
+    kind: 'media' | 'document' | 'audio'
   ) {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file || !conversationId || uploading) return;
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !conversationId || uploading || sending) return;
 
-    if (kind === 'image' && !file.type.startsWith('image/')) {
-      setError('Please choose an image file.');
+    const mime = mimeTypeForFile(file);
+    if (kind === 'media') {
+      if (mime.startsWith('image/')) stageAttachment(file, 'image');
+      else if (mime.startsWith('video/')) stageAttachment(file, 'video');
+      else setError('Please choose an image or video file.');
       return;
     }
-    if (kind === 'video' && !file.type.startsWith('video/')) {
-      setError('Please choose a video file.');
+    if (kind === 'document') {
+      stageAttachment(file, 'document');
       return;
     }
-    if (file.size > MEDIA_LIMITS[kind]) {
-      const limitMb = Math.round(MEDIA_LIMITS[kind] / (1024 * 1024));
-      const label = kind === 'image' ? 'Images' : kind === 'video' ? 'Videos' : 'Documents';
-      setError(`${label} must be ${limitMb} MB or smaller.`);
+    if (!mime.startsWith('audio/')) {
+      setError('Please choose an audio file.');
       return;
     }
-    void uploadMediaFile(file, kind === 'image' ? 'image' : kind === 'video' ? 'video' : 'file');
+    stageAttachment(file, 'audio');
+  }
+
+  async function uploadStagedMedia(input: {
+    file: File;
+    kind: AttachmentKind | 'voice';
+    durationMs?: number;
+    conversationId: string;
+    caption?: string;
+  }): Promise<boolean> {
+    const category: MediaCategory =
+      input.kind === 'voice' ? 'voice' : categoryForFile(input.file, input.kind, undefined);
+    const kindLabel =
+      input.kind === 'voice'
+        ? 'voice message'
+        : input.kind === 'image'
+          ? 'photo'
+          : input.kind === 'video'
+            ? 'video'
+            : input.kind === 'audio'
+              ? 'audio file'
+              : 'document';
+
+    setUploading(kindLabel);
+    setUploadProgress(0);
+    setError(null);
+    let uploadedMediaId: string | null = null;
+
+    try {
+      const uploaded = await uploadFileDirect(
+        {
+          scope: 'chat',
+          chatId: input.conversationId,
+          category,
+          fileName: input.file.name || `upload-${Date.now()}`,
+          contentType: mimeTypeForFile(input.file),
+          size: input.file.size,
+        },
+        input.file,
+        input.durationMs,
+        (percent) => setUploadProgress(percent)
+      );
+      uploadedMediaId = uploaded.media.id;
+      const content = input.caption?.trim();
+      const res = await ApiClient.sendUploadedMedia(
+        input.conversationId,
+        uploaded.media.id,
+        content ? content : undefined
+      );
+      uploadedMediaId = null;
+      if (input.conversationId === activeConversationRef.current) {
+        appendMessage(res.message);
+      }
+      void refreshConversations();
+      return true;
+    } catch (err: any) {
+      if (uploadedMediaId) {
+        void ApiClient.deleteMedia(uploadedMediaId).catch(() => {});
+      }
+      setError(err?.message || `Could not send ${kindLabel}.`);
+      return false;
+    } finally {
+      setUploading(null);
+      setUploadProgress(null);
+    }
   }
 
   function clearRecordingTimers() {
@@ -415,23 +583,31 @@ export default function Chat() {
 
   function finishRecording(discard: boolean) {
     const recorder = mediaRecorderRef.current;
-    if (!recorder) return;
+    if (!recorder || recorder.state === 'inactive') return;
     discardRecordingRef.current = discard;
-    if (recorder.state !== 'inactive') {
-      try {
-        recorder.stop();
-      } catch {
-        clearRecordingTimers();
-        cleanupRecordingStream();
-        mediaRecorderRef.current = null;
-        setRecording(false);
-        setRecordingMs(0);
-      }
+    try {
+      recorder.stop();
+    } catch {
+      clearRecordingTimers();
+      cleanupRecordingStream();
+      mediaRecorderRef.current = null;
+      setRecording(false);
+      setRecordingMs(0);
+      if (!discard) setError('Could not finish the voice recording. Please try again.');
     }
   }
 
   async function startRecording() {
-    if (!conversationId || uploading || recording) return;
+    if (
+      !conversationId ||
+      uploading ||
+      sending ||
+      recording ||
+      startingRecordingRef.current ||
+      pendingVoiceRef.current
+    ) {
+      return;
+    }
     if (
       typeof navigator === 'undefined' ||
       !navigator.mediaDevices?.getUserMedia ||
@@ -440,9 +616,18 @@ export default function Chat() {
       setError('Voice recording is not supported in this browser.');
       return;
     }
+
+    startingRecordingRef.current = true;
     setError(null);
+    setAttachMenuOpen(false);
+    setEmojiPickerOpen(false);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (activeConversationRef.current !== conversationId) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+
       const preferred = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];
       const mimeType = preferred.find((m) => {
         try {
@@ -464,11 +649,21 @@ export default function Chat() {
       recorder.ondataavailable = (event) => {
         if (event.data && event.data.size > 0) recordedChunksRef.current.push(event.data);
       };
+      recorder.onerror = () => {
+        discardRecordingRef.current = true;
+        clearRecordingTimers();
+        cleanupRecordingStream();
+        mediaRecorderRef.current = null;
+        setRecording(false);
+        setRecordingMs(0);
+        setError('Voice recording failed. Please try again.');
+      };
       recorder.onstop = () => {
         const chunks = recordedChunksRef.current;
         recordedChunksRef.current = [];
-        const mime = recordingMimeRef.current || 'audio/webm';
-        const duration = Date.now() - recordingStartedRef.current;
+        const rawMime = recordingMimeRef.current || 'audio/webm';
+        const mime = rawMime.split(';')[0].trim().toLowerCase();
+        const duration = Math.max(0, Date.now() - recordingStartedRef.current);
         const targetConversation = recordingConversationRef.current;
         const discard = discardRecordingRef.current;
 
@@ -479,19 +674,35 @@ export default function Chat() {
         setRecordingMs(0);
 
         if (discard) return;
-        const blob = new Blob(chunks, { type: mime });
+        if (!targetConversation || activeConversationRef.current !== targetConversation) return;
+
+        const blob = new Blob(chunks, { type: rawMime });
         if (blob.size === 0) {
           setError('Recording was too short. Please try again.');
           return;
         }
+        if (blob.size > MEDIA_LIMITS.voice) {
+          setError('Voice message must be 10 MB or smaller.');
+          return;
+        }
+        if (!ALLOWED_CHAT_MIME.voice.includes(mime)) {
+          setError('This browser produced an unsupported recording format. Try another browser.');
+          return;
+        }
+
         const ext = mime.includes('mp4') ? 'm4a' : mime.includes('ogg') ? 'ogg' : 'webm';
-        const file = new File([blob], `voice-${Date.now()}.${ext}`, {
-          type: mime.split(';')[0],
+        const file = new File([blob], `voice-${Date.now()}.${ext}`, { type: mime });
+        replacePendingVoice({
+          id: makeLocalId(),
+          file,
+          url: URL.createObjectURL(blob),
+          durationMs: duration,
+          conversationId: targetConversation,
         });
-        void uploadMediaFile(file, 'voice message', duration, targetConversation);
+        setError(null);
       };
 
-      recorder.start();
+      recorder.start(250);
       setRecording(true);
       setRecordingMs(0);
       recordingTimerRef.current = window.setInterval(
@@ -506,8 +717,29 @@ export default function Chat() {
           ? 'Microphone permission was denied. Allow microphone access to record voice messages.'
           : 'Could not start recording.'
       );
+    } finally {
+      startingRecordingRef.current = false;
     }
   }
+
+  // Discard staged media and stop an in-progress recording when switching chats.
+  useEffect(() => {
+    if (
+      pendingAttachmentRef.current &&
+      pendingAttachmentRef.current.conversationId !== conversationId
+    ) {
+      replacePendingAttachment(null);
+    }
+    if (pendingVoiceRef.current && pendingVoiceRef.current.conversationId !== conversationId) {
+      replacePendingVoice(null);
+    }
+    if (mediaRecorderRef.current && recordingConversationRef.current !== conversationId) {
+      finishRecording(true);
+    }
+    setAttachMenuOpen(false);
+    setEmojiPickerOpen(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversationId]);
 
   useEffect(() => {
     return () => {
@@ -522,27 +754,149 @@ export default function Chat() {
         }
       }
       recordingStreamRef.current?.getTracks().forEach((track) => track.stop());
+      if (pendingAttachmentRef.current) {
+        URL.revokeObjectURL(pendingAttachmentRef.current.url);
+      }
+      if (pendingVoiceRef.current) {
+        URL.revokeObjectURL(pendingVoiceRef.current.url);
+      }
     };
   }, []);
 
-  async function handleSendText(e: React.FormEvent) {
-    e.preventDefault();
-    if (!conversationId || sending) return;
-    const content = draft.trim();
-    if (!content) return;
+  function clearDraftAfterSend() {
+    setDraft('');
+    draftSelectionRef.current = { start: 0, end: 0 };
+  }
 
+  async function handleSendCurrent(event?: React.FormEvent) {
+    event?.preventDefault();
+    if (!conversationId || sending || uploading || sendLockRef.current) return;
+
+    const activeConvId = conversationId;
+    const voice =
+      pendingVoiceRef.current && pendingVoiceRef.current.conversationId === activeConvId
+        ? pendingVoiceRef.current
+        : null;
+    const attachment =
+      pendingAttachmentRef.current && pendingAttachmentRef.current.conversationId === activeConvId
+        ? pendingAttachmentRef.current
+        : null;
+    const content = draft.trim();
+
+    if (!voice && !attachment && !content) return;
+
+    sendLockRef.current = true;
     setSending(true);
     setError(null);
-    setDraft('');
+
     try {
-      const res = await ApiClient.sendMessage(conversationId, content);
-      appendMessage(res.message);
+      if (voice) {
+        const ok = await uploadStagedMedia({
+          file: voice.file,
+          kind: 'voice',
+          durationMs: voice.durationMs,
+          conversationId: activeConvId,
+        });
+        if (ok) {
+          replacePendingVoice(null);
+          if (activeConversationRef.current === activeConvId) clearDraftAfterSend();
+        }
+        return;
+      }
+
+      if (attachment) {
+        const caption = content;
+        const ok = await uploadStagedMedia({
+          file: attachment.file,
+          kind: attachment.kind,
+          durationMs: attachment.durationMs,
+          conversationId: activeConvId,
+          caption: caption || undefined,
+        });
+        if (ok) {
+          replacePendingAttachment(null);
+          if (activeConversationRef.current === activeConvId) clearDraftAfterSend();
+        }
+        return;
+      }
+
+      const res = await ApiClient.sendMessage(activeConvId, content);
+      if (activeConversationRef.current === activeConvId) {
+        appendMessage(res.message);
+        clearDraftAfterSend();
+      }
       void refreshConversations();
     } catch (err: any) {
-      setDraft(content);
       setError(err?.message || 'Message could not be sent.');
     } finally {
       setSending(false);
+      sendLockRef.current = false;
+    }
+  }
+
+  function handleDraftChange(event: React.ChangeEvent<HTMLTextAreaElement>) {
+    setDraft(event.target.value);
+    draftSelectionRef.current = {
+      start: event.target.selectionStart,
+      end: event.target.selectionEnd,
+    };
+  }
+
+  function syncDraftSelection(
+    event:
+      | React.SyntheticEvent<HTMLTextAreaElement>
+      | React.MouseEvent<HTMLTextAreaElement>
+      | React.KeyboardEvent<HTMLTextAreaElement>
+  ) {
+    const target = event.currentTarget;
+    draftSelectionRef.current = {
+      start: target.selectionStart,
+      end: target.selectionEnd,
+    };
+  }
+
+  function handleDraftKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      if (event.nativeEvent.isComposing) return;
+      event.preventDefault();
+      void handleSendCurrent();
+    }
+  }
+
+  function insertEmoji(emoji: string) {
+    const current = draft;
+    const start = Math.max(0, Math.min(draftSelectionRef.current.start, current.length));
+    const end = Math.max(start, Math.min(draftSelectionRef.current.end, current.length));
+    const next = `${current.slice(0, start)}${emoji}${current.slice(end)}`;
+    if (next.length > 2000) {
+      setError('Messages can be up to 2000 characters.');
+      return;
+    }
+    const caret = start + emoji.length;
+    setDraft(next);
+    draftSelectionRef.current = { start: caret, end: caret };
+    setEmojiPickerOpen(false);
+    setError(null);
+    window.requestAnimationFrame(() => {
+      const el = textInputRef.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(caret, caret);
+    });
+  }
+
+  function handleSendAttachment(file: File, durationMs?: number, targetConversationId?: string) {
+    const isVideo = mimeTypeForFile(file).startsWith('video/');
+    stageAttachment(file, isVideo ? 'video' : 'image', durationMs, targetConversationId);
+  }
+
+  function toggleVoicePreview() {
+    const audio = voicePreviewAudioRef.current;
+    if (!audio) return;
+    if (audio.paused) {
+      void audio.play().catch(() => setError('Could not play the voice preview.'));
+    } else {
+      audio.pause();
     }
   }
 
@@ -879,225 +1233,318 @@ export default function Chat() {
                 </div>
 
                 {/* Error / upload status / composer */}
-                {error && (
-                  <div className="mx-4 mb-2 px-3 py-2 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-200 flex items-center justify-between gap-3">
-                    <span>{error}</span>
-                    {error.toLowerCase().includes('enough coins') && (
-                      <Link to="/wallet" className="underline shrink-0">
-                        Top up
-                      </Link>
-                    )}
-                  </div>
-                )}
-                {uploading && (
-                  <div className="mx-4 mb-2 px-3 py-2 rounded-xl bg-primary/10 border border-primary/25 text-xs text-white/75 flex items-center gap-2">
-                    <span className="w-3.5 h-3.5 rounded-full border-2 border-white/20 border-t-primary animate-spin shrink-0" />
-                    <span className="flex-1">
-                      Sending {uploading}
-                      {uploadProgress !== null ? ` · ${uploadProgress}%` : '...'}
-                    </span>
-                    {uploadProgress !== null && (
-                      <span className="w-20 h-1.5 rounded-full bg-white/10 overflow-hidden shrink-0">
-                        <span
-                          className="block h-full bg-gradient-to-r from-primary to-accent transition-all"
-                          style={{ width: `${uploadProgress}%` }}
-                        />
-                      </span>
-                    )}
-                  </div>
-                )}
+                <div ref={composerAreaRef} className="wa-chat-bottom relative shrink-0">
+                  {emojiPickerOpen && !recording && !pendingVoice && (
+                    <ChatEmojiPicker onSelect={insertEmoji} onClose={() => setEmojiPickerOpen(false)} />
+                  )}
 
-                <input
-                  ref={imageInputRef}
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => handleFilePicked(e, 'image')}
-                />
-                <input
-                  ref={videoInputRef}
-                  type="file"
-                  accept="video/*"
-                  className="hidden"
-                  onChange={(e) => handleFilePicked(e, 'video')}
-                />
-                <input
-                  ref={docInputRef}
-                  type="file"
-                  accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.json,application/pdf,text/plain,text/csv,application/zip,application/json"
-                  className="hidden"
-                  onChange={(e) => handleFilePicked(e, 'document')}
-                />
+                  {attachMenuOpen && !recording && !pendingVoice && (
+                    <ChatAttachmentSheet
+                      onClose={() => setAttachMenuOpen(false)}
+                      onCamera={() => setCameraOpen(true)}
+                      onMedia={() => mediaInputRef.current?.click()}
+                      onDocument={() => docInputRef.current?.click()}
+                      onAudio={() => audioInputRef.current?.click()}
+                      onGift={() => {
+                        setAttachMenuOpen(false);
+                        setGiftPickerOpen(true);
+                      }}
+                      disabled={!activeConversation || !!uploading || sending}
+                    />
+                  )}
 
-                <form onSubmit={handleSendText} className="p-2.5 sm:p-3 border-t border-[color:var(--m-card-border)] bg-[var(--m-card-bg)] flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2 shrink-0">
-                  {recording ? (
-                    <>
-                      <div className="flex-1 min-w-0 flex items-center gap-3 px-4 py-2.5 rounded-2xl border border-red-500/30 bg-red-500/10">
-                        <span className="w-2.5 h-2.5 rounded-full bg-red-400 animate-pulse shrink-0" />
-                        <span className="text-sm truncate tabular-nums">
-                          Recording {formatDuration(recordingMs)}
-                        </span>
-                        <span className="text-xs text-white/40 hidden sm:inline">
-                          {recordingMs >= MAX_RECORDING_MS - 1000 ? 'finishing...' : 'max 5:00'}
-                        </span>
+                  <div className="px-2.5 sm:px-3 pt-2">
+                    {error && (
+                      <div className="wa-status-error mb-2 px-3 py-2 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-200 flex items-center justify-between gap-3">
+                        <span>{error}</span>
+                        {error.toLowerCase().includes('enough coins') && (
+                          <Link to="/wallet" className="underline shrink-0">
+                            Top up
+                          </Link>
+                        )}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => finishRecording(false)}
-                        className="p-3 rounded-2xl bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 transition shrink-0"
-                        title="Stop and send voice message"
-                      >
-                        <Square size={16} fill="currentColor" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => finishRecording(true)}
-                        className="p-3 rounded-2xl border border-white/10 bg-white/[0.03] text-white/60 hover:text-white hover:border-white/25 transition shrink-0"
-                        title="Cancel recording"
-                      >
-                        <X size={18} />
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setGiftPickerOpen((v) => !v);
-                          setAttachMenuOpen(false);
-                        }}
-                        disabled={!activeConversation}
-                        className={`m-icon-btn !h-10 !w-10 disabled:opacity-40 ${
-                          giftPickerOpen ? '!border-[#852BEA] !bg-[#EAD8FB]' : ''
-                        }`}
-                        title="Send emoji gift"
-                        aria-label="Send emoji gift"
-                      >
-                        <GiftIcon size={18} />
-                      </button>
-                      <div className="relative shrink-0" ref={attachMenuRef}>
+                    )}
+                    {uploading && (
+                      <div className="wa-status-upload mb-2 px-3 py-2 rounded-xl bg-primary/10 border border-primary/25 text-xs text-white/75 flex items-center gap-2">
+                        <span className="w-3.5 h-3.5 rounded-full border-2 border-white/20 border-t-primary animate-spin shrink-0" />
+                        <span className="flex-1">
+                          Sending {uploading}
+                          {uploadProgress !== null ? ` · ${uploadProgress}%` : '...'}
+                        </span>
+                        {uploadProgress !== null && (
+                          <span className="w-20 h-1.5 rounded-full bg-white/10 overflow-hidden shrink-0">
+                            <span
+                              className="block h-full bg-gradient-to-r from-primary to-accent transition-all"
+                              style={{ width: `${uploadProgress}%` }}
+                            />
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {recording ? (
+                      <div className="wa-recording-bar" aria-live="polite">
                         <button
                           type="button"
-                          onClick={() => {
-                            setAttachMenuOpen((v) => !v);
-                            setGiftPickerOpen(false);
-                          }}
-                          disabled={!activeConversation || !!uploading}
-                          className={`m-icon-btn !h-10 !w-10 disabled:opacity-40 ${
-                            attachMenuOpen ? '!border-[#852BEA] !bg-[#EAD8FB]' : ''
-                          }`}
-                          title="Attach camera, image, video or file"
-                          aria-label="Attach media"
-                          aria-haspopup="menu"
-                          aria-expanded={attachMenuOpen}
+                          onClick={() => finishRecording(true)}
+                          className="wa-recording-cancel"
+                          title="Cancel recording"
+                          aria-label="Cancel recording"
                         >
-                          <Paperclip size={18} />
+                          <X size={18} />
+                          <span>Cancel</span>
                         </button>
-                        {attachMenuOpen && (
-                          <div
-                            role="menu"
-                            aria-label="Attach media"
-                            className="app-popover absolute bottom-full left-0 z-30 mb-2 w-56 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-white/10 bg-surface-dark p-1.5 shadow-2xl"
-                          >
+                        <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
+                          <span className="wa-recording-dot" aria-hidden="true" />
+                          <span className="wa-recording-text truncate tabular-nums">
+                            Recording {formatDuration(recordingMs)}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => finishRecording(false)}
+                          className="wa-recording-stop"
+                          title="Stop recording"
+                          aria-label="Stop recording"
+                        >
+                          <Square size={15} fill="currentColor" />
+                          <span>Stop</span>
+                        </button>
+                      </div>
+                    ) : pendingVoice ? (
+                      <div className="wa-voice-preview" aria-label="Voice message preview">
+                        <audio
+                          ref={voicePreviewAudioRef}
+                          src={pendingVoice.url}
+                          preload="metadata"
+                          onPlay={() => setVoicePreviewPlaying(true)}
+                          onPause={() => setVoicePreviewPlaying(false)}
+                          onEnded={() => setVoicePreviewPlaying(false)}
+                          className="hidden"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => replacePendingVoice(null)}
+                          className="wa-preview-cancel"
+                          title="Discard voice message"
+                          aria-label="Discard voice message"
+                          disabled={sending || !!uploading}
+                        >
+                          <X size={18} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={toggleVoicePreview}
+                          className="wa-preview-play"
+                          title={voicePreviewPlaying ? 'Pause voice message' : 'Play voice message'}
+                          aria-label={voicePreviewPlaying ? 'Pause voice message' : 'Play voice message'}
+                        >
+                          {voicePreviewPlaying ? <Pause size={19} /> : <Play size={19} />}
+                        </button>
+                        <div className="min-w-0 flex-1">
+                          <p className="wa-preview-title truncate">Voice message</p>
+                          <p className="wa-preview-meta tabular-nums">
+                            {formatDuration(pendingVoice.durationMs)}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void handleSendCurrent()}
+                          disabled={sending || !!uploading || !activeConversation}
+                          className="wa-preview-send"
+                          title="Send voice message"
+                          aria-label="Send voice message"
+                        >
+                          <Send size={18} />
+                          <span>Send</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        {pendingAttachment && (
+                          <div className="wa-attachment-preview" aria-label="Attachment preview">
+                            <div className="wa-attachment-thumb">
+                              {pendingAttachment.kind === 'image' ? (
+                                <img
+                                  src={pendingAttachment.url}
+                                  alt={pendingAttachment.file.name || 'Selected image'}
+                                />
+                              ) : pendingAttachment.kind === 'video' ? (
+                                <video
+                                  src={pendingAttachment.url}
+                                  muted
+                                  playsInline
+                                  preload="metadata"
+                                  aria-label={pendingAttachment.file.name || 'Selected video'}
+                                />
+                              ) : pendingAttachment.kind === 'audio' ? (
+                                <Headphones size={22} />
+                              ) : (
+                                <FileText size={22} />
+                              )}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="wa-preview-title truncate">
+                                {pendingAttachment.file.name || 'Attachment'}
+                              </p>
+                              <p className="wa-preview-meta truncate">
+                                {[formatFileSize(pendingAttachment.file.size), mimeTypeForFile(pendingAttachment.file)]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </p>
+                              {pendingAttachment.kind === 'audio' && (
+                                <audio
+                                  src={pendingAttachment.url}
+                                  controls
+                                  preload="metadata"
+                                  className="mt-1 h-8 max-w-full"
+                                />
+                              )}
+                            </div>
                             <button
                               type="button"
-                              role="menuitem"
-                              onClick={() => {
-                                setAttachMenuOpen(false);
-                                setCameraOpen(true);
-                              }}
-                              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/75 transition hover:bg-white/[0.06] hover:text-white"
+                              onClick={() => replacePendingAttachment(null)}
+                              className="wa-preview-cancel"
+                              title="Remove attachment"
+                              aria-label="Remove attachment"
+                              disabled={sending || !!uploading}
                             >
-                              <Camera size={16} className="text-primary shrink-0" />
-                              <span className="min-w-0">
-                                <span className="block">Camera</span>
-                                <span className="block text-[11px] text-white/40">
-                                  Take photo or video
-                                </span>
-                              </span>
+                              <X size={18} />
                             </button>
                             <button
                               type="button"
-                              role="menuitem"
-                              onClick={() => {
-                                setAttachMenuOpen(false);
-                                imageInputRef.current?.click();
-                              }}
-                              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/75 transition hover:bg-white/[0.06] hover:text-white"
+                              onClick={() => void handleSendCurrent()}
+                              disabled={sending || !!uploading || !activeConversation}
+                              className="wa-preview-send"
+                              title="Send attachment"
+                              aria-label="Send attachment"
                             >
-                              <ImageIcon size={16} className="text-primary shrink-0" />
-                              <span className="min-w-0">
-                                <span className="block">Image</span>
-                                <span className="block text-[11px] text-white/40">Up to 10 MB</span>
-                              </span>
-                            </button>
-                            <button
-                              type="button"
-                              role="menuitem"
-                              onClick={() => {
-                                setAttachMenuOpen(false);
-                                videoInputRef.current?.click();
-                              }}
-                              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/75 transition hover:bg-white/[0.06] hover:text-white"
-                            >
-                              <Video size={16} className="text-primary shrink-0" />
-                              <span className="min-w-0">
-                                <span className="block">Video</span>
-                                <span className="block text-[11px] text-white/40">Up to 50 MB</span>
-                              </span>
-                            </button>
-                            <button
-                              type="button"
-                              role="menuitem"
-                              onClick={() => {
-                                setAttachMenuOpen(false);
-                                docInputRef.current?.click();
-                              }}
-                              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/75 transition hover:bg-white/[0.06] hover:text-white"
-                            >
-                              <FileText size={16} className="text-primary shrink-0" />
-                              <span className="min-w-0">
-                                <span className="block">File</span>
-                                <span className="block text-[11px] text-white/40">Up to 10 MB</span>
-                              </span>
+                              <Send size={18} />
+                              <span className="hidden sm:inline">Send</span>
                             </button>
                           </div>
                         )}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => void startRecording()}
-                        disabled={!activeConversation || !!uploading}
-                        className="p-2.5 sm:p-3 rounded-2xl border border-white/10 bg-white/[0.03] text-white/60 hover:text-white hover:border-white/25 transition shrink-0 disabled:opacity-40"
-                        title="Record voice message"
-                      >
-                        <Mic size={18} />
-                      </button>
-                      <input
-                        value={draft}
-                        onChange={(e) => setDraft(e.target.value)}
-                        placeholder="Type a message..."
-                        maxLength={2000}
-                        className="m-input order-2 sm:order-none basis-[160px] min-w-0 flex-1"
-                      />
-                      <button
-                        type="submit"
-                        disabled={!draft.trim() || sending || !activeConversation}
-                        className="p-3 order-3 sm:order-none rounded-2xl bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 disabled:opacity-40 transition shrink-0"
-                        title="Send message"
-                      >
-                        <Send size={18} />
-                      </button>
-                    </>
-                  )}
-                </form>
+
+                        <form onSubmit={handleSendCurrent} className="flex items-end gap-2">
+                          <div className="wa-composer">
+                            <button
+                              type="button"
+                              data-composer-toggle="attach"
+                              onClick={() => {
+                                setAttachMenuOpen((v) => !v);
+                                setEmojiPickerOpen(false);
+                                setGiftPickerOpen(false);
+                              }}
+                              disabled={!activeConversation || !!uploading || sending}
+                              className="wa-icon-btn"
+                              title="Attach photo, video, document or audio"
+                              aria-label="Attach photo, video, document or audio"
+                              aria-haspopup="dialog"
+                              aria-expanded={attachMenuOpen}
+                            >
+                              <Paperclip size={20} />
+                            </button>
+                            <textarea
+                              ref={textInputRef}
+                              value={draft}
+                              onChange={handleDraftChange}
+                              onKeyDown={handleDraftKeyDown}
+                              onClick={syncDraftSelection}
+                              onKeyUp={syncDraftSelection}
+                              onSelect={syncDraftSelection}
+                              onBlur={syncDraftSelection}
+                              rows={1}
+                              placeholder="Type a message..."
+                              maxLength={2000}
+                              aria-label="Message"
+                              className="wa-message-input"
+                            />
+                            <button
+                              type="button"
+                              data-composer-toggle="emoji"
+                              onClick={() => {
+                                setEmojiPickerOpen((v) => !v);
+                                setAttachMenuOpen(false);
+                                setGiftPickerOpen(false);
+                              }}
+                              disabled={!activeConversation}
+                              className="wa-icon-btn"
+                              title="Insert emoji"
+                              aria-label="Insert emoji"
+                              aria-haspopup="dialog"
+                              aria-expanded={emojiPickerOpen}
+                            >
+                              <Smile size={20} />
+                            </button>
+                          </div>
+
+                          {draft.trim().length > 0 ? (
+                            <button
+                              type="submit"
+                              disabled={sending || !!uploading || !activeConversation}
+                              className="wa-round-btn wa-send-btn"
+                              title="Send message"
+                              aria-label="Send message"
+                            >
+                              <Send size={20} />
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => void startRecording()}
+                              disabled={
+                                !activeConversation ||
+                                !!uploading ||
+                                sending ||
+                                recording ||
+                                !!pendingVoice
+                              }
+                              className="wa-round-btn wa-mic-btn"
+                              title="Record voice message"
+                              aria-label="Record voice message"
+                            >
+                              <Mic size={20} />
+                            </button>
+                          )}
+                        </form>
+                      </>
+                    )}
+                  </div>
+
+                  <input
+                    ref={mediaInputRef}
+                    type="file"
+                    accept="image/*,video/*"
+                    className="hidden"
+                    aria-hidden="true"
+                    tabIndex={-1}
+                    onChange={(e) => handleFilePicked(e, 'media')}
+                  />
+                  <input
+                    ref={docInputRef}
+                    type="file"
+                    accept={DOCUMENT_ACCEPT}
+                    className="hidden"
+                    aria-hidden="true"
+                    tabIndex={-1}
+                    onChange={(e) => handleFilePicked(e, 'document')}
+                  />
+                  <input
+                    ref={audioInputRef}
+                    type="file"
+                    accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac,.webm"
+                    className="hidden"
+                    aria-hidden="true"
+                    tabIndex={-1}
+                    onChange={(e) => handleFilePicked(e, 'audio')}
+                  />
+                </div>
 
                 {cameraOpen && conversationId && (
                   <CameraCapture
                     onClose={() => setCameraOpen(false)}
                     onSend={(file, durationMs) => {
-                      const isVideo = file.type.startsWith('video/');
-                      void uploadMediaFile(file, isVideo ? 'video' : 'image', durationMs, conversationId);
+                      handleSendAttachment(file, durationMs, conversationId);
                     }}
                   />
                 )}
@@ -1157,6 +1604,7 @@ function MessageBubble({
   sender?: PublicUser;
 }) {
   const isGift = message.type === 'gift';
+  const caption = typeof message.content === 'string' ? message.content.trim() : '';
   return (
     <div className={`flex items-end gap-2 ${isOwn ? 'justify-end' : 'justify-start'}`}>
       {!isOwn && sender && (
@@ -1196,28 +1644,38 @@ function MessageBubble({
             </div>
           </div>
         ) : message.type === 'image' && message.media_url ? (
-          <a
-            href={resolveMediaUrl(message.media_url)}
-            target="_blank"
-            rel="noreferrer"
-            title="Open image"
-            className="block"
-          >
-            <img
-              src={resolveMediaUrl(message.media_url)}
-              alt={message.file_name || 'Shared image'}
-              loading="lazy"
-              className="rounded-xl max-h-72 max-w-full object-contain bg-black/20"
-            />
-          </a>
+          <div className="min-w-0">
+            <a
+              href={resolveMediaUrl(message.media_url)}
+              target="_blank"
+              rel="noreferrer"
+              title="Open image"
+              className="block"
+            >
+              <img
+                src={resolveMediaUrl(message.media_url)}
+                alt={message.file_name || 'Shared image'}
+                loading="lazy"
+                className="rounded-xl max-h-72 max-w-full object-contain bg-black/20"
+              />
+            </a>
+            {caption && (
+              <p className="mt-1.5 text-sm whitespace-pre-wrap break-words">{caption}</p>
+            )}
+          </div>
         ) : message.type === 'video' && message.media_url ? (
-          <video
-            src={resolveMediaUrl(message.media_url)}
-            controls
-            playsInline
-            preload="metadata"
-            className="rounded-xl max-h-72 max-w-full bg-[#000000]"
-          />
+          <div className="min-w-0">
+            <video
+              src={resolveMediaUrl(message.media_url)}
+              controls
+              playsInline
+              preload="metadata"
+              className="rounded-xl max-h-72 max-w-full bg-[#000000]"
+            />
+            {caption && (
+              <p className="mt-1.5 text-sm whitespace-pre-wrap break-words">{caption}</p>
+            )}
+          </div>
         ) : message.type === 'voice' || message.type === 'audio' ? (
           message.media_url ? (
             <div className="flex flex-col gap-1 min-w-0 max-w-full">
@@ -1240,6 +1698,9 @@ function MessageBubble({
                   {message.type === 'voice' ? 'Voice message' : 'Audio'}
                 </span>
               )}
+              {caption && (
+                <p className="mt-0.5 text-sm whitespace-pre-wrap break-words">{caption}</p>
+              )}
             </div>
           ) : (
             <div className="flex items-center gap-2 text-xs text-white/50">
@@ -1249,25 +1710,30 @@ function MessageBubble({
           )
         ) : message.type === 'file' ? (
           message.media_url ? (
-            <a
-              href={resolveMediaUrl(message.media_url)}
-              target="_blank"
-              rel="noreferrer"
-              download={message.file_name || undefined}
-              className="flex items-center gap-2.5 sm:gap-3 min-w-0 max-w-full sm:min-w-[200px] rounded-xl border border-white/10 bg-black/20 px-3 py-2.5 hover:border-primary/40 hover:bg-black/30 transition"
-              title="Download file"
-            >
-              <FileText size={22} className="text-primary shrink-0" />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium truncate">{message.file_name || 'File'}</p>
-                <p className="text-[11px] text-white/45 truncate">
-                  {[formatFileSize(message.media_size), message.mime_type]
-                    .filter(Boolean)
-                    .join(' · ') || 'Attachment'}
-                </p>
-              </div>
-              <Download size={16} className="text-white/50 shrink-0" />
-            </a>
+            <div className="min-w-0">
+              <a
+                href={resolveMediaUrl(message.media_url)}
+                target="_blank"
+                rel="noreferrer"
+                download={message.file_name || undefined}
+                className="flex items-center gap-2.5 sm:gap-3 min-w-0 max-w-full sm:min-w-[200px] rounded-xl border border-white/10 bg-black/20 px-3 py-2.5 hover:border-primary/40 hover:bg-black/30 transition"
+                title="Download file"
+              >
+                <FileText size={22} className="text-primary shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium truncate">{message.file_name || 'File'}</p>
+                  <p className="text-[11px] text-white/45 truncate">
+                    {[formatFileSize(message.media_size), message.mime_type]
+                      .filter(Boolean)
+                      .join(' · ') || 'Attachment'}
+                  </p>
+                </div>
+                <Download size={16} className="text-white/50 shrink-0" />
+              </a>
+              {caption && (
+                <p className="mt-1.5 text-sm whitespace-pre-wrap break-words">{caption}</p>
+              )}
+            </div>
           ) : (
             <div className="flex items-center gap-2 text-xs text-white/50">
               <FileText size={16} />

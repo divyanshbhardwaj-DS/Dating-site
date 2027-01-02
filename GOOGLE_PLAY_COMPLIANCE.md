@@ -97,7 +97,9 @@ Verified PASS in browser:
 
 - Landing/login and real login/logout flow.
 - Discover seeded deck, header, notifications popover (including white-text notification button).
-- Chat: conversation list, search filtering, People tab, conversation view, text message send, media/emoji/voice controls present, gift flow.
+- Chat: conversation list, search filtering, People tab, conversation view, text message send, gift flow.
+- WhatsApp-style chat composer (light theme computed styles match the required palette): empty/whitespace draft shows mic, typed draft swaps to gradient Send, clearing restores mic; Enter sends, Shift+Enter inserts a newline, duplicate clicks produce one request; emoji picker opens, searches, inserts at the saved cursor, and closes on selection/outside click; attachment sheet opens with Camera, Photos & Videos, Document, Audio and Emoji gift and closes on selection/outside click; staged image/document previews do not upload until Send, show metadata/remove/send controls, surface progress and errors (simulated failure leaves preview staged for retry), then post real `/upload/presign` → signed PUT → `/upload/complete` → message requests; image captions render on the sent bubble; document chat bubbles render download links. Voice permission-denied error, Cancel/Stop recording layout with red dot + timer, stop-to-preview with playback, discard, and send-through-media-pipeline all verified with mocked browser `MediaRecorder`/`getUserMedia` and a local Supabase-Storage-compatible stub. Socket.IO delivered text and gifts bidirectionally in real time across two signed-in tabs; gift send and wallet credit worked.
+- Mobile web layout (headless Chrome 390×844 and simulated keyboard-shrink 390×520): composer stays inside the chat panel above the 4-item bottom nav with no horizontal overflow, emoji picker and attachment bottom sheet stay inside the viewport, staged preview controls fit, touch controls use 44px targets where space allows, and sending still works. Native safe-area/software-keyboard behavior on a physical device remains **NOT TESTED**.
 - Own and other profile pages: cover/name no overlap, three-dot profile menu with Logout and Delete account permanently, no header Logout button, no "Your profile" badge, Edit profile/New post/self actions, follow/message/send gift buttons.
 - Send Gift modal: all 63 gifts (12 original + 51 new emoji gifts), emoji-only tiles with no visible text labels under emojis, selection check badge, `Send Gift · N coins` button text, insufficient-coins handling.
 - My Gift Box: All Gifts cards are emoji + `×N` badge only (no text label below emoji); History and Ranking tabs load.
@@ -111,11 +113,11 @@ Verified PASS in browser:
 
 Not fully covered in this browser pass / caveats:
 
-- Mobile viewport emulation was not available through the browser tool; responsive layout was checked by code review only (Profile avatar/name stack now uses separate flex columns and `sm:pt-[56px]` for name offset). Physical mobile device verification is **NOT TESTED**.
+- The in-app browser tool could not emulate a mobile viewport, so the chat composer mobile checks were run in headless Chrome via CDP metrics override. Responsive layout outside the composer was checked by code review only (Profile avatar/name stack now uses separate flex columns and `sm:pt-[56px]` for name offset). Physical mobile device verification is **NOT TESTED**.
 - Android native build (Capacitor/Gradle) was **NOT TESTED**: this environment has no Java JDK/Android SDK/Gradle. `android/` project and plug-in config exist, but no `.aab` was built and no emulator/device test ran.
 - Live Google Play Billing/RTDN and real Play Console purchases: **NOT TESTED / NEEDS OWNER ACTION**.
 - Real email delivery: **NOT TESTED / NEEDS OWNER ACTION**.
-- Media upload (Supabase Storage) end-to-end: **NOT TESTED / NEEDS OWNER ACTION** (fail-closed API behavior covered in tests).
+- Media upload (Supabase Storage) end-to-end: **NOT TESTED / NEEDS OWNER ACTION** against real Supabase credentials (fail-closed API behavior covered in server tests; the browser upload workflow was verified against a local Supabase-Storage-compatible stub only). Real microphone capture (`MediaRecorder` on a physical device) was not exercised; the composer voice flow was verified with mocked browser media APIs.
 - Password reset email remains explanatory-only.
 - Video calls depend on public STUN and were not exercised end-to-end in this pass.
 - **Distance display:** Discover/Profile show distances produced by client-side `simulatedDistanceKm()` (deterministic pseudo-distance from user ID); no server geolocation is stored. This is existing demo behavior and could be considered misleading in a public dating app. Owner should either add real location handling with consent or remove/replace the distance UI before Play release. Status: **NEEDS OWNER ACTION**.
