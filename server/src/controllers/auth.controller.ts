@@ -12,7 +12,7 @@ import {
 import {
   creditWallet,
   ensureWallet,
-  getWalletPayload,
+  getAuthWalletSummary,
   recordTransaction,
 } from '../services/wallet.service.js';
 import { adminDeleteUser } from '../services/adminUser.service.js';
@@ -89,7 +89,7 @@ export async function register(req: Request, res: Response): Promise<void> {
     email: user.email,
     tokenVersion: Number((user as any).tokenVersion || 0),
   });
-  const { wallet, subscription } = await getWalletPayload(String(user._id));
+  const { wallet, subscription } = await getAuthWalletSummary(String(user._id));
   const profile = serializeProfile(user.toObject(), null);
 
   res.status(201).json({

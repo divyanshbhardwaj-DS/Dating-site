@@ -8,7 +8,7 @@ import { UserModel, type UserDocument } from '../models/User.js';
 import { isSupabaseConfigured } from '../config/supabase.js';
 import { createSignedDownloadUrl } from './storage.service.js';
 import { isObjectIdString } from '../utils/ids.js';
-import { getWalletPayload } from './wallet.service.js';
+import { getAuthWalletSummary } from './wallet.service.js';
 import { MIN_AGE, isAdultDateOfBirth } from '../utils/age.js';
 import { assertNoProhibitedContent } from '../utils/contentFilter.js';
 import { getBlockedUserIds } from './block.service.js';
@@ -375,15 +375,17 @@ export async function getPublicUser(userId: string, viewerId?: string) {
 }
 
 export async function getUserProfilePayload(userId: string) {
-  const user = await UserModel.findById(userId);
-  if (!user) {
+  const raw = await UserModel.findById(userId).lean();
+  if (!raw) {
     throw new AppError(404, 'USER_NOT_FOUND', 'User not found.');
   }
-  await ensureUsername(user);
-  const raw = user.toObject();
-  const [avatarUrl, coverUrl] = await Promise.all([resolveAvatarUrl(raw), resolveCoverUrl(raw)]);
+  const [{ wallet, subscription }, , avatarUrl, coverUrl] = await Promise.all([
+    getAuthWalletSummary(userId),
+    ensureUsername(raw),
+    resolveAvatarUrl(raw),
+    resolveCoverUrl(raw),
+  ]);
   const profile = serializeProfile(raw, avatarUrl, coverUrl);
-  const { wallet, subscription } = await getWalletPayload(userId);
   return { profile, wallet, subscription };
 }
 

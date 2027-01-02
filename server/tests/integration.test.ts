@@ -405,6 +405,12 @@ test('Mingloo compliance and feature integration suite', async (t) => {
     expectErrorCode(nullDob.data, 'DATE_OF_BIRTH_REQUIRED', 'clearing DOB');
 
     activeAdult = await createAdult('alex', 'Alex Active', { gender: 'male', bio: 'Hello from Alex' });
+    const me = expectStatus(await api('GET', '/api/auth/me', { token: activeAdult.token }), 200, 'auth me');
+    assert.equal(me.profile.id, activeAdult.id);
+    assert.equal(me.profile.onboarded, true);
+    assert.equal(Number(me.wallet.balance), activeAdult.walletBalance);
+    assert.equal(me.subscription, null);
+    assert.equal('transactions' in me, false, 'session payload must not include wallet transactions');
     secondAdult = await createAdult('mia', 'Mia Active', { gender: 'female', bio: 'Hello from Mia' });
 
     // Age gate clears once a valid adult DOB is saved.

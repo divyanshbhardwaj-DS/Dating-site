@@ -11,7 +11,7 @@ A dating and real-time chat app with a coin economy: email/password sign-in, swi
 
 ## Features
 
-- **Email authentication** backed by the Express API: `POST /api/auth/register` and `POST /api/auth/login` issue a signed JWT stored in `localStorage` and sent as `Authorization: Bearer <token>`. Passwords are hashed with bcrypt. No Firebase project is required.
+- **Email authentication** backed by the Express API: `POST /api/auth/register` and `POST /api/auth/login` issue a signed JWT stored in `localStorage` and sent as `Authorization: Bearer <token>`. Passwords are hashed with bcrypt. No Firebase project is required. Session restoration caches the last verified profile/wallet snapshot (cleared on logout, account deletion or auth expiry) so returning members open immediately while `/api/auth/me` revalidates in the background; the server verifies the JWT on every request and `/api/auth/me` now returns only the profile/wallet/subscription summary without loading wallet transaction history or seeding catalogs.
 - **Free welcome coins** granted once at registration (default `100`, configurable with `SIGNUP_BONUS_COINS`).
 - **Real-time 1:1 chat** over Socket.IO, authenticated with the same JWT. Messages, gifts, read receipts, wallet updates, and call signaling are pushed live.
 - **Media messages:** images up to 10 MB, videos up to 50 MB, audio/voice up to 10 MB, documents up to 10 MB. The browser uploads directly to Supabase with a signed URL and reports progress; the backend verifies the object metadata before the message is accepted.

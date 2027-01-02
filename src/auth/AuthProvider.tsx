@@ -16,12 +16,79 @@ import { AuthContext, type AuthStatus } from './AuthContext';
 import { AUTH_EXPIRED_EVENT, AUTH_TOKEN_KEY } from '../lib/auth-storage';
 
 const TOKEN_KEY = AUTH_TOKEN_KEY;
+const SESSION_CACHE_KEY = 'mingloo_session_cache_v1';
+const SESSION_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+interface CachedSession {
+  token: string;
+  profile: UserProfile;
+  wallet: WalletInfo;
+  cachedAt: number;
+}
+
+function readCachedSession(token: string): { profile: UserProfile; wallet: WalletInfo } | null {
+  try {
+    const raw = localStorage.getItem(SESSION_CACHE_KEY);
+    if (!raw) return null;
+    const cached = JSON.parse(raw) as Partial<CachedSession> | null;
+    const age = typeof cached?.cachedAt === 'number' ? Date.now() - cached.cachedAt : Number.POSITIVE_INFINITY;
+    if (
+      !cached ||
+      cached.token !== token ||
+      !cached.profile ||
+      typeof cached.profile.id !== 'string' ||
+      typeof cached.profile.onboarded !== 'boolean' ||
+      !cached.wallet ||
+      typeof cached.wallet.balance !== 'number' ||
+      age < 0 ||
+      age > SESSION_CACHE_TTL_MS
+    ) {
+      localStorage.removeItem(SESSION_CACHE_KEY);
+      return null;
+    }
+    return { profile: cached.profile, wallet: cached.wallet };
+  } catch {
+    try {
+      localStorage.removeItem(SESSION_CACHE_KEY);
+    } catch {
+      // Storage may be blocked; session restore still falls back to /auth/me.
+    }
+    return null;
+  }
+}
+
+function writeCachedSession(token: string, profile: UserProfile, wallet: WalletInfo) {
+  try {
+    localStorage.setItem(
+      SESSION_CACHE_KEY,
+      JSON.stringify({ token, profile, wallet, cachedAt: Date.now() } satisfies CachedSession)
+    );
+  } catch {
+    // A full/blocked localStorage should never break a valid session.
+  }
+}
+
+function clearCachedSession() {
+  try {
+    localStorage.removeItem(SESSION_CACHE_KEY);
+  } catch {
+    // ignore
+  }
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [wallet, setWallet] = useState<WalletInfo | null>(null);
-  const [jwt, setJwt] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
-  const [status, setStatus] = useState<AuthStatus>('loading');
+  const [initial] = useState(() => {
+    const token = localStorage.getItem(TOKEN_KEY);
+    return { token, cached: token ? readCachedSession(token) : null };
+  });
+  const [profile, setProfile] = useState<UserProfile | null>(initial.cached?.profile ?? null);
+  const [wallet, setWallet] = useState<WalletInfo | null>(initial.cached?.wallet ?? null);
+  const [jwt, setJwt] = useState<string | null>(initial.token);
+  const [status, setStatus] = useState<AuthStatus>(() => {
+    if (!initial.token) return 'loading';
+    if (!initial.cached) return 'loading';
+    return initial.cached.profile.onboarded ? 'authenticated' : 'needs-profile';
+  });
   const [profileLoading, setProfileLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -29,24 +96,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const clearSessionState = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY);
+    clearCachedSession();
     disconnectRealtime();
     setJwt(null);
     setProfile(null);
     setWallet(null);
+    setProfileLoading(false);
   }, []);
 
   const applySession = useCallback((session: AuthSession) => {
     localStorage.setItem(TOKEN_KEY, session.token);
+    writeCachedSession(session.token, session.profile, session.wallet);
     setJwt(session.token);
     setProfile(session.profile);
     setWallet(session.wallet);
     setStatus(session.profile.onboarded ? 'authenticated' : 'needs-profile');
   }, []);
 
-  // Restore an existing JWT session on first load.
+  // Restore an existing JWT session on first load. When a cached snapshot is
+  // available the app opens immediately and this request revalidates it in the
+  // background; without a cache it still blocks behind the loading screen.
   useEffect(() => {
     const token = localStorage.getItem(TOKEN_KEY);
     if (!token) {
+      clearCachedSession();
       setStatus('unauthenticated');
       setProfileLoading(false);
       return;
@@ -54,10 +127,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     let active = true;
     const seq = ++sessionSeq.current;
-    setProfileLoading(true);
+    const cached = readCachedSession(token);
+    if (!cached) {
+      setProfileLoading(true);
+    }
     ApiClient.getMe()
       .then((me) => {
         if (!active || seq !== sessionSeq.current) return;
+        writeCachedSession(token, me.profile, me.wallet);
         setJwt(token);
         setProfile(me.profile);
         setWallet(me.wallet);
@@ -70,9 +147,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (authFailure) {
           clearSessionState();
           setStatus('unauthenticated');
+        } else if (cached) {
+          // Keep the hydrated snapshot for transient network/database outages.
+          // Every protected API request still verifies the token server-side.
+          setStatus(cached.profile.onboarded ? 'authenticated' : 'needs-profile');
         } else {
-          // Keep the token so a transient network/database outage does not sign
-          // the user out permanently; a reload will retry the session restore.
+          // Keep the token so a transient outage does not sign the user out
+          // permanently; a reload will retry the session restore.
           setJwt(null);
           setProfile(null);
           setWallet(null);
@@ -81,7 +162,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       })
       .finally(() => {
-        if (active && seq === sessionSeq.current) setProfileLoading(false);
+        if (active) setProfileLoading(false);
       });
 
     return () => {
@@ -107,6 +188,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const onExpired = () => {
       sessionSeq.current += 1;
       clearSessionState();
+      setProfileLoading(false);
       setStatus('unauthenticated');
       setError('Your session expired. Please sign in again.');
     };
@@ -168,9 +250,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [clearSessionState]);
 
   const refreshProfile = useCallback(async () => {
-    if (!localStorage.getItem(TOKEN_KEY)) return;
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (!token) return;
     try {
       const me = await ApiClient.getMe();
+      writeCachedSession(token, me.profile, me.wallet);
       setProfile(me.profile);
       setWallet(me.wallet);
       setStatus(me.profile.onboarded ? 'authenticated' : 'needs-profile');
@@ -181,6 +265,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const updateProfile = useCallback(async (patch: UpdateProfileInput) => {
     const result = await ApiClient.updateMe(patch);
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (token) writeCachedSession(token, result.profile, result.wallet);
     setProfile(result.profile);
     setWallet(result.wallet);
     setStatus(result.profile.onboarded ? 'authenticated' : 'needs-profile');

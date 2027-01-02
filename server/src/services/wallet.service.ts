@@ -330,9 +330,10 @@ async function expireDueSubscriptions(userId: string): Promise<void> {
   );
 }
 
-export async function getActiveSubscriptionForUser(userId: string) {
-  await expireDueSubscriptions(userId);
-  const subscription = await SubscriptionModel.findOne({ userId, status: 'active' })
+async function findActiveSubscription(userId: string, requireCurrentPeriod = false) {
+  const filter: Record<string, unknown> = { userId, status: 'active' };
+  if (requireCurrentPeriod) filter.currentPeriodEnd = { $gt: new Date() };
+  const subscription = await SubscriptionModel.findOne(filter)
     .sort({ createdAt: -1 })
     .lean();
   if (!subscription) return null;
@@ -340,15 +341,36 @@ export async function getActiveSubscriptionForUser(userId: string) {
   return serializeSubscription(subscription, plan || undefined);
 }
 
+export async function getActiveSubscriptionForUser(userId: string) {
+  await expireDueSubscriptions(userId);
+  return findActiveSubscription(userId);
+}
+
+/**
+ * Lightweight wallet + subscription summary for session restoration and auth
+ * responses. It deliberately does not seed the gift/plan catalog, expire stale
+ * records or load the member's transaction history — those are only needed by
+ * wallet and billing endpoints. Unexpired filtering still returns an accurate
+ * active subscription for the session.
+ */
+export async function getAuthWalletSummary(userId: string) {
+  const [wallet, subscription] = await Promise.all([
+    ensureWallet(userId),
+    findActiveSubscription(userId, true),
+  ]);
+  return {
+    wallet: serializeWallet(wallet),
+    subscription,
+  };
+}
+
 export async function getWalletPayload(userId: string) {
   await ensureCatalogSeeded();
-  await expireDueSubscriptions(userId);
-  const wallet = await ensureWallet(userId);
-  const subscription = await getActiveSubscriptionForUser(userId);
-  const transactions = await WalletTransactionModel.find({ userId })
-    .sort({ createdAt: -1 })
-    .limit(100)
-    .lean();
+  const [wallet, subscription, transactions] = await Promise.all([
+    ensureWallet(userId),
+    getActiveSubscriptionForUser(userId),
+    WalletTransactionModel.find({ userId }).sort({ createdAt: -1 }).limit(100).lean(),
+  ]);
 
   return {
     wallet: serializeWallet(wallet),
