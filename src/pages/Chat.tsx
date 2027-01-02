@@ -5,6 +5,7 @@ import {
   Coins,
   Download,
   FileText,
+  Gift as GiftIcon,
   Headphones,
   Mic,
   MessagesSquare,
@@ -14,7 +15,6 @@ import {
   Play,
   Search,
   Send,
-  Smile,
   Sparkles,
   Square,
   UserRound,
@@ -1474,7 +1474,7 @@ export default function Chat() {
                               aria-haspopup="dialog"
                               aria-expanded={emojiPickerOpen}
                             >
-                              <Smile size={20} />
+                              <GiftIcon size={20} />
                             </button>
                           </div>
 
