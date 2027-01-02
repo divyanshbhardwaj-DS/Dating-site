@@ -1245,6 +1245,9 @@ export default function Chat() {
                       onMedia={() => mediaInputRef.current?.click()}
                       onDocument={() => docInputRef.current?.click()}
                       onAudio={() => audioInputRef.current?.click()}
+                      onEmoji={() => {
+                        setEmojiPickerOpen(true);
+                      }}
                       onGift={() => {
                         setAttachMenuOpen(false);
                         setGiftPickerOpen(true);
@@ -1461,18 +1464,18 @@ export default function Chat() {
                             />
                             <button
                               type="button"
-                              data-composer-toggle="emoji"
+                              data-composer-toggle="gift"
                               onClick={() => {
-                                setEmojiPickerOpen((v) => !v);
+                                setGiftPickerOpen((v) => !v);
                                 setAttachMenuOpen(false);
-                                setGiftPickerOpen(false);
+                                setEmojiPickerOpen(false);
                               }}
-                              disabled={!activeConversation}
+                              disabled={!activeConversation || !!uploading || sending}
                               className="wa-icon-btn"
-                              title="Insert emoji"
-                              aria-label="Insert emoji"
+                              title="Send a gift"
+                              aria-label="Send a gift"
                               aria-haspopup="dialog"
-                              aria-expanded={emojiPickerOpen}
+                              aria-expanded={giftPickerOpen}
                             >
                               <GiftIcon size={20} />
                             </button>
