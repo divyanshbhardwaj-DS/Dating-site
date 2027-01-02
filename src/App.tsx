@@ -1,7 +1,7 @@
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Link, useLocation, useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
-import { Bell, Coins, Compass, Gift, MessagesSquare, UserRound, Wallet, X } from 'lucide-react';
+import { Bell, Coins, Compass, Gift, MessagesSquare, Wallet, X } from 'lucide-react';
 import { ApiClient, type SiteNotification } from './api/client';
 import { useAuth } from './auth/useAuth';
 import RequireAuth from './auth/RequireAuth';
@@ -170,16 +170,6 @@ function AppShell({ children }: { children: React.ReactNode }) {
           <Link to="/wallet" title="Wallet" aria-label="Wallet" aria-current={onWallet ? 'page' : undefined} className="app-nav-item">
             <Wallet size={19} />
             <span>Wallet</span>
-          </Link>
-          <Link
-            to={profile?.id ? `/profile/${profile.id}` : '/onboarding'}
-            title="Profile"
-            aria-label="Profile"
-            aria-current={onProfile ? 'page' : undefined}
-            className="app-nav-item"
-          >
-            <UserRound size={19} />
-            <span>Profile</span>
           </Link>
         </div>
       </nav>
