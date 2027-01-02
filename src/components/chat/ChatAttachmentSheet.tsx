@@ -1,4 +1,4 @@
-import { Camera, FileText, Gift, Headphones, Image as ImageIcon, Smile, X } from 'lucide-react';
+import { Camera, FileText, Headphones, Image as ImageIcon, X } from 'lucide-react';
 
 interface ChatAttachmentSheetProps {
   onClose: () => void;
@@ -6,8 +6,6 @@ interface ChatAttachmentSheetProps {
   onMedia: () => void;
   onDocument: () => void;
   onAudio: () => void;
-  onEmoji: () => void;
-  onGift: () => void;
   disabled?: boolean;
 }
 
@@ -17,8 +15,6 @@ export default function ChatAttachmentSheet({
   onMedia,
   onDocument,
   onAudio,
-  onEmoji,
-  onGift,
   disabled = false,
 }: ChatAttachmentSheetProps) {
   const options = [
@@ -53,22 +49,6 @@ export default function ChatAttachmentSheet({
       icon: Headphones,
       action: onAudio,
       testId: 'attach-audio',
-    },
-    {
-      id: 'emoji',
-      title: 'Emoji',
-      subtitle: 'Insert an emoji',
-      icon: Smile,
-      action: onEmoji,
-      testId: 'attach-emoji',
-    },
-    {
-      id: 'gift',
-      title: 'Emoji gift',
-      subtitle: 'Send a gift with coins',
-      icon: Gift,
-      action: onGift,
-      testId: 'attach-gift',
     },
   ];
 

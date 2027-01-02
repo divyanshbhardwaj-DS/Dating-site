@@ -1245,13 +1245,6 @@ export default function Chat() {
                       onMedia={() => mediaInputRef.current?.click()}
                       onDocument={() => docInputRef.current?.click()}
                       onAudio={() => audioInputRef.current?.click()}
-                      onEmoji={() => {
-                        setEmojiPickerOpen(true);
-                      }}
-                      onGift={() => {
-                        setAttachMenuOpen(false);
-                        setGiftPickerOpen(true);
-                      }}
                       disabled={!activeConversation || !!uploading || sending}
                     />
                   )}
