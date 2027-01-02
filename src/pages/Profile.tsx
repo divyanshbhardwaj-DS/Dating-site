@@ -519,7 +519,8 @@ export default function Profile() {
   }
 
   const stats = user.stats || { posts: 0, followers: 0, following: 0 };
-  const distance = simulatedDistanceKm(user.id);
+  // A member's own profile has no "distance from you" — only other members do.
+  const distance = isSelf ? null : simulatedDistanceKm(user.id);
   const since = memberSince(user.created_at);
 
   const profileMenu = menuOpen ? (
@@ -875,10 +876,12 @@ export default function Profile() {
                     Member since {since}
                   </span>
                 )}
-                <span className="inline-flex items-center gap-1.5 text-white/50">
-                  <Compass size={15} className="text-primary/80" />
-                  {formatDistance(distance)}
-                </span>
+                {distance !== null && (
+                  <span className="inline-flex items-center gap-1.5 text-white/50">
+                    <Compass size={15} className="text-primary/80" />
+                    {formatDistance(distance)}
+                  </span>
+                )}
               </div>
 
               {user.website && (

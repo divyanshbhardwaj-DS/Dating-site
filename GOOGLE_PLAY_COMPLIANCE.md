@@ -120,7 +120,7 @@ Not fully covered in this browser pass / caveats:
 - Media upload (Supabase Storage) end-to-end: **NOT TESTED / NEEDS OWNER ACTION** against real Supabase credentials (fail-closed API behavior covered in server tests; the browser upload workflow was verified against a local Supabase-Storage-compatible stub only). Real microphone capture (`MediaRecorder` on a physical device) was not exercised; the composer voice flow was verified with mocked browser media APIs.
 - Password reset email remains explanatory-only.
 - Video calls depend on public STUN and were not exercised end-to-end in this pass.
-- **Distance display:** Discover/Profile show distances produced by client-side `simulatedDistanceKm()` (deterministic pseudo-distance from user ID); no server geolocation is stored. This is existing demo behavior and could be considered misleading in a public dating app. Owner should either add real location handling with consent or remove/replace the distance UI before Play release. Status: **NEEDS OWNER ACTION**.
+- **Distance display:** Discover and other members' profiles show distances produced by client-side `simulatedDistanceKm()` (deterministic pseudo-distance from user ID); a member's own profile no longer shows a distance; no server geolocation is stored. This is existing demo behavior and could be considered misleading in a public dating app. Owner should either add real location handling with consent or remove/replace the distance UI before Play release. Status: **NEEDS OWNER ACTION**.
 
 ## 7. Owner Actions Required Before Play Submission
 
